@@ -633,7 +633,7 @@ export function UnifiedAuthCard({
             </div>
             <div>
               <p className="text-sm font-bold">
-                {loading ? 'Loading 20 Nagpur SKUs...' : 'Load 20 Sample Nagpur SKUs'}
+                {loading ? 'Loading 43 Master SKUs...' : 'Load 43 Master Interior SKUs'}
               </p>
               <p className="mt-0.5 text-xs text-indigo-100">
                 Test WhatsApp AI orders, tile shade locking &amp; PDFs in 10 seconds

@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiDownloadFile } from '@/lib/api';
 import { ClientItem, ClientRecord, StaffProfile } from '@/lib/types';
-import { Search, Plus, LogOut, FileSpreadsheet } from 'lucide-react';
+import { Search, Plus, LogOut, FileSpreadsheet, Download } from 'lucide-react';
 import { MidnightSidebar } from '@/components/layout/MidnightSidebar';
 import { MobileGlassDock } from '@/components/layout/MobileGlassDock';
 import { CommandPalette } from '@/components/layout/CommandPalette';
@@ -31,29 +31,35 @@ export function useStaff(): StaffContextValue {
   return ctx;
 }
 
-const PAGE_META: Record<string, { title: string; subtitle: string }> = {
+const PAGE_META: Record<string, { title: string; shortTitle: string; subtitle: string }> = {
   '/orders': {
     title: 'Order Command & WhatsApp AI Inbox',
+    shortTitle: 'Inbox',
     subtitle: 'Nagpur Godown • Triage drafts, lock tile shades & issue PDFs',
   },
   '/new-order': {
     title: 'New Direct Order',
+    shortTitle: 'New Order',
     subtitle: 'Fast 3-step counter billing with live MRP waterfall',
   },
   '/orders/new': {
     title: 'New Direct Order',
+    shortTitle: 'New Order',
     subtitle: 'Fast 3-step counter billing with live MRP waterfall',
   },
   '/stock': {
     title: 'Stock & Inline Quick MRP Grid',
+    shortTitle: 'Stock',
     subtitle: 'Shade/batch inventory, slang aliases & price-free bill scanning',
   },
   '/returns': {
     title: 'Returns & Damage Log',
+    shortTitle: 'Returns',
     subtitle: 'Route returned material to Good Stock or Damaged ledger',
   },
   '/settings': {
     title: 'Bill & DC Template Studio',
+    shortTitle: 'Templates',
     subtitle: 'Customize logo, stamp, terms & columns on customer PDFs',
   },
 };
@@ -152,7 +158,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     loadProfile();
     const supabase = getSupabaseBrowser();
     if (!supabase) return;
-    const { data: sub } = supabase.auth.onAuthStateChange(() => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'TOKEN_REFRESHED') return;
       loadProfile();
     });
     return () => sub.subscription.unsubscribe();
@@ -163,6 +170,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setPaletteOpen((prev) => !prev);
+      } else if (e.key === 'Escape') {
+        setPaletteOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -269,25 +278,29 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                   TF
                 </div>
                 <div className="min-w-0">
-                  <h1 className="truncate text-sm font-bold tracking-tight text-slate-900 sm:text-base">
+                  <h1 className="truncate text-sm font-bold tracking-tight text-slate-900 sm:hidden">
+                    {meta.shortTitle}
+                  </h1>
+                  <h1 className="hidden truncate text-base font-bold tracking-tight text-slate-900 sm:block">
                     {meta.title}
                   </h1>
                   <p className="hidden truncate text-xs text-slate-500 sm:block">{meta.subtitle}</p>
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-2">
+              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
                 <button
                   type="button"
                   onClick={() => setPaletteOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600 md:hidden"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 p-2 text-xs font-medium text-slate-600 md:hidden"
+                  aria-label="Search"
                 >
                   <Search className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
                   onClick={toggleEinvoiceRequired}
-                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold md:hidden ${
+                  className={`rounded-full border px-2 py-1 text-[10px] font-semibold md:hidden ${
                     client.einvoice_required
                       ? 'border-amber-200 bg-amber-50 text-amber-800'
                       : 'border-emerald-200 bg-emerald-50 text-emerald-700'
@@ -295,10 +308,20 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                 >
                   {client.einvoice_required ? '>₹5Cr' : '<₹5Cr'}
                 </button>
+                <button
+                  type="button"
+                  onClick={handleExportTally}
+                  className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 md:hidden"
+                  title="Export Tally CSV"
+                  aria-label="Export Tally CSV"
+                >
+                  <Download className="h-4 w-4" />
+                </button>
                 <Link
                   href="/settings"
                   className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 md:hidden"
                   title="Bill & DC Templates"
+                  aria-label="Bill & DC Templates"
                 >
                   <FileSpreadsheet className="h-4 w-4" />
                 </Link>
@@ -307,6 +330,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                   onClick={handleSignOut}
                   className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 md:hidden"
                   title="Sign out"
+                  aria-label="Sign out"
                 >
                   <LogOut className="h-4 w-4" />
                 </button>

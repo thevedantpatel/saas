@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { X, ChevronDown, ChevronUp, Sparkles, Plus } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
@@ -55,10 +55,18 @@ export function AddSkuModal({
   const [msp, setMsp] = useState('');
   const [hsnCode, setHsnCode] = useState('');
   const [gstRate, setGstRate] = useState('18');
-  const [defaultRack, setDefaultRack] = useState('');
   const [slangInput, setSlangInput] = useState('');
   const [slangTags, setSlangTags] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
 
   const customExistingCategories = useMemo(() => {
     const coreIds = new Set(CORE_CATEGORIES.map((c) => c.id));
@@ -80,6 +88,26 @@ export function AddSkuModal({
 
   const activeCategoryLabel =
     CORE_CATEGORIES.find((c) => c.id === category)?.label.split(' (')[0] || category;
+
+  const resetForm = () => {
+    setBrand('');
+    setItemName('');
+    setOpeningQty('');
+    setBaseUom('sheet');
+    setMrp('');
+    setCustomCategory('');
+    setIsAddingCategory(false);
+    setShowLayer2(false);
+    setTrackShade(false);
+    setInitialShade('Shade A');
+    setAltUom('');
+    setConvFactor('');
+    setMsp('');
+    setHsnCode('');
+    setGstRate('18');
+    setSlangInput('');
+    setSlangTags([]);
+  };
 
   const applyTemplate = (m: MasterCatalogItem) => {
     const specs = (m.specs || {}) as Record<string, unknown>;
@@ -141,7 +169,6 @@ export function AddSkuModal({
         min_selling_price: msp !== '' ? Number(msp) : null,
         hsn_code: hsnCode.trim() || null,
         gst_rate: Number(gstRate) || 18,
-        default_rack: defaultRack.trim() || null,
         ai_aliases: slangTags,
       })
       .select('id')
@@ -153,6 +180,7 @@ export function AddSkuModal({
       return;
     }
 
+    let stockWarning = false;
     if (Number(openingQty) > 0) {
       try {
         await apiFetch('/stock/in', {
@@ -160,25 +188,22 @@ export function AddSkuModal({
           body: JSON.stringify({
             item_id: created.id,
             batch_shade_code: trackShade ? initialShade.trim() || 'DEFAULT' : 'DEFAULT',
-            rack_location: defaultRack.trim() || undefined,
             qty: Number(openingQty),
             note: 'Opening Stock',
           }),
         });
       } catch {
-        // Non-blocking
+        stockWarning = true;
       }
     }
 
     setSaving(false);
-    showToast(`Added ${itemName.trim()} under ${finalCategory}`, 'success');
-    setBrand('');
-    setItemName('');
-    setOpeningQty('');
-    setMrp('');
-    setCustomCategory('');
-    setIsAddingCategory(false);
-    setSlangTags([]);
+    if (stockWarning) {
+      showToast(`Saved ${itemName.trim()}, but opening stock failed — tap + In to retry`, 'warning');
+    } else {
+      showToast(`Added ${itemName.trim()} under ${finalCategory}`, 'success');
+    }
+    resetForm();
     await onSaved();
     onClose();
   };
@@ -406,7 +431,7 @@ export function AddSkuModal({
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <input
                   type="number"
                   value={msp}
@@ -420,6 +445,18 @@ export function AddSkuModal({
                   placeholder="HSN Code"
                   className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
                 />
+                <select
+                  value={gstRate}
+                  onChange={(e) => setGstRate(e.target.value)}
+                  aria-label="GST Rate"
+                  className="rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-800"
+                >
+                  <option value="0">0% GST</option>
+                  <option value="5">5% GST</option>
+                  <option value="12">12% GST</option>
+                  <option value="18">18% GST</option>
+                  <option value="28">28% GST</option>
+                </select>
               </div>
 
               <div>
@@ -470,13 +507,22 @@ export function AddSkuModal({
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={saving}
-            className="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-600/25 disabled:opacity-50"
-          >
-            {saving ? 'Saving SKU...' : 'Save SKU'}
-          </button>
+          <div className="flex items-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="flex-1 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-600/25 disabled:opacity-50"
+            >
+              {saving ? 'Saving SKU...' : 'Save SKU'}
+            </button>
+          </div>
         </form>
       </div>
     </div>

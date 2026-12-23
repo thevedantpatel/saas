@@ -316,7 +316,7 @@ export function UnifiedAuthCard({
               <button
                 type="submit"
                 disabled={loading || phone.length < 10}
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-sm font-bold text-white shadow-md shadow-indigo-600/25 transition hover:from-indigo-700 hover:to-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-sm font-bold text-white shadow-md shadow-indigo-600/25 transition hover:from-indigo-700 hover:to-blue-700 disabled:cursor-not-allowed disabled:bg-none disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
               >
                 {loading ? 'Sending OTP...' : 'Continue with OTP'}
                 <ArrowRight className="h-4 w-4" />
@@ -344,7 +344,7 @@ export function UnifiedAuthCard({
               <button
                 type="submit"
                 disabled={loading}
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-sm font-bold text-white shadow-md shadow-indigo-600/25 disabled:opacity-50"
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-sm font-bold text-white shadow-md shadow-indigo-600/25 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loading
                   ? 'Please wait...'
@@ -359,21 +359,21 @@ export function UnifiedAuthCard({
                   setEmailIsSignup(!emailIsSignup);
                   setErrorMsg(null);
                 }}
-                className="w-full text-center text-xs font-semibold text-slate-500 hover:text-indigo-600"
+                className="flex min-h-[44px] w-full items-center justify-center text-center text-xs font-semibold text-slate-500 hover:text-indigo-600"
               >
                 {emailIsSignup ? 'Already registered? Sign in' : 'New email? Create account'}
               </button>
             </form>
           )}
 
-          <div className="border-t border-slate-100 pt-4 text-center">
+          <div className="border-t border-slate-100 pt-2 text-center">
             <button
               type="button"
               onClick={() => {
                 setEntryMode(entryMode === 'phone' ? 'email' : 'phone');
                 setErrorMsg(null);
               }}
-              className="text-xs font-semibold text-slate-600 transition hover:text-indigo-600"
+              className="inline-flex min-h-[44px] items-center justify-center px-3 text-xs font-semibold text-slate-600 transition hover:text-indigo-600"
             >
               {entryMode === 'phone'
                 ? 'Sign in with Email instead'

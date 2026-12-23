@@ -84,9 +84,10 @@ export function LivePdfPreviewCard({
                     {l.shadeCode ? ` • Lot ${l.shadeCode}` : ''}
                   </p>
                 </div>
-                <span className="tabular-nums shrink-0 font-bold text-slate-900">
-                  {formatINR(l.lineTotal, true)}
-                </span>
+                <div className="tabular-nums shrink-0 text-right">
+                  <p className="font-bold text-slate-900">{formatINR(l.lineTotal, true)}</p>
+                  <p className="text-[10px] text-slate-400">incl. GST</p>
+                </div>
               </div>
             ))
           )}

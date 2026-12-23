@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X, Sparkles, MessageSquare } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useToast } from '@/components/ui/ToastContext';
@@ -22,6 +22,16 @@ export function PasteWhatsAppModal({ open, onClose, onIngested }: PasteWhatsAppM
   const [rawText, setRawText] = useState('');
   const [senderPhone, setSenderPhone] = useState('');
   const [parsing, setParsing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -29,6 +39,7 @@ export function PasteWhatsAppModal({ open, onClose, onIngested }: PasteWhatsAppM
     e.preventDefault();
     if (!rawText.trim()) return;
     setParsing(true);
+    setErrorMsg(null);
     try {
       await apiFetch('/whatsapp/ingest', {
         method: 'POST',
@@ -43,7 +54,9 @@ export function PasteWhatsAppModal({ open, onClose, onIngested }: PasteWhatsAppM
       await onIngested();
       onClose();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'AI parse failed', 'error');
+      const msg = err instanceof Error ? err.message : 'AI parse failed';
+      setErrorMsg(msg);
+      showToast(msg, 'error');
     } finally {
       setParsing(false);
     }
@@ -51,7 +64,7 @@ export function PasteWhatsAppModal({ open, onClose, onIngested }: PasteWhatsAppM
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 !mt-0 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
@@ -78,6 +91,12 @@ export function PasteWhatsAppModal({ open, onClose, onIngested }: PasteWhatsAppM
             <X className="h-5 w-5" />
           </button>
         </div>
+
+        {errorMsg && (
+          <div className="mb-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+            {errorMsg}
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>

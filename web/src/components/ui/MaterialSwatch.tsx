@@ -49,8 +49,21 @@ const SWATCH_MAP: Record<
 };
 
 export function MaterialSwatch({ category, size = 'md' }: MaterialSwatchProps) {
-  const key = (category || '').toLowerCase();
-  const style = SWATCH_MAP[key] || SWATCH_MAP.laminates;
+  const key = (category || '').toLowerCase().trim();
+  const matched = SWATCH_MAP[key];
+  const fallbackLabel = key
+    ? key
+        .split(/\s+/)
+        .map((w) => w[0])
+        .join('')
+        .slice(0, 2)
+        .toUpperCase() || key.slice(0, 2).toUpperCase()
+    : 'IT';
+  const style = matched || {
+    bg: 'bg-gradient-to-br from-indigo-50 via-white to-slate-200 border-indigo-200',
+    dot: 'bg-indigo-500',
+    label: fallbackLabel,
+  };
   const dims = size === 'sm' ? 'h-8 w-8 rounded-lg text-[10px]' : 'h-10 w-10 rounded-xl text-[11px]';
 
   return (

@@ -71,7 +71,8 @@ ordersRouter.post('/check-duplicate', requireStaffAuth, async (req: AuthedReques
     .select('id, doc_number, created_at, document_items(item_id, qty)')
     .eq('client_id', clientId)
     .eq('party_id', parsed.data.party_id)
-    .neq('status', 'cancelled')
+    .eq('status', 'approved')
+    .in('doc_type', ['challan', 'invoice'])
     .gte('created_at', since);
 
   const matches: Array<{ document_id: string; doc_number: string | null; item_id: string; qty: number }> = [];

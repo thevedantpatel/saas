@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useState } from 'react';
+import React, { createContext, useCallback, useContext, useRef, useState } from 'react';
 
 type ToastVariant = 'success' | 'warning' | 'error';
 
@@ -21,10 +21,12 @@ export function useToast() {
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toast, setToast] = useState<ToastState | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showToast = useCallback((message: string, variant: ToastVariant = 'success') => {
+    if (timerRef.current) clearTimeout(timerRef.current);
     setToast({ message, variant });
-    setTimeout(() => {
+    timerRef.current = setTimeout(() => {
       setToast((prev) => (prev?.message === message ? null : prev));
     }, 3500);
   }, []);

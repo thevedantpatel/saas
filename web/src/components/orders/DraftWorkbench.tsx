@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Sparkles,
@@ -9,15 +9,25 @@ import {
   ShieldAlert,
   MessageSquare,
   Brain,
+  Trash2,
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
+import { getSupabaseBrowser } from '@/lib/supabase';
 import { previewLinePricing } from '@/lib/pricing';
 import { formatINR, getInitials } from '@/lib/format';
-import { ClientItem, ClientRecord, Party, WhatsAppDraft } from '@/lib/types';
+import { ClientItem, ClientRecord, Party, PartyPricingRule, WhatsAppDraft } from '@/lib/types';
 import { MaterialSwatch } from '@/components/ui/MaterialSwatch';
 import { LivePdfPreviewCard } from '@/components/orders/LivePdfPreviewCard';
 import { ShareSheetPayload } from '@/components/orders/DualPdfShareModal';
 import { useToast } from '@/components/ui/ToastContext';
+
+const PARTY_ROLE_LABEL: Record<string, string> = {
+  walk_in: 'Walk-In',
+  architect: 'Architect',
+  carpenter: 'Carpenter',
+  dealer: 'Dealer',
+  builder: 'Builder',
+};
 
 interface DraftWorkbenchProps {
   client: ClientRecord;
@@ -31,6 +41,7 @@ interface DraftWorkbenchProps {
   onSelectParty: (draftId: string, partyId: string) => void;
   partyCommissionMap: Record<string, number>;
   onApproved: (payload: ShareSheetPayload) => Promise<void>;
+  onDismissed?: () => Promise<void>;
 }
 
 export function DraftWorkbench({
@@ -45,17 +56,20 @@ export function DraftWorkbench({
   onSelectParty,
   partyCommissionMap,
   onApproved,
+  onDismissed,
 }: DraftWorkbenchProps) {
   const { showToast } = useToast();
   const [activeDraftId, setActiveDraftId] = useState<string>(drafts[0]?.id || '');
   const [skuOverrides, setSkuOverrides] = useState<Record<string, string>>({});
   const [qtyOverrides, setQtyOverrides] = useState<Record<string, number>>({});
   const [batchOverrides, setBatchOverrides] = useState<Record<string, string>>({});
+  const [partyRules, setPartyRules] = useState<PartyPricingRule[]>([]);
   const [teachAiEnabled, setTeachAiEnabled] = useState(true);
   const [issueMode, setIssueMode] = useState<'challan' | 'invoice' | 'both'>('challan');
   const [dupWarning, setDupWarning] = useState(false);
   const [dupDismissed, setDupDismissed] = useState(false);
   const [approving, setApproving] = useState(false);
+  const [dismissing, setDismissing] = useState(false);
 
   const activeDraft = drafts.find((d) => d.id === activeDraftId) || drafts[0] || null;
 
@@ -65,6 +79,24 @@ export function DraftWorkbench({
     client.einvoice_required && selectedParty?.gstin && selectedParty.gstin.trim().length > 0
   );
   const effectiveMode: 'challan' | 'invoice' | 'both' = einvoiceLocked ? 'challan' : issueMode;
+
+  useEffect(() => {
+    const loadRules = async () => {
+      if (!selectedPartyId) {
+        setPartyRules([]);
+        return;
+      }
+      const supabase = getSupabaseBrowser();
+      if (!supabase) return;
+      const { data } = await supabase
+        .from('party_pricing_rules')
+        .select('*')
+        .eq('client_id', client.id)
+        .eq('party_id', selectedPartyId);
+      setPartyRules((data || []) as PartyPricingRule[]);
+    };
+    loadRules();
+  }, [selectedPartyId, client.id]);
 
   const parsedItems = useMemo(() => {
     if (!activeDraft) return [];
@@ -93,7 +125,7 @@ export function DraftWorkbench({
             gst_rate: Number(sku.gst_rate ?? 18),
             qty,
             party_default_discount_pct: Number(selectedParty?.default_discount_pct ?? 0),
-            party_rules: [],
+            party_rules: partyRules,
             is_interstate: false,
           })
         : null;
@@ -110,7 +142,7 @@ export function DraftWorkbench({
         calc,
       };
     });
-  }, [activeDraft, items, skuOverrides, qtyOverrides, batchOverrides, selectedParty]);
+  }, [activeDraft, items, skuOverrides, qtyOverrides, batchOverrides, selectedParty, partyRules]);
 
   const totals = useMemo(() => {
     let taxable = 0;
@@ -369,16 +401,43 @@ export function DraftWorkbench({
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
                   <Sparkles className="h-3 w-3" /> AI Parsed WhatsApp Forward
                 </span>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700">
-                  <Brain className="h-3 w-3" />
-                  <input
-                    type="checkbox"
-                    checked={teachAiEnabled}
-                    onChange={(e) => setTeachAiEnabled(e.target.checked)}
-                    className="h-3 w-3 rounded"
-                  />
-                  Auto-Learn Slang{correctedCount > 0 ? ` (${correctedCount})` : ''}
-                </label>
+                <div className="flex items-center gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700">
+                    <Brain className="h-3 w-3" />
+                    <input
+                      type="checkbox"
+                      checked={teachAiEnabled}
+                      onChange={(e) => setTeachAiEnabled(e.target.checked)}
+                      className="h-3 w-3 rounded"
+                    />
+                    Auto-Learn Slang{correctedCount > 0 ? ` (${correctedCount})` : ''}
+                  </label>
+                  <button
+                    type="button"
+                    disabled={dismissing}
+                    onClick={async () => {
+                      const supabase = getSupabaseBrowser();
+                      if (!supabase || !activeDraft) return;
+                      setDismissing(true);
+                      const { error } = await supabase
+                        .from('whatsapp_drafts')
+                        .update({ status: 'rejected' })
+                        .eq('id', activeDraft.id)
+                        .eq('client_id', client.id);
+                      setDismissing(false);
+                      if (error) {
+                        showToast(error.message, 'error');
+                        return;
+                      }
+                      showToast('WhatsApp draft dismissed', 'warning');
+                      if (onDismissed) await onDismissed();
+                    }}
+                    title="Dismiss draft"
+                    className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3 w-3" /> Dismiss
+                  </button>
+                </div>
               </div>
               <p className="mt-2 text-sm font-medium text-slate-800">
                 &ldquo;{activeDraft.raw_text || 'Forwarded order photo'}&rdquo;
@@ -403,7 +462,8 @@ export function DraftWorkbench({
                   <option value="">-- Pick Buyer Party (Required before Approval) --</option>
                   {parties.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} ({p.party_type}){p.default_discount_pct ? ` • ${p.default_discount_pct}% off` : ''}
+                      {p.name} ({PARTY_ROLE_LABEL[p.party_type] || p.party_type})
+                      {p.default_discount_pct ? ` • ${p.default_discount_pct}% off` : ''}
                     </option>
                   ))}
                 </select>
@@ -474,12 +534,13 @@ export function DraftWorkbench({
                       <div className="flex shrink-0 items-center justify-end gap-3">
                         <input
                           type="number"
-                          min={1}
+                          min={0.01}
+                          step="any"
                           value={row.qty}
                           onChange={(e) =>
                             setQtyOverrides((prev) => ({
                               ...prev,
-                              [row.key]: Math.max(1, Number(e.target.value) || 1),
+                              [row.key]: Math.max(0.01, Number(e.target.value) || 0.01),
                             }))
                           }
                           className="tabular-nums w-20 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-right text-sm font-bold text-slate-900 focus:border-indigo-500 focus:outline-none"

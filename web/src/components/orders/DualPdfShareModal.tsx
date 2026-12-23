@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import { X, CheckCircle2, Share2, Truck, Printer, Lock } from 'lucide-react';
 import { formatINR } from '@/lib/format';
 
@@ -18,6 +19,15 @@ interface DualPdfShareModalProps {
 }
 
 export function DualPdfShareModal({ payload, onClose }: DualPdfShareModalProps) {
+  useEffect(() => {
+    if (!payload) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [payload, onClose]);
+
   if (!payload) return null;
 
   const shareDocument = async (label: string) => {
@@ -43,7 +53,7 @@ export function DualPdfShareModal({ payload, onClose }: DualPdfShareModalProps) 
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 !mt-0 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
@@ -74,7 +84,7 @@ export function DualPdfShareModal({ payload, onClose }: DualPdfShareModalProps) 
         <div className="mt-4 flex flex-wrap gap-2">
           {payload.issueMode === 'both' ? (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-[11px] font-semibold text-indigo-700">
-              2 PDFs generated • Inventory deducted once
+              Combined bill ready • Inventory deducted once
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700">

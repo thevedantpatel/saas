@@ -22,6 +22,16 @@ import { MaterialSwatch } from '@/components/ui/MaterialSwatch';
 import { QuickPartyDrawer } from '@/components/modals/QuickPartyDrawer';
 import { DualPdfShareModal, ShareSheetPayload } from '@/components/orders/DualPdfShareModal';
 
+const CATEGORY_LABELS: Record<string, string> = {
+  tiles: 'Tiles & Flooring',
+  plywood: 'Boards & Ply',
+  laminates: 'Laminates',
+  panels: 'Panels & Louvers',
+  doors: 'Doors & Frames',
+  glue: 'Glue & Chem',
+  tapes: 'Tapes & Guard',
+};
+
 export default function NewOrderPage() {
   const { staff, client, refreshShellCounts } = useStaff();
   const { showToast } = useToast();
@@ -39,11 +49,12 @@ export default function NewOrderPage() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [showAllItems, setShowAllItems] = useState(false);
   const [cart, setCart] = useState<Record<string, number>>({});
+  const [selectedBatchMap, setSelectedBatchMap] = useState<Record<string, string>>({});
   const [issueMode, setIssueMode] = useState<'challan' | 'invoice' | 'both'>('challan');
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [dupWarning, setDupWarning] = useState(false);
-  const [dupConfirmed, setDupConfirmed] = useState(false);
+  const [dupPendingApprove, setDupPendingApprove] = useState<boolean | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [sharePayload, setSharePayload] = useState<ShareSheetPayload | null>(null);
 
@@ -178,14 +189,20 @@ export default function NewOrderPage() {
     });
   };
 
-  const handleSubmitOrder = async (approveNow: boolean) => {
+  const handleSubmitOrder = async (approveNow: boolean, bypassDup = false) => {
     if (!selectedParty || cartSummary.lineCount === 0) return;
 
     const linePayload = Object.entries(cart)
       .filter(([, qty]) => qty > 0)
       .map(([itemId, qty]) => {
         const sku = items.find((i) => i.id === itemId)!;
-        const batch = sku.item_batches?.[0] || null;
+        const batches = sku.item_batches || [];
+        const pickedId = selectedBatchMap[sku.id];
+        const batch =
+          (pickedId ? batches.find((b) => b.id === pickedId) : null) ||
+          batches.find((b) => Number(b.qty_available) > 0) ||
+          batches[0] ||
+          null;
         return {
           item_id: sku.id,
           batch_id: batch?.id || null,
@@ -197,7 +214,7 @@ export default function NewOrderPage() {
 
     setSubmitting(true);
     try {
-      if (!dupConfirmed) {
+      if (approveNow && !bypassDup) {
         const dupRes = await apiFetch<{ hasDuplicateWarning: boolean }>('/orders/check-duplicate', {
           method: 'POST',
           body: JSON.stringify({
@@ -207,6 +224,7 @@ export default function NewOrderPage() {
         });
         if (dupRes.hasDuplicateWarning) {
           setDupWarning(true);
+          setDupPendingApprove(approveNow);
           setSubmitting(false);
           return;
         }
@@ -262,7 +280,7 @@ export default function NewOrderPage() {
 
       setCart({});
       setDupWarning(false);
-      setDupConfirmed(false);
+      setDupPendingApprove(null);
       setIdempotencyKey(crypto.randomUUID());
       await loadMasterData();
       await refreshShellCounts();
@@ -275,31 +293,6 @@ export default function NewOrderPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-5">
-      {dupWarning && !dupConfirmed && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-          <div className="flex items-center gap-2 font-semibold">
-            <AlertTriangle className="h-4 w-4 text-amber-600" />
-            <span>Same party, item &amp; qty was billed in the last 30 mins.</span>
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setDupWarning(false)}
-              className="rounded-lg border border-amber-300 bg-white px-3 py-1 font-semibold text-amber-800"
-            >
-              Discard
-            </button>
-            <button
-              type="button"
-              onClick={() => setDupConfirmed(true)}
-              className="rounded-lg bg-amber-600 px-3 py-1 font-semibold text-white"
-            >
-              Keep Anyway
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Step 1 — Select Buyer */}
       <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
         <div className="mb-3 flex items-center justify-between">
@@ -331,7 +324,7 @@ export default function NewOrderPage() {
                   onClick={() => {
                     setPartyId(p.id);
                     setDupWarning(false);
-                    setDupConfirmed(false);
+                    setDupPendingApprove(null);
                   }}
                   className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
                     active
@@ -378,7 +371,10 @@ export default function NewOrderPage() {
           <div className="mb-3 flex flex-wrap gap-1.5">
             <button
               type="button"
-              onClick={() => setCategoryFilter('all')}
+              onClick={() => {
+                setCategoryFilter('all');
+                setShowAllItems(false);
+              }}
               className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
                 categoryFilter === 'all'
                   ? 'border-[#0B1221] bg-[#0B1221] text-white'
@@ -391,14 +387,17 @@ export default function NewOrderPage() {
               <button
                 key={cat}
                 type="button"
-                onClick={() => setCategoryFilter(cat)}
+                onClick={() => {
+                  setCategoryFilter(cat);
+                  setShowAllItems(false);
+                }}
                 className={`rounded-full border px-3 py-1 text-[11px] font-semibold capitalize transition ${
                   categoryFilter === cat
                     ? 'border-[#0B1221] bg-[#0B1221] text-white'
                     : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
                 }`}
               >
-                {cat}
+                {CATEGORY_LABELS[cat] || cat}
               </button>
             ))}
           </div>
@@ -406,172 +405,253 @@ export default function NewOrderPage() {
 
         {visibleItems.length === 0 ? (
           <p className="py-6 text-center text-xs text-slate-500">
-            No matching SKUs. Add stock in the <strong>Stock &amp; MRP Grid</strong> tab.
+            {items.length > 0 ? (
+              <>
+                No SKUs match <strong>&ldquo;{searchQuery}&rdquo;</strong>. Try another keyword or
+                clear your filter.
+              </>
+            ) : (
+              <>
+                No SKUs yet. Add stock in the <strong>Stock &amp; MRP Grid</strong> tab.
+              </>
+            )}
           </p>
         ) : (
           <>
             <div className="divide-y divide-slate-100">
               {visibleItems.map((it) => {
-                const avail = (it.item_batches || []).reduce(
-                  (s, b) => s + Number(b.qty_available),
-                  0
-                );
+                const batches = it.item_batches || [];
+                const avail = batches.reduce((s, b) => s + Number(b.qty_available), 0);
+                const activeBatchId =
+                  selectedBatchMap[it.id] ||
+                  batches.find((b) => Number(b.qty_available) > 0)?.id ||
+                  batches[0]?.id ||
+                  '';
                 const qtyInCart = cart[it.id] || 0;
                 const missingMrp = it.mrp === null;
 
                 return (
-                  <div
-                    key={it.id}
-                    className="flex flex-wrap items-center justify-between gap-3 py-3"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <MaterialSwatch category={it.category} size="sm" />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-slate-900">{it.item_name}</p>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-                          <span className="tabular-nums font-semibold text-slate-700">
-                            {missingMrp ? 'MRP Missing' : `MRP ${formatINR(it.mrp)}`}
-                          </span>
-                          <span className="text-slate-300">•</span>
-                          <span
-                            className={`tabular-nums font-medium ${
-                              avail > 0 ? 'text-emerald-700' : 'text-rose-600'
-                            }`}
-                          >
-                            {avail} {it.base_uom} avail
-                          </span>
+                  <div key={it.id} className="py-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <MaterialSwatch category={it.category} size="sm" />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-bold text-slate-900">{it.item_name}</p>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <span className="tabular-nums font-semibold text-slate-700">
+                              {missingMrp ? 'MRP Missing' : `MRP ${formatINR(it.mrp)}`}
+                            </span>
+                            <span className="text-slate-300">•</span>
+                            <span
+                              className={`tabular-nums font-medium ${
+                                avail > 0 ? 'text-emerald-700' : 'text-rose-600'
+                              }`}
+                            >
+                              {avail} {it.base_uom} avail
+                            </span>
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="shrink-0">
-                      {missingMrp ? (
-                        <Link
-                          href="/stock?filter=missing_mrp"
-                          className="inline-flex items-center rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800"
-                        >
-                          Set MRP
-                        </Link>
-                      ) : qtyInCart === 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => updateCart(it.id, 1)}
-                          className="rounded-xl border border-slate-200 bg-white px-4 py-1.5 text-xs font-bold text-slate-900 shadow-sm transition hover:border-indigo-500 hover:text-indigo-600"
-                        >
-                          + Add
-                        </button>
-                      ) : (
-                        <div className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/70 p-1">
-                          <button
-                            type="button"
-                            onClick={() => updateCart(it.id, -1)}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-slate-700 shadow-sm"
+                      <div className="shrink-0">
+                        {missingMrp ? (
+                          <Link
+                            href="/stock?filter=missing_mrp"
+                            className="inline-flex items-center rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800"
                           >
-                            <Minus className="h-3.5 w-3.5" />
-                          </button>
-                          <span className="tabular-nums w-8 text-center text-xs font-extrabold text-indigo-900">
-                            {qtyInCart}
-                          </span>
+                            Set MRP
+                          </Link>
+                        ) : qtyInCart === 0 ? (
                           <button
                             type="button"
                             onClick={() => updateCart(it.id, 1)}
-                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm"
+                            className="whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-900 shadow-sm transition hover:border-indigo-500 hover:text-indigo-600"
                           >
-                            <Plus className="h-3.5 w-3.5" />
+                            + Add
                           </button>
-                        </div>
-                      )}
+                        ) : (
+                          <div className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/70 p-1">
+                            <button
+                              type="button"
+                              onClick={() => updateCart(it.id, -1)}
+                              className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-slate-700 shadow-sm"
+                            >
+                              <Minus className="h-3.5 w-3.5" />
+                            </button>
+                            <span className="tabular-nums w-8 text-center text-xs font-extrabold text-indigo-900">
+                              {qtyInCart}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => updateCart(it.id, 1)}
+                              className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm"
+                            >
+                              <Plus className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
+
+                    {it.track_batch_shade && batches.length > 1 && (
+                      <div className="mt-2 flex flex-wrap gap-1.5 pl-11">
+                        {batches.map((b) => (
+                          <button
+                            key={b.id}
+                            type="button"
+                            onClick={() =>
+                              setSelectedBatchMap((prev) => ({ ...prev, [it.id]: b.id }))
+                            }
+                            className={`tabular-nums rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition ${
+                              activeBatchId === b.id
+                                ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
+                                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                            }`}
+                          >
+                            {b.batch_shade_code} • {b.qty_available} avail
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
 
-            {!searchQuery.trim() && filteredItems.length > visibleItems.length && (
+            {!searchQuery.trim() && (filteredItems.length > visibleItems.length || showAllItems) && (
               <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
                 <span>
                   Showing {visibleItems.length} of {filteredItems.length} SKUs — type above to
                   search instantly
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setShowAllItems(true)}
-                  className="font-semibold text-indigo-600 hover:text-indigo-800"
-                >
-                  Show all ({filteredItems.length})
-                </button>
+                {showAllItems ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllItems(false)}
+                    className="font-semibold text-indigo-600 hover:text-indigo-800"
+                  >
+                    Show less
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllItems(true)}
+                    className="font-semibold text-indigo-600 hover:text-indigo-800"
+                  >
+                    Show all ({filteredItems.length})
+                  </button>
+                )}
               </div>
             )}
           </>
         )}
       </section>
 
-      {/* Step 3 — RazorpayX Midnight Checkout Bar */}
-      <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#0B1221] p-5 text-white shadow-2xl">
-        <div className="pointer-events-none absolute -left-10 -top-10 h-40 w-40 rounded-full bg-indigo-500/20 blur-3xl" />
-
-        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="tabular-nums text-xs text-slate-400">
-              {cartSummary.lineCount} items ({cartSummary.totalUnits} units)
-              {selectedParty
-                ? ` • ${selectedParty.name} (${selectedParty.default_discount_pct}% disc)`
-                : ' • Pick a buyer above'}
-            </p>
-            <p className="tabular-nums mt-1 text-2xl font-extrabold tracking-tight text-white">
-              {formatINR(cartSummary.grandTotal, true)}
-            </p>
-            {cartSummary.commAmount > 0 && (
-              <p className="tabular-nums mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300">
-                <Lock className="h-3 w-3" /> Hidden referral commission:{' '}
-                {formatINR(cartSummary.commAmount)} (off-bill)
-              </p>
-            )}
-            {einvoiceLocked && (
-              <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-300">
-                <ShieldAlert className="h-3.5 w-3.5" /> &gt;₹5 Cr B2B lock active (DC Only)
-              </p>
-            )}
+      {/* Step 3 — Sticky RazorpayX Midnight Checkout Bar */}
+      <div className="sticky bottom-20 z-10 space-y-2.5 md:bottom-4">
+        {dupWarning && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 shadow-lg">
+            <div className="flex items-center gap-2 font-semibold">
+              <AlertTriangle className="h-4 w-4 text-amber-600" />
+              <span>Same party, item &amp; qty was billed in the last 30 mins.</span>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDupWarning(false);
+                  setDupPendingApprove(null);
+                }}
+                className="rounded-lg border border-amber-300 bg-white px-3 py-1 font-semibold text-amber-800"
+              >
+                Discard
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const approve = dupPendingApprove ?? true;
+                  setDupWarning(false);
+                  setDupPendingApprove(null);
+                  handleSubmitOrder(approve, true);
+                }}
+                className="rounded-lg bg-amber-600 px-3 py-1 font-semibold text-white"
+              >
+                Keep &amp; Issue
+              </button>
+            </div>
           </div>
+        )}
 
-          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-            <select
-              value={effectiveMode}
-              onChange={(e) => setIssueMode(e.target.value as 'challan' | 'invoice' | 'both')}
-              className="rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-xs font-semibold text-white focus:outline-none"
-            >
-              <option value="challan" className="text-slate-900">
-                DC Only
-              </option>
-              <option value="invoice" disabled={einvoiceLocked} className="text-slate-900">
-                GST Bill Only {einvoiceLocked ? '(Blocked >₹5Cr)' : ''}
-              </option>
-              <option value="both" disabled={einvoiceLocked} className="text-slate-900">
-                Both (DC + GST Bill)
-              </option>
-            </select>
+        <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#0B1221] p-5 text-white shadow-2xl">
+          <div className="pointer-events-none absolute -left-10 -top-10 h-40 w-40 rounded-full bg-indigo-500/20 blur-3xl" />
 
-            <button
-              type="button"
-              disabled={submitting || !selectedParty || cartSummary.lineCount === 0}
-              onClick={() => handleSubmitOrder(false)}
-              className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-xs font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              Save Draft
-            </button>
+          <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+                Step 3 • Checkout
+              </p>
+              <p className="tabular-nums mt-0.5 text-xs text-slate-400">
+                {cartSummary.lineCount} {cartSummary.lineCount === 1 ? 'item' : 'items'} (
+                {cartSummary.totalUnits} {cartSummary.totalUnits === 1 ? 'unit' : 'units'})
+                {selectedParty
+                  ? ` • ${selectedParty.name} (${selectedParty.default_discount_pct}% disc)`
+                  : ' • Pick a buyer above'}
+              </p>
+              <p className="tabular-nums mt-1 text-2xl font-extrabold tracking-tight text-white">
+                {formatINR(cartSummary.grandTotal, true)}
+              </p>
+              {cartSummary.commAmount > 0 && (
+                <p className="tabular-nums mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300">
+                  <Lock className="h-3 w-3" /> Hidden referral commission:{' '}
+                  {formatINR(cartSummary.commAmount)} (off-bill)
+                </p>
+              )}
+              {einvoiceLocked && (
+                <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-300">
+                  <ShieldAlert className="h-3.5 w-3.5" /> &gt;₹5 Cr B2B lock active (DC Only)
+                </p>
+              )}
+            </div>
 
-            <button
-              type="button"
-              disabled={submitting || !selectedParty || cartSummary.lineCount === 0}
-              onClick={() => handleSubmitOrder(true)}
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 px-6 py-3 text-sm font-bold text-white shadow-md shadow-indigo-600/30 transition hover:from-indigo-700 hover:to-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              {submitting ? 'Issuing...' : 'Issue Order'}
-              <ArrowRight className="h-4 w-4" />
-            </button>
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <select
+                value={effectiveMode}
+                onChange={(e) => setIssueMode(e.target.value as 'challan' | 'invoice' | 'both')}
+                className="rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-xs font-semibold text-white focus:outline-none"
+              >
+                <option value="challan" className="text-slate-900">
+                  DC Only
+                </option>
+                <option value="invoice" disabled={einvoiceLocked} className="text-slate-900">
+                  GST Bill Only {einvoiceLocked ? '(Blocked >₹5Cr)' : ''}
+                </option>
+                <option value="both" disabled={einvoiceLocked} className="text-slate-900">
+                  Both (DC + GST Bill)
+                </option>
+              </select>
+
+              <button
+                type="button"
+                disabled={submitting || !selectedParty || cartSummary.lineCount === 0}
+                onClick={() => handleSubmitOrder(false)}
+                className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-xs font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Save Draft
+              </button>
+
+              <button
+                type="button"
+                disabled={submitting || !selectedParty || cartSummary.lineCount === 0}
+                onClick={() => handleSubmitOrder(true)}
+                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 px-6 py-3 text-sm font-bold text-white shadow-md shadow-indigo-600/30 transition hover:from-indigo-700 hover:to-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {submitting ? 'Issuing...' : 'Issue Order'}
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       <QuickPartyDrawer
         open={drawerOpen}

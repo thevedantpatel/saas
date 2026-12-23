@@ -116,10 +116,9 @@ export function MidnightSidebar({
 
         <div className="mt-3.5 inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
           <span className="relative flex h-2 w-2">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
           </span>
-          WhatsApp Bot Live
+          AI Inbox Ready
         </div>
       </div>
 
@@ -140,7 +139,7 @@ export function MidnightSidebar({
         </button>
       </div>
 
-      {/* 4 Primary Nav Links */}
+      {/* 5 Primary Nav Links */}
       <nav className="relative flex-1 space-y-1 px-3 py-4">
         {navItems.map(({ href, label, icon: Icon, badge }) => {
           const active =
@@ -191,7 +190,7 @@ export function MidnightSidebar({
             >
               <span
                 className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
-                  client.einvoice_required ? 'translate-x-4.5 translate-x-[18px]' : 'translate-x-1'
+                  client.einvoice_required ? 'translate-x-[18px]' : 'translate-x-1'
                 }`}
               />
             </button>

@@ -32,6 +32,7 @@ function StockPageContent() {
   const [filter, setFilter] = useState<string>(searchParams.get('filter') || 'all');
   const [query, setQuery] = useState<string>(searchParams.get('q') || '');
   const [inlineMrp, setInlineMrp] = useState<Record<string, string>>({});
+  const [editingMrpId, setEditingMrpId] = useState<string | null>(null);
   const mrpRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   // Modals
@@ -40,6 +41,30 @@ function StockPageContent() {
   const [stockInItem, setStockInItem] = useState<ClientItem | null>(null);
   const [stockInQty, setStockInQty] = useState('10');
   const [stockInShade, setStockInShade] = useState('DEFAULT');
+  const [confirmDeleteItem, setConfirmDeleteItem] = useState<ClientItem | null>(null);
+
+  // Sync URL query/filter changes (e.g. from Command Palette while already on /stock)
+  useEffect(() => {
+    const nextFilter = searchParams.get('filter');
+    const nextQuery = searchParams.get('q');
+    if (nextFilter !== null) setFilter(nextFilter);
+    if (nextQuery !== null) {
+      setQuery(nextQuery);
+      if (nextFilter === null) setFilter('all');
+    }
+  }, [searchParams]);
+
+  // Close open modals on Escape
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (confirmDeleteItem) setConfirmDeleteItem(null);
+      else if (stockInItem) setStockInItem(null);
+      else if (pdfModalOpen) setPdfModalOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [confirmDeleteItem, stockInItem, pdfModalOpen]);
 
   // Purchase Bill Scanner
   const [billFile, setBillFile] = useState<File | null>(null);
@@ -395,15 +420,17 @@ function StockPageContent() {
                       )}
                     </div>
 
-                    {isMissingMrp ? (
+                    {isMissingMrp || editingMrpId === it.id ? (
                       <div className="flex items-center gap-1.5">
                         <input
                           ref={(el) => {
                             mrpRefs.current[it.id] = el;
                           }}
+                          autoFocus={editingMrpId === it.id}
                           type="number"
                           min={1}
-                          value={inlineMrp[it.id] ?? ''}
+                          step="any"
+                          value={inlineMrp[it.id] ?? (it.mrp != null ? String(it.mrp) : '')}
                           onChange={(e) =>
                             setInlineMrp((prev) => ({ ...prev, [it.id]: e.target.value }))
                           }
@@ -411,6 +438,8 @@ function StockPageContent() {
                             if (e.key === 'Enter') {
                               e.preventDefault();
                               handleSaveInlineMrp(it.id);
+                            } else if (e.key === 'Escape') {
+                              setEditingMrpId(null);
                             }
                           }}
                           placeholder="MRP ₹"
@@ -423,18 +452,40 @@ function StockPageContent() {
                         >
                           Save
                         </button>
+                        {editingMrpId === it.id && (
+                          <button
+                            type="button"
+                            onClick={() => setEditingMrpId(null)}
+                            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                            title="Cancel"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                     ) : (
-                      <div className="tabular-nums min-w-[78px] text-right">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingMrpId(it.id);
+                          setInlineMrp((prev) => ({
+                            ...prev,
+                            [it.id]: it.mrp != null ? String(it.mrp) : '',
+                          }));
+                        }}
+                        title="Click to edit MRP"
+                        className="tabular-nums min-w-[78px] rounded-xl px-2 py-1 text-right transition hover:bg-indigo-50"
+                      >
                         <p className="text-sm font-extrabold text-slate-900">{formatINR(it.mrp)}</p>
-                        <p className="text-[10px] text-slate-400">per {it.base_uom}</p>
-                      </div>
+                        <p className="text-[10px] text-slate-400">per {it.base_uom} • edit</p>
+                      </button>
                     )}
 
                     <button
                       type="button"
                       onClick={() => {
                         setStockInItem(it);
+                        setStockInQty('10');
                         setStockInShade(it.track_batch_shade ? '' : 'DEFAULT');
                       }}
                       className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
@@ -444,9 +495,10 @@ function StockPageContent() {
 
                     <button
                       type="button"
-                      onClick={() => handleRemoveSku(it)}
+                      onClick={() => setConfirmDeleteItem(it)}
                       className="rounded-xl p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                       title="Remove SKU"
+                      aria-label={`Remove ${it.item_name}`}
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -467,10 +519,47 @@ function StockPageContent() {
         onSaved={loadData}
       />
 
+      {/* Confirm Remove SKU Modal */}
+      {confirmDeleteItem && (
+        <div
+          className="fixed inset-0 z-50 !mt-0 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setConfirmDeleteItem(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm space-y-4 rounded-t-3xl border border-slate-200/80 bg-white p-5 shadow-2xl sm:rounded-3xl"
+          >
+            <div>
+              <h3 className="text-base font-bold text-slate-900">Remove SKU?</h3>
+              <p className="mt-1 text-xs text-slate-500">
+                <strong>{confirmDeleteItem.item_name}</strong> will be hidden from your active
+                Stock Grid and Order Picker. Past invoices remain untouched.
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteItem(null)}
+                className="flex-1 rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleRemoveSku(confirmDeleteItem)}
+                className="flex-1 rounded-xl bg-rose-600 py-2.5 text-xs font-semibold text-white hover:bg-rose-700"
+              >
+                Yes, Remove
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Stock-In Slide-Up Modal (No Racks) */}
       {stockInItem && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 !mt-0 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={() => setStockInItem(null)}
         >
           <form
@@ -519,12 +608,21 @@ function StockPageContent() {
                 />
               </div>
             )}
-            <button
-              type="submit"
-              className="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-600/25"
-            >
-              Add Stock to Ledger
-            </button>
+            <div className="flex items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setStockInItem(null)}
+                className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="flex-1 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-600/25"
+              >
+                Add Stock to Ledger
+              </button>
+            </div>
           </form>
         </div>
       )}
@@ -532,7 +630,7 @@ function StockPageContent() {
       {/* Purchase Bill PDF Scanner Modal */}
       {pdfModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 !mt-0 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
           onClick={() => setPdfModalOpen(false)}
         >
           <div
@@ -556,12 +654,21 @@ function StockPageContent() {
             </div>
 
             <form onSubmit={handleScanBill} className="space-y-3">
-              <input
-                type="file"
-                accept="application/pdf"
-                onChange={(e) => setBillFile(e.target.files?.[0] || null)}
-                className="w-full rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-xs"
-              />
+              <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 px-4 py-5 text-center transition hover:border-indigo-400 hover:bg-indigo-50/40">
+                <FileUp className="mb-1.5 h-5 w-5 text-indigo-600" />
+                <span className="text-xs font-semibold text-slate-800">
+                  {billFile ? billFile.name : 'Click to upload supplier PDF bill'}
+                </span>
+                <span className="mt-0.5 text-[10px] text-slate-400">
+                  PDF only • prices are stripped automatically
+                </span>
+                <input
+                  type="file"
+                  accept="application/pdf"
+                  className="hidden"
+                  onChange={(e) => setBillFile(e.target.files?.[0] || null)}
+                />
+              </label>
               <textarea
                 rows={3}
                 value={billText}

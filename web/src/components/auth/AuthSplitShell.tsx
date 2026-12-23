@@ -26,7 +26,7 @@ export function AuthSplitShell({
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          WhatsApp Bot Live
+          AI Inbox Ready
         </span>
       </div>
 

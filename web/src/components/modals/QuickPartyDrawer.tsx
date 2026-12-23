@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { X, Lock, Tag } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { useStaff } from '@/components/AuthGate';
@@ -42,6 +42,15 @@ export function QuickPartyDrawer({ open, onClose, onCreated }: QuickPartyDrawerP
   const [commissionPct, setCommissionPct] = useState('3');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -167,9 +176,9 @@ export function QuickPartyDrawer({ open, onClose, onCreated }: QuickPartyDrawerP
 
           <input
             value={gstin}
-            onChange={(e) => setGstin(e.target.value)}
-            placeholder="GSTIN (optional — triggers >₹5 Cr DC-only guard)"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm uppercase focus:border-indigo-500 focus:bg-white focus:outline-none"
+            onChange={(e) => setGstin(e.target.value.toUpperCase())}
+            placeholder="GSTIN (optional)"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
           />
 
           {/* 3-Way Commercial Toggle */}

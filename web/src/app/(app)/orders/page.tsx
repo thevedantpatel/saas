@@ -130,6 +130,22 @@ export default function OrdersPage() {
     }
   };
 
+  const handleDiscardDraft = async (doc: DocumentRow) => {
+    const supabase = getSupabaseBrowser();
+    if (!supabase) return;
+    const { error } = await supabase
+      .from('documents')
+      .update({ status: 'cancelled' })
+      .eq('id', doc.id)
+      .eq('client_id', staff.client_id);
+    if (error) {
+      showToast(error.message, 'error');
+      return;
+    }
+    showToast('Draft discarded', 'warning');
+    await loadData();
+  };
+
   const handleOpenShare = async (doc: DocumentRow) => {
     const party = Array.isArray(doc.parties) ? doc.parties[0] : doc.parties;
     try {
@@ -303,6 +319,7 @@ export default function OrdersPage() {
             showToast(`Approved ${payload.docNumber}`, 'success');
             await loadData();
           }}
+          onDismissed={loadData}
         />
       )}
 
@@ -343,10 +360,17 @@ export default function OrdersPage() {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3">
-                    <span className="tabular-nums text-base font-extrabold text-slate-900">
-                      {formatINR(doc.total_amount)}
+                  <div className="flex items-center gap-2">
+                    <span className="tabular-nums mr-1 text-base font-extrabold text-slate-900">
+                      {formatINR(doc.total_amount, true)}
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => handleDiscardDraft(doc)}
+                      className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                    >
+                      Discard
+                    </button>
                     <button
                       type="button"
                       disabled={approvingDocId === doc.id}
@@ -406,7 +430,7 @@ export default function OrdersPage() {
 
                   <div className="flex items-center gap-2.5">
                     <span className="tabular-nums text-base font-extrabold text-slate-900">
-                      {formatINR(doc.total_amount)}
+                      {formatINR(doc.total_amount, true)}
                     </span>
                     <button
                       type="button"

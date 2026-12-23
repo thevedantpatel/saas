@@ -45,12 +45,12 @@ export default function SettingsTemplatePage() {
   const [businessName, setBusinessName] = useState(client.business_name);
   const [gstin, setGstin] = useState(client.gstin || '');
   const [settings, setSettings] = useState<TemplateSettingsState>({
-    shop_address: 'Ghat Road, Nagpur, Maharashtra',
+    shop_address: '',
     shop_phone: '',
     bank_details: '',
     dc_terms:
       'Goods dispatched in good condition. Please verify tile shade/batch before installation.',
-    invoice_terms: 'Subject to Nagpur jurisdiction. E. & O.E.',
+    invoice_terms: 'E. & O.E.',
     show_mrp_on_dc: false,
     show_discount_on_dc: false,
     show_hsn: true,
@@ -63,6 +63,7 @@ export default function SettingsTemplatePage() {
   const [nextDcNumber, setNextDcNumber] = useState(1);
   const [nextInvNumber, setNextInvNumber] = useState(1);
   const [nextRetNumber, setNextRetNumber] = useState(1);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
@@ -73,6 +74,7 @@ export default function SettingsTemplatePage() {
   const fy = useMemo(() => getCurrentFyLabel(), []);
 
   const loadTemplate = useCallback(async () => {
+    setLoadError(null);
     try {
       const res = await apiFetch<{
         ok: boolean;
@@ -97,8 +99,8 @@ export default function SettingsTemplatePage() {
       }
       setLogoUrl(res.logo_url);
       setSignatureUrl(res.signature_url);
-    } catch {
-      // Keep defaults
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : 'Could not load saved template settings');
     }
   }, []);
 
@@ -490,20 +492,20 @@ export default function SettingsTemplatePage() {
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700">
             <FileCheck2 className="h-4 w-4 text-indigo-600" /> Live Branded PDF Preview
           </span>
-          <div className="inline-flex rounded-full border border-slate-200 bg-white p-0.5 text-[11px] font-semibold">
+          <div className="inline-flex shrink-0 rounded-full border border-slate-200 bg-white p-0.5 text-[11px] font-semibold">
             <button
               type="button"
               onClick={() => setPreviewType('challan')}
-              className={`rounded-full px-3 py-1 ${
+              className={`whitespace-nowrap rounded-full px-3 py-1 ${
                 previewType === 'challan' ? 'bg-[#0B1221] text-white' : 'text-slate-600'
               }`}
             >
-              Delivery Challan
+              Challan
             </button>
             <button
               type="button"
               onClick={() => setPreviewType('invoice')}
-              className={`rounded-full px-3 py-1 ${
+              className={`whitespace-nowrap rounded-full px-3 py-1 ${
                 previewType === 'invoice' ? 'bg-[#0B1221] text-white' : 'text-slate-600'
               }`}
             >
@@ -541,7 +543,10 @@ export default function SettingsTemplatePage() {
 
             <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs">
               <p className="font-bold text-slate-900">Party: Sharma Interiors (Nagpur)</p>
-              <p className="tabular-nums text-[11px] font-semibold text-indigo-700">
+              <p
+                className="tabular-nums text-[11px] font-semibold"
+                style={{ color: settings.accent_color }}
+              >
                 Doc: {previewType === 'invoice' ? previewInvNumber : previewDcNumber}
               </p>
             </div>

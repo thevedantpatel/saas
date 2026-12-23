@@ -72,12 +72,9 @@ function ReturnsLogContent() {
   return (
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-base font-bold text-slate-900">Returns &amp; Damage Log</h2>
-          <p className="text-xs text-slate-500">
-            Track site leftovers &amp; tempo damage separately from sellable stock.
-          </p>
-        </div>
+        <p className="text-xs text-slate-500">
+          Track site leftovers &amp; tempo damage separately from sellable stock.
+        </p>
 
         <button
           type="button"

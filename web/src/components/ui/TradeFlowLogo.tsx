@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useId } from 'react';
 
 interface TradeFlowLogoProps {
   variant?: 'full' | 'icon';
@@ -15,6 +15,8 @@ export const TradeFlowLogo: React.FC<TradeFlowLogoProps> = ({
   size,
   className = '',
 }) => {
+  const reactId = useId();
+  const gradId = `tf-flow-grad-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const textColor = theme === 'dark' ? '#FFFFFF' : '#0F172A';
   const subTextColor = theme === 'dark' ? '#94A3B8' : '#64748B';
   const iconSize = size ?? (variant === 'icon' ? 40 : 38);
@@ -30,10 +32,11 @@ export const TradeFlowLogo: React.FC<TradeFlowLogoProps> = ({
         xmlns="http://www.w3.org/2000/svg"
         aria-label="TradeFlow logo mark"
         className="shrink-0"
+        style={{ width: iconSize, height: iconSize, display: 'block' }}
       >
         <defs>
           <linearGradient
-            id="tf-flow-grad"
+            id={gradId}
             x1="28"
             y1="54"
             x2="58"
@@ -58,7 +61,7 @@ export const TradeFlowLogo: React.FC<TradeFlowLogoProps> = ({
         {/* Right F Flow Arrow (Sky Blue -> Cyan) */}
         <path
           d="M32 24L49 14L44 8L60 8L58 24L53 19L38 28V35L51 27.5V36L38 43.5V55L32 58.5V24Z"
-          fill="url(#tf-flow-grad)"
+          fill={`url(#${gradId})`}
         />
       </svg>
 

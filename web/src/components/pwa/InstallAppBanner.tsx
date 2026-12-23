@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { Download, Share, X } from 'lucide-react';
 import { TradeFlowLogo } from '@/components/ui/TradeFlowLogo';
 
@@ -12,6 +13,7 @@ interface BeforeInstallPromptEvent extends Event {
 const DISMISS_KEY = 'tradeflow_install_dismissed_v1';
 
 export function InstallAppBanner() {
+  const pathname = usePathname();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [showIosHint, setShowIosHint] = useState(false);
   const [dismissed, setDismissed] = useState(true);
@@ -83,8 +85,14 @@ export function InstallAppBanner() {
     }
   };
 
+  const isLoginPage = pathname === '/login';
+
   return (
-    <div className="fixed inset-x-3 bottom-24 z-40 mx-auto max-w-md rounded-2xl border border-white/10 bg-[#0B1221] p-3 text-white shadow-2xl md:bottom-5 md:left-auto md:right-5 md:mx-0">
+    <div
+      className={`fixed inset-x-3 z-40 mx-auto max-w-md rounded-2xl border border-white/15 bg-[#0B1221]/95 p-3 text-white shadow-2xl md:bottom-5 md:left-auto md:right-5 md:mx-0 ${
+        isLoginPage ? 'bottom-3' : 'bottom-24'
+      }`}
+    >
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <TradeFlowLogo variant="icon" theme="dark" size={32} />

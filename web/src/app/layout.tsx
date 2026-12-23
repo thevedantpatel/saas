@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     'Inventory, Shade/Batch Locking, WhatsApp AI Orders, Per-Client MRP Pricing, Delivery Challans & Tally Export',
   appleWebApp: {
     capable: true,
-    statusBarStyle: 'black-translucent',
+    statusBarStyle: 'default',
     title: 'TradeFlow',
   },
   icons: {

@@ -85,12 +85,12 @@ export function InstallAppBanner() {
     }
   };
 
-  const isLoginPage = pathname === '/login';
+  const isPublicPage = pathname === '/' || pathname === '/login';
 
   return (
     <div
       className={`fixed inset-x-3 z-40 mx-auto max-w-md rounded-2xl border border-white/15 bg-[#0B1221]/95 p-3 text-white shadow-2xl md:bottom-5 md:left-auto md:right-5 md:mx-0 ${
-        isLoginPage ? 'bottom-3' : 'bottom-24'
+        isPublicPage ? 'bottom-3' : 'bottom-24'
       }`}
     >
       <div className="flex items-center justify-between gap-3">

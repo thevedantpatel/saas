@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { Upload, Save, FileCheck2, ShieldCheck, Palette } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Upload, Save, FileCheck2, ShieldCheck, Palette, Hash } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useStaff } from '@/components/AuthGate';
 import { useToast } from '@/components/ui/ToastContext';
@@ -18,6 +18,9 @@ interface TemplateSettingsState {
   show_hsn: boolean;
   show_shade: boolean;
   accent_color: string;
+  dc_prefix: string;
+  inv_prefix: string;
+  ret_prefix: string;
 }
 
 const ACCENT_PRESETS = [
@@ -26,6 +29,14 @@ const ACCENT_PRESETS = [
   { label: 'Emerald', hex: '#059669' },
   { label: 'Royal Blue', hex: '#2563EB' },
 ];
+
+function getCurrentFyLabel(): string {
+  const now = new Date();
+  const y = now.getFullYear() % 100;
+  const start = now.getMonth() >= 3 ? y : y - 1;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(start)}-${pad((start + 1) % 100)}`;
+}
 
 export default function SettingsTemplatePage() {
   const { client, refreshProfile } = useStaff();
@@ -45,12 +56,21 @@ export default function SettingsTemplatePage() {
     show_hsn: true,
     show_shade: true,
     accent_color: '#4F46E5',
+    dc_prefix: 'DC',
+    inv_prefix: 'INV',
+    ret_prefix: 'RET',
   });
+  const [nextDcNumber, setNextDcNumber] = useState(1);
+  const [nextInvNumber, setNextInvNumber] = useState(1);
+  const [nextRetNumber, setNextRetNumber] = useState(1);
+
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
   const [previewType, setPreviewType] = useState<'challan' | 'invoice'>('challan');
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<'logo' | 'signature' | null>(null);
+
+  const fy = useMemo(() => getCurrentFyLabel(), []);
 
   const loadTemplate = useCallback(async () => {
     try {
@@ -59,16 +79,26 @@ export default function SettingsTemplatePage() {
         business_name?: string;
         gstin?: string | null;
         settings: TemplateSettingsState;
+        numbering?: {
+          next_dc_number: number;
+          next_inv_number: number;
+          next_ret_number: number;
+        };
         logo_url: string | null;
         signature_url: string | null;
       }>('/settings/template');
       if (res.business_name) setBusinessName(res.business_name);
       if (res.gstin !== undefined) setGstin(res.gstin || '');
-      if (res.settings) setSettings(res.settings);
+      if (res.settings) setSettings((prev) => ({ ...prev, ...res.settings }));
+      if (res.numbering) {
+        setNextDcNumber(res.numbering.next_dc_number);
+        setNextInvNumber(res.numbering.next_inv_number);
+        setNextRetNumber(res.numbering.next_ret_number);
+      }
       setLogoUrl(res.logo_url);
       setSignatureUrl(res.signature_url);
     } catch {
-      // Keep defaults if API/migration not ready yet
+      // Keep defaults
     }
   }, []);
 
@@ -106,27 +136,161 @@ export default function SettingsTemplatePage() {
           business_name: businessName,
           gstin: gstin || null,
           ...settings,
+          next_dc_number: Math.max(1, Number(nextDcNumber) || 1),
+          next_inv_number: Math.max(1, Number(nextInvNumber) || 1),
+          next_ret_number: Math.max(1, Number(nextRetNumber) || 1),
         }),
       });
       await refreshProfile();
-      showToast('Bill & DC Template saved! All future PDFs will use this design.', 'success');
+      showToast('Template & Document Series saved!', 'success');
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Failed to save template', 'error');
+      showToast(err instanceof Error ? err.message : 'Failed to save settings', 'error');
     } finally {
       setSaving(false);
     }
   };
+
+  const cleanPrefix = (p: string, fallback: string) =>
+    p.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 5) || fallback;
+
+  const previewDcNumber = `${cleanPrefix(settings.dc_prefix, 'DC')}/${fy}/${String(
+    Math.max(1, nextDcNumber)
+  ).padStart(4, '0')}`;
+  const previewInvNumber = `${cleanPrefix(settings.inv_prefix, 'INV')}/${fy}/${String(
+    Math.max(1, nextInvNumber)
+  ).padStart(4, '0')}`;
+  const previewRetNumber = `${cleanPrefix(settings.ret_prefix, 'RET')}/${fy}/${String(
+    Math.max(1, nextRetNumber)
+  ).padStart(4, '0')}`;
 
   const showMrp = previewType === 'invoice' || settings.show_mrp_on_dc;
   const showDisc = previewType === 'invoice' || settings.show_discount_on_dc;
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      {/* Left: Template Editor */}
+      {/* Left: Template & Series Editor */}
       <form onSubmit={handleSave} className="space-y-4 lg:col-span-7">
+        {/* Document Numbering & Tally Series Continuity */}
+        <section className="space-y-3 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                <Hash className="h-4 w-4 text-indigo-600" />
+                1. Document Series &amp; Tally Continuity
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Already billed up to #300 in Tally? Set Next GST Bill # to <strong>301</strong> —
+                or use a separate prefix (e.g. <code>APP</code>) to avoid Tally collisions.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {/* DC Series */}
+            <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                Delivery Challan
+              </p>
+              <div className="mt-2 grid grid-cols-2 gap-1.5">
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-400">Prefix</label>
+                  <input
+                    maxLength={5}
+                    value={settings.dc_prefix}
+                    onChange={(e) =>
+                      setSettings({ ...settings, dc_prefix: e.target.value.toUpperCase() })
+                    }
+                    className="mt-0.5 w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-bold uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-400">Next #</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={nextDcNumber}
+                    onChange={(e) => setNextDcNumber(Math.max(1, Number(e.target.value) || 1))}
+                    className="tabular-nums mt-0.5 w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-bold"
+                  />
+                </div>
+              </div>
+              <p className="tabular-nums mt-2 text-[11px] font-semibold text-indigo-700">
+                Next: {previewDcNumber}
+              </p>
+            </div>
+
+            {/* GST Invoice Series */}
+            <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-3">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-indigo-700">
+                GST Bill / Invoice
+              </p>
+              <div className="mt-2 grid grid-cols-2 gap-1.5">
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-500">Prefix</label>
+                  <input
+                    maxLength={5}
+                    value={settings.inv_prefix}
+                    onChange={(e) =>
+                      setSettings({ ...settings, inv_prefix: e.target.value.toUpperCase() })
+                    }
+                    className="mt-0.5 w-full rounded-lg border border-indigo-200 bg-white px-2 py-1.5 text-xs font-bold uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-500">Next #</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={nextInvNumber}
+                    onChange={(e) => setNextInvNumber(Math.max(1, Number(e.target.value) || 1))}
+                    className="tabular-nums mt-0.5 w-full rounded-lg border border-indigo-200 bg-white px-2 py-1.5 text-xs font-bold"
+                  />
+                </div>
+              </div>
+              <p className="tabular-nums mt-2 text-[11px] font-semibold text-indigo-700">
+                Next: {previewInvNumber}{' '}
+                <span className="text-[10px] text-slate-400">({previewInvNumber.length}/16)</span>
+              </p>
+            </div>
+
+            {/* Return Series */}
+            <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                Return / Credit
+              </p>
+              <div className="mt-2 grid grid-cols-2 gap-1.5">
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-400">Prefix</label>
+                  <input
+                    maxLength={5}
+                    value={settings.ret_prefix}
+                    onChange={(e) =>
+                      setSettings({ ...settings, ret_prefix: e.target.value.toUpperCase() })
+                    }
+                    className="mt-0.5 w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-bold uppercase"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-400">Next #</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={nextRetNumber}
+                    onChange={(e) => setNextRetNumber(Math.max(1, Number(e.target.value) || 1))}
+                    className="tabular-nums mt-0.5 w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs font-bold"
+                  />
+                </div>
+              </div>
+              <p className="tabular-nums mt-2 text-[11px] font-semibold text-indigo-700">
+                Next: {previewRetNumber}
+              </p>
+            </div>
+          </div>
+        </section>
+
         {/* Logo & Signature Upload */}
         <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-          <h2 className="text-sm font-bold text-slate-900">1. Brand Logo &amp; Stamp / Signature</h2>
+          <h2 className="text-sm font-bold text-slate-900">2. Brand Logo &amp; Stamp / Signature</h2>
           <p className="mt-0.5 text-xs text-slate-500">
             Printed directly on every generated Delivery Challan &amp; GST Tax Invoice PDF.
           </p>
@@ -174,7 +338,7 @@ export default function SettingsTemplatePage() {
 
         {/* Shop Header & Bank Details */}
         <section className="space-y-3 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-          <h2 className="text-sm font-bold text-slate-900">2. Header, Bank &amp; Terms</h2>
+          <h2 className="text-sm font-bold text-slate-900">3. Header, Bank &amp; Terms</h2>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
@@ -264,7 +428,7 @@ export default function SettingsTemplatePage() {
 
         {/* Column Visibility & Accent Color */}
         <section className="space-y-3 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-          <h2 className="text-sm font-bold text-slate-900">3. Columns &amp; Accent Color</h2>
+          <h2 className="text-sm font-bold text-slate-900">4. Columns &amp; Accent Color</h2>
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {[
@@ -281,9 +445,7 @@ export default function SettingsTemplatePage() {
                 <input
                   type="checkbox"
                   checked={Boolean(settings[key as keyof TemplateSettingsState])}
-                  onChange={(e) =>
-                    setSettings({ ...settings, [key]: e.target.checked })
-                  }
+                  onChange={(e) => setSettings({ ...settings, [key]: e.target.checked })}
                   className="h-4 w-4 rounded"
                 />
               </label>
@@ -317,7 +479,7 @@ export default function SettingsTemplatePage() {
             className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 py-3 text-sm font-bold text-white shadow-md shadow-indigo-600/25 disabled:opacity-50"
           >
             <Save className="h-4 w-4" />
-            {saving ? 'Saving Template...' : 'Save Bill & DC Template'}
+            {saving ? 'Saving Template & Series...' : 'Save Bill & DC Template'}
           </button>
         </section>
       </form>
@@ -379,8 +541,8 @@ export default function SettingsTemplatePage() {
 
             <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs">
               <p className="font-bold text-slate-900">Party: Sharma Interiors (Nagpur)</p>
-              <p className="tabular-nums text-[11px] text-slate-500">
-                Doc: {previewType === 'invoice' ? 'INV/26-27/0012' : 'DC/26-27/0012'}
+              <p className="tabular-nums text-[11px] font-semibold text-indigo-700">
+                Doc: {previewType === 'invoice' ? previewInvNumber : previewDcNumber}
               </p>
             </div>
 

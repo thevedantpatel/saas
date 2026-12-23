@@ -23,6 +23,9 @@ export interface TemplateSettings {
   accent_color?: string;
   logo_path?: string | null;
   signature_path?: string | null;
+  dc_prefix?: string;
+  inv_prefix?: string;
+  ret_prefix?: string;
 }
 
 export const DEFAULT_TEMPLATE_SETTINGS: Required<TemplateSettings> = {
@@ -39,7 +42,18 @@ export const DEFAULT_TEMPLATE_SETTINGS: Required<TemplateSettings> = {
   accent_color: '#4F46E5',
   logo_path: null,
   signature_path: null,
+  dc_prefix: 'DC',
+  inv_prefix: 'INV',
+  ret_prefix: 'RET',
 };
+
+function sanitizePrefix(val: string | undefined, fallback: string): string {
+  const clean = (val || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, '')
+    .slice(0, 5);
+  return clean || fallback;
+}
 
 const updateTemplateSchema = z.object({
   business_name: z.string().min(2).optional(),
@@ -54,25 +68,31 @@ const updateTemplateSchema = z.object({
   show_hsn: z.boolean().optional(),
   show_shade: z.boolean().optional(),
   accent_color: z.string().max(20).optional(),
+  dc_prefix: z.string().max(8).optional(),
+  inv_prefix: z.string().max(8).optional(),
+  ret_prefix: z.string().max(8).optional(),
+  next_dc_number: z.number().int().min(1).max(999999).optional(),
+  next_inv_number: z.number().int().min(1).max(999999).optional(),
+  next_ret_number: z.number().int().min(1).max(999999).optional(),
 });
 
-// GET /settings/template — Returns merged template settings + signed asset URLs
+// GET /settings/template — Returns merged template settings, next series numbers, and signed asset URLs
 settingsRouter.get('/template', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
   const supabase = getSupabaseAdmin()!;
   const { clientId } = req.staff!;
 
   const { data: client, error } = await supabase
     .from('clients')
-    .select('id, business_name, gstin, city, state, template_settings')
+    .select('id, business_name, gstin, city, state, dc_seq, inv_seq, ret_seq, template_settings')
     .eq('id', clientId)
     .single();
 
   if (error || !client) {
-    // Graceful fallback if 002_template_settings.sql hasn't been run yet
     res.json({
       ok: true,
       migrationPending: true,
       settings: DEFAULT_TEMPLATE_SETTINGS,
+      numbering: { next_dc_number: 1, next_inv_number: 1, next_ret_number: 1 },
       logo_url: null,
       signature_url: null,
     });
@@ -103,12 +123,17 @@ settingsRouter.get('/template', requireStaffAuth, async (req: AuthedRequest, res
     business_name: client.business_name,
     gstin: client.gstin,
     settings: merged,
+    numbering: {
+      next_dc_number: Number(client.dc_seq || 0) + 1,
+      next_inv_number: Number(client.inv_seq || 0) + 1,
+      next_ret_number: Number(client.ret_seq || 0) + 1,
+    },
     logo_url: logoUrl,
     signature_url: signatureUrl,
   });
 });
 
-// PUT /settings/template — Saves custom DC & GST Invoice branding/template preferences
+// PUT /settings/template — Saves custom DC & GST Invoice branding + starting series numbers
 settingsRouter.put('/template', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
   const parsed = updateTemplateSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -118,7 +143,17 @@ settingsRouter.put('/template', requireStaffAuth, async (req: AuthedRequest, res
 
   const supabase = getSupabaseAdmin()!;
   const { clientId } = req.staff!;
-  const { business_name, gstin, ...templateFields } = parsed.data;
+  const {
+    business_name,
+    gstin,
+    next_dc_number,
+    next_inv_number,
+    next_ret_number,
+    dc_prefix,
+    inv_prefix,
+    ret_prefix,
+    ...templateFields
+  } = parsed.data;
 
   const { data: current } = await supabase
     .from('clients')
@@ -126,23 +161,26 @@ settingsRouter.put('/template', requireStaffAuth, async (req: AuthedRequest, res
     .eq('id', clientId)
     .maybeSingle();
 
+  const existingTpl = (current?.template_settings as TemplateSettings) || {};
   const nextSettings: TemplateSettings = {
     ...DEFAULT_TEMPLATE_SETTINGS,
-    ...((current?.template_settings as TemplateSettings) || {}),
+    ...existingTpl,
     ...templateFields,
+    ...(dc_prefix !== undefined ? { dc_prefix: sanitizePrefix(dc_prefix, 'DC') } : {}),
+    ...(inv_prefix !== undefined ? { inv_prefix: sanitizePrefix(inv_prefix, 'INV') } : {}),
+    ...(ret_prefix !== undefined ? { ret_prefix: sanitizePrefix(ret_prefix, 'RET') } : {}),
   };
 
   const updatePayload: Record<string, unknown> = { template_settings: nextSettings };
   if (business_name) updatePayload.business_name = business_name.trim();
   if (gstin !== undefined) updatePayload.gstin = gstin ? gstin.trim().toUpperCase() : null;
+  if (next_dc_number !== undefined) updatePayload.dc_seq = Math.max(0, next_dc_number - 1);
+  if (next_inv_number !== undefined) updatePayload.inv_seq = Math.max(0, next_inv_number - 1);
+  if (next_ret_number !== undefined) updatePayload.ret_seq = Math.max(0, next_ret_number - 1);
 
   const { error } = await supabase.from('clients').update(updatePayload).eq('id', clientId);
   if (error) {
-    res.status(500).json({
-      error: error.message.includes('template_settings')
-        ? 'Please run migration 002_template_settings.sql in Supabase SQL Editor first.'
-        : error.message,
-    });
+    res.status(500).json({ error: error.message });
     return;
   }
 

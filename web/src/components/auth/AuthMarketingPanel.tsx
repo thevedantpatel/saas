@@ -40,8 +40,8 @@ export function AuthMarketingPanel() {
 
         {/* Hero Copy */}
         <div className="space-y-2">
-          <span className="inline-block rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-indigo-300">
-            Built for Tiles, Plywood, Laminates &amp; Hardware
+          <span className="inline-block rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+            Tiles · Plywood · Laminates · Hardware
           </span>
           <h1 className="text-2xl font-extrabold leading-tight tracking-tight text-white lg:text-[28px]">
             Turn messy WhatsApp orders into locked Challans in{' '}

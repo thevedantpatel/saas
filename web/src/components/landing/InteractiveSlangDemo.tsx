@@ -127,9 +127,9 @@ export function InteractiveSlangDemo() {
   return (
     <div className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_24px_60px_-20px_rgba(11,18,33,0.16)]">
       {/* Top interactive switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/90 px-4 py-3 sm:px-6">
+      <div className="flex flex-col gap-2.5 border-b border-slate-200 bg-slate-50/90 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
-          <MessageSquare className="h-4 w-4 text-emerald-600" />
+          <MessageSquare className="h-4 w-4 shrink-0 text-emerald-600" />
           <span>Try a real WhatsApp message:</span>
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -138,7 +138,7 @@ export function InteractiveSlangDemo() {
               key={order.id}
               type="button"
               onClick={() => setSelectedId(order.id)}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                 selectedId === order.id
                   ? 'bg-[#0B1221] text-white shadow-sm'
                   : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900'
@@ -176,7 +176,7 @@ export function InteractiveSlangDemo() {
                     key={it.name}
                     className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300"
                   >
-                    <CheckCircle2 className="h-3 w-3" />
+                    <CheckCircle2 className="h-3 w-3 shrink-0" />
                     &ldquo;{it.slangMatched}&rdquo;
                   </span>
                 ))}
@@ -185,12 +185,14 @@ export function InteractiveSlangDemo() {
           </div>
 
           <div className="mt-5 rounded-2xl border border-white/10 bg-white/[0.05] p-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-slate-300">Preview Perspective</span>
+            <div className="flex items-center justify-between gap-3">
+              <span className="whitespace-nowrap text-xs font-semibold text-slate-300">
+                Preview Mode
+              </span>
               <button
                 type="button"
                 onClick={() => setShowOwnerView((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-white/20"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-white/10 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-white/20"
               >
                 {showOwnerView ? (
                   <>
@@ -223,20 +225,20 @@ export function InteractiveSlangDemo() {
                   {active.docNumber} · {active.party}
                 </h3>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+              <span className="inline-flex whitespace-nowrap items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
                 <FileCheck2 className="h-3.5 w-3.5" />
-                {active.discountPct}% Party Discount Applied
+                {active.discountPct}% Discount Applied
               </span>
             </div>
 
             <div className="mt-3 divide-y divide-slate-100">
               {active.items.map((it) => (
-                <div key={it.name} className="flex items-center justify-between gap-3 py-3">
-                  <div className="flex min-w-0 items-center gap-3">
+                <div key={it.name} className="flex items-start justify-between gap-3 py-3">
+                  <div className="flex min-w-0 items-start gap-3">
                     <MaterialSwatch category={it.category} size="sm" />
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-slate-900">{it.name}</p>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                      <p className="text-sm font-bold leading-snug text-slate-900">{it.name}</p>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
                         <span className="tabular-nums font-semibold text-slate-700">{it.qty}</span>
                         {it.shade && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-bold text-sky-800">
@@ -256,27 +258,27 @@ export function InteractiveSlangDemo() {
           </div>
 
           <div className="mt-4 space-y-2.5 border-t border-slate-200 pt-4">
-            <div className="flex items-center justify-between text-xs text-slate-500">
+            <div className="flex items-center justify-between gap-3 text-xs text-slate-500">
               <span>Taxable + 18% GST</span>
-              <span className="tabular-nums font-semibold text-slate-700">
+              <span className="tabular-nums whitespace-nowrap font-semibold text-slate-700">
                 {formatRupees(taxable)} + {formatRupees(gst)}
               </span>
             </div>
 
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-bold text-slate-700">Bill Total (WhatsApp PDF)</span>
-              <span className="tabular-nums text-xl font-extrabold text-slate-950">
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-sm font-bold text-slate-700">Bill Total</span>
+              <span className="tabular-nums whitespace-nowrap text-xl font-extrabold text-slate-950">
                 {formatRupees(grandTotal)}
               </span>
             </div>
 
             {showOwnerView ? (
-              <div className="flex items-center justify-between rounded-2xl bg-[#0B1221] px-4 py-2.5 text-xs text-amber-300">
-                <span className="inline-flex items-center gap-1.5 font-semibold">
-                  <Lock className="h-3.5 w-3.5" />
-                  Secret Mistry / Architect Commission ({active.commissionPct}% — hidden from PDF)
+              <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#0B1221] px-4 py-2.5 text-xs text-amber-300">
+                <span className="inline-flex items-center gap-1.5 font-semibold leading-snug">
+                  <Lock className="h-3.5 w-3.5 shrink-0" />
+                  Secret Commission ({active.commissionPct}% · hidden from PDF)
                 </span>
-                <span className="tabular-nums font-extrabold">{formatRupees(hiddenComm)}</span>
+                <span className="tabular-nums shrink-0 font-extrabold">{formatRupees(hiddenComm)}</span>
               </div>
             ) : (
               <div className="rounded-2xl bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-800">

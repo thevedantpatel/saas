@@ -74,9 +74,11 @@ export function MaterialSwatch({ category, size = 'md' }: MaterialSwatchProps) {
       <span className={key === 'glue' || key === 'panels' ? 'text-white/95' : 'text-slate-700/80'}>
         {style.label}
       </span>
-      <span
-        className={`absolute bottom-1 right-1 h-1.5 w-1.5 rounded-full ring-1 ring-white/80 ${style.dot}`}
-      />
+      {size === 'md' && (
+        <span
+          className={`absolute bottom-1 right-1 h-1.5 w-1.5 rounded-full ring-1 ring-white/80 ${style.dot}`}
+        />
+      )}
     </div>
   );
 }

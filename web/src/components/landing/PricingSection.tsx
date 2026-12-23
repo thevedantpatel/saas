@@ -64,17 +64,19 @@ export function PricingSection() {
         <div className="mx-auto mt-10 grid max-w-4xl grid-cols-1 gap-6 md:grid-cols-2">
           {/* Monthly Plan */}
           <div
-            className={`flex flex-col justify-between rounded-3xl border p-7 transition ${
+            className={`flex flex-col justify-between rounded-3xl border p-6 transition sm:p-7 ${
               billing === 'monthly'
-                ? 'border-slate-900 bg-white shadow-xl'
+                ? 'order-first border-slate-900 bg-white shadow-xl ring-2 ring-slate-900/15 md:order-none'
                 : 'border-slate-200 bg-white shadow-sm'
             }`}
           >
             <div>
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg font-extrabold text-slate-950">Monthly Flex</h3>
-                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
-                  Pay as you go
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="whitespace-nowrap text-lg font-extrabold text-slate-950">
+                  Monthly Flex
+                </h3>
+                <span className="whitespace-nowrap rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
+                  Pay monthly
                 </span>
               </div>
               <p className="mt-2 text-sm text-slate-500">
@@ -116,15 +118,17 @@ export function PricingSection() {
 
           {/* Yearly Plan (Best Value) */}
           <div
-            className={`relative flex flex-col justify-between overflow-hidden rounded-3xl bg-[#0B1221] p-7 text-white transition ${
-              billing === 'yearly' ? 'shadow-2xl ring-2 ring-sky-400/60' : 'shadow-xl'
+            className={`relative flex flex-col justify-between overflow-hidden rounded-3xl bg-[#0B1221] p-6 text-white transition sm:p-7 ${
+              billing === 'yearly'
+                ? 'order-first shadow-2xl ring-2 ring-sky-400/60 md:order-none'
+                : 'shadow-xl'
             }`}
           >
             <div>
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-lg font-extrabold text-white">Annual Pro</h3>
-                <span className="rounded-full bg-sky-500/20 px-3 py-1 text-xs font-extrabold text-sky-300">
-                  Best Value · 25% OFF
+                <h3 className="whitespace-nowrap text-lg font-extrabold text-white">Annual Pro</h3>
+                <span className="whitespace-nowrap rounded-full bg-sky-500/20 px-3 py-1 text-xs font-extrabold text-sky-300">
+                  Save 25%
                 </span>
               </div>
               <p className="mt-2 text-sm text-slate-300">

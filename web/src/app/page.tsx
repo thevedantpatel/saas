@@ -121,54 +121,54 @@ export default function MarketingHomePage() {
         <section className="relative overflow-hidden border-b border-slate-200/80 bg-white pb-16 pt-12 sm:pb-24 sm:pt-16">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="mx-auto max-w-3xl text-center">
-              <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-sky-700">
-                Built Only for Tiles, Plywood, Laminates &amp; Hardware Distributors
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.14em] text-sky-700 sm:text-xs sm:tracking-[0.2em]">
+                For Tiles, Plywood, Laminates &amp; Hardware Distributors
               </p>
 
-              <h1 className="mt-4 text-4xl font-extrabold leading-[1.1] tracking-[-0.03em] text-slate-950 sm:text-5xl lg:text-[56px]">
+              <h1 className="mt-3.5 text-3xl font-extrabold leading-[1.12] tracking-[-0.03em] text-slate-950 sm:text-5xl lg:text-[56px]">
                 Turn messy WhatsApp orders into locked Challans in 15 seconds.
               </h1>
 
-              <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
+              <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-slate-600 sm:mt-5 sm:text-lg">
                 Simple enough to run from your phone with zero ERP training. Lock exact tile shades,
                 keep carpenter &amp; architect commissions strictly private, and export clean bills
                 straight to Tally.
               </p>
 
-              <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <div className="mt-7 flex flex-col items-center justify-center gap-3 sm:mt-8 sm:flex-row">
                 <Link
                   href="/login"
-                  className="inline-flex h-13 w-full items-center justify-center gap-2 rounded-2xl bg-[#0B1221] px-7 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-slate-900/15 transition hover:bg-slate-800 sm:w-auto"
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-[#0B1221] px-6 text-sm font-extrabold text-white shadow-lg shadow-slate-900/15 transition hover:bg-slate-800 sm:w-auto sm:px-7"
                 >
                   Start Free with Mobile OTP
                   <ArrowRight className="h-4 w-4 text-sky-400" />
                 </Link>
                 <a
                   href="#pricing"
-                  className="inline-flex h-13 w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-7 py-3.5 text-sm font-bold text-slate-800 transition hover:border-slate-400 hover:bg-slate-50 sm:w-auto"
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-slate-300 bg-white px-6 text-sm font-bold text-slate-800 transition hover:border-slate-400 hover:bg-slate-50 sm:w-auto sm:px-7"
                 >
                   See Pricing — ₹8,999/year
                 </a>
               </div>
 
-              <div className="mt-7 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-semibold text-slate-500">
+              <div className="mx-auto mt-7 grid max-w-md grid-cols-2 gap-x-4 gap-y-2.5 text-left text-xs font-semibold text-slate-500 sm:flex sm:max-w-none sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-6">
                 <span className="inline-flex items-center gap-1.5">
-                  <Check className="h-4 w-4 text-emerald-600" /> 30-second setup
+                  <Check className="h-4 w-4 shrink-0 text-emerald-600" /> 30-second setup
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Check className="h-4 w-4 text-emerald-600" /> 43 GST 2.0 SKUs ready
+                  <Check className="h-4 w-4 shrink-0 text-emerald-600" /> 43 GST 2.0 SKUs ready
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Check className="h-4 w-4 text-emerald-600" /> Works with Tally
+                  <Check className="h-4 w-4 shrink-0 text-emerald-600" /> Works with Tally
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Check className="h-4 w-4 text-emerald-600" /> Android, iPhone &amp; Desktop
+                  <Check className="h-4 w-4 shrink-0 text-emerald-600" /> Phone &amp; Desktop
                 </span>
               </div>
             </div>
 
             {/* LIVE INTERACTIVE DEMO */}
-            <div className="mt-12 sm:mt-14">
+            <div className="mt-10 sm:mt-14">
               <InteractiveSlangDemo />
             </div>
           </div>
@@ -192,10 +192,12 @@ export default function MarketingHomePage() {
             </div>
 
             <div className="mt-7 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
-              {MATERIAL_FAMILIES.map((fam) => (
+              {MATERIAL_FAMILIES.map((fam, idx) => (
                 <div
                   key={fam.key}
-                  className="rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
+                  className={`rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] ${
+                    idx === MATERIAL_FAMILIES.length - 1 ? 'col-span-2 sm:col-span-1' : ''
+                  }`}
                 >
                   <MaterialSwatch category={fam.key} size="sm" />
                   <p className="mt-2.5 text-xs font-extrabold text-slate-900">{fam.title}</p>
@@ -350,7 +352,7 @@ export default function MarketingHomePage() {
           </div>
         </section>
 
-        {/* COMPARISON TABLE */}
+        {/* COMPARISON SECTION */}
         <section id="compare" className="scroll-mt-20 border-y border-slate-200/80 bg-white py-20">
           <div className="mx-auto max-w-5xl px-4 sm:px-6">
             <div className="mx-auto max-w-2xl text-center">
@@ -362,8 +364,43 @@ export default function MarketingHomePage() {
               </h2>
             </div>
 
-            <div className="mt-10 overflow-x-auto rounded-3xl border border-slate-200 shadow-sm">
-              <table className="w-full min-w-[640px] border-collapse text-left">
+            {/* Mobile stacked comparison cards (zero horizontal clipping) */}
+            <div className="mt-8 space-y-3 md:hidden">
+              {COMPARISON_ROWS.map((row) => (
+                <div
+                  key={row.feature}
+                  className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                >
+                  <p className="border-b border-slate-100 bg-slate-50 px-4 py-3 text-xs font-bold leading-snug text-slate-900">
+                    {row.feature}
+                  </p>
+                  <div className="grid grid-cols-3 divide-x divide-slate-100 text-center">
+                    <div className="p-2.5">
+                      <p className="mb-1.5 text-[10px] font-bold uppercase text-slate-400">
+                        Register
+                      </p>
+                      {renderCompareCell(row.paper)}
+                    </div>
+                    <div className="p-2.5">
+                      <p className="mb-1.5 text-[10px] font-bold uppercase text-slate-400">
+                        Generic
+                      </p>
+                      {renderCompareCell(row.generic)}
+                    </div>
+                    <div className="bg-[#0B1221] p-2.5">
+                      <p className="mb-1.5 text-[10px] font-bold uppercase text-sky-400">
+                        TradeFlow
+                      </p>
+                      {renderCompareCell(row.tradeflow, true)}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop full comparison table */}
+            <div className="mt-10 hidden overflow-hidden rounded-3xl border border-slate-200 shadow-sm md:block">
+              <table className="w-full border-collapse text-left">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-xs font-extrabold uppercase tracking-wider text-slate-500">
                     <th className="px-5 py-4">What Matters at Your Counter</th>
@@ -401,7 +438,7 @@ export default function MarketingHomePage() {
             <div className="mx-auto flex justify-center">
               <TradeFlowLogo variant="full" theme="dark" size={40} />
             </div>
-            <h2 className="mx-auto mt-6 max-w-2xl text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
+            <h2 className="mx-auto mt-6 max-w-2xl text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
               Try TradeFlow on your own stock list today.
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
@@ -412,16 +449,16 @@ export default function MarketingHomePage() {
             <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Link
                 href="/login"
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-sky-500 px-7 text-sm font-extrabold text-slate-950 transition hover:bg-sky-400 sm:w-auto"
+                className="inline-flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl bg-sky-500 px-5 text-sm font-extrabold text-slate-950 transition hover:bg-sky-400 sm:w-auto sm:px-7"
               >
-                Create Free Shop Workspace
-                <ArrowRight className="h-4 w-4" />
+                Start Free Workspace
+                <ArrowRight className="h-4 w-4 shrink-0" />
               </Link>
               <Link
                 href="/orders"
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-6 text-sm font-bold text-white transition hover:bg-white/10 sm:w-auto"
+                className="inline-flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-white/15 bg-white/5 px-5 text-sm font-bold text-white transition hover:bg-white/10 sm:w-auto sm:px-6"
               >
-                <Smartphone className="h-4 w-4 text-sky-400" />
+                <Smartphone className="h-4 w-4 shrink-0 text-sky-400" />
                 Already a User? Open App
               </Link>
             </div>
@@ -430,10 +467,10 @@ export default function MarketingHomePage() {
       </main>
 
       {/* FOOTER */}
-      <footer className="border-t border-slate-200 bg-white py-10">
+      <footer className="border-t border-slate-200 bg-white pb-20 pt-10 md:pb-10">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6">
           <TradeFlowLogo variant="full" theme="light" size={30} />
-          <div className="flex flex-wrap items-center justify-center gap-6 text-xs font-semibold text-slate-500">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-semibold text-slate-500">
             <a href="#features" className="hover:text-slate-900">
               Features
             </a>
@@ -441,13 +478,15 @@ export default function MarketingHomePage() {
               Comparison
             </a>
             <a href="#pricing" className="hover:text-slate-900">
-              Pricing (₹999/mo · ₹8,999/yr)
+              Pricing
             </a>
             <Link href="/login" className="hover:text-slate-900">
               Sign In
             </Link>
           </div>
-          <p className="text-xs text-slate-400">© {new Date().getFullYear()} TradeFlow · Made for Indian Distributors</p>
+          <p className="text-xs text-slate-400">
+            © {new Date().getFullYear()} TradeFlow · Made for Indian Distributors
+          </p>
         </div>
       </footer>
     </div>

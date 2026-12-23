@@ -15,11 +15,11 @@ export function AuthSplitShell({
   onSignOut,
 }: AuthSplitShellProps) {
   return (
-    <div className="min-h-screen bg-[#F6F8FB]">
+    <div className="min-h-screen bg-[#F6F8FB] md:h-screen md:overflow-hidden">
       {/* Mobile-only compact Midnight Navy brand bar at very top */}
-      <div className="flex items-center justify-between bg-[#0B1221] px-4 py-3 text-white md:hidden">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 text-xs font-extrabold text-white">
+      <div className="flex items-center justify-between bg-[#0B1221] px-4 py-2.5 text-white md:hidden">
+        <div className="flex items-center gap-2">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-blue-600 text-[11px] font-extrabold text-white">
             TF
           </div>
           <span className="text-sm font-extrabold tracking-tight">TradeFlow</span>
@@ -30,13 +30,13 @@ export function AuthSplitShell({
         </span>
       </div>
 
-      {/* 50/50 Split Layout: Auth Card strictly above the fold on mobile (order-1 md:order-2) */}
-      <div className="grid min-h-[calc(100vh-56px)] grid-cols-1 md:min-h-screen md:grid-cols-2">
-        <div className="order-2 flex flex-col md:order-1">
+      {/* 50/50 Split Layout: fits 100vh cleanly on desktop; Auth Card strictly above the fold on mobile */}
+      <div className="grid grid-cols-1 md:h-full md:grid-cols-2">
+        <div className="order-2 flex flex-col md:order-1 md:h-full md:overflow-y-auto">
           <AuthMarketingPanel />
         </div>
 
-        <div className="order-1 flex items-center justify-center bg-[#F6F8FB] px-4 py-8 sm:px-8 md:order-2">
+        <div className="order-1 flex items-center justify-center bg-[#F6F8FB] px-4 py-6 sm:px-8 md:order-2 md:h-full md:overflow-y-auto md:py-4">
           <UnifiedAuthCard
             initialStep={initialStep}
             onAuthenticated={onAuthenticated}

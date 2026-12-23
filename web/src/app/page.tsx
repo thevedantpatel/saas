@@ -454,13 +454,14 @@ export default function MarketingHomePage() {
                 Start Free Workspace
                 <ArrowRight className="h-4 w-4 shrink-0" />
               </Link>
-              <Link
-                href="/orders"
-                className="inline-flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-white/15 bg-white/5 px-5 text-sm font-bold text-white transition hover:bg-white/10 sm:w-auto sm:px-6"
+              <a
+                href="/downloads/TradeFlow-v1.0.apk"
+                download="TradeFlow-v1.0.apk"
+                className="inline-flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-white/15 bg-white/10 px-5 text-sm font-bold text-white transition hover:bg-white/20 sm:w-auto sm:px-6"
               >
                 <Smartphone className="h-4 w-4 shrink-0 text-sky-400" />
-                Already a User? Open App
-              </Link>
+                Download Android App (.apk)
+              </a>
             </div>
           </div>
         </section>

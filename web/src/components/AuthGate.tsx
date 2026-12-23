@@ -13,6 +13,7 @@ import { CommandPalette } from '@/components/layout/CommandPalette';
 import { AuthSplitShell } from '@/components/auth/AuthSplitShell';
 import { useToast } from '@/components/ui/ToastContext';
 import { TradeFlowLogo } from '@/components/ui/TradeFlowLogo';
+import { NotificationBell } from '@/components/layout/NotificationBell';
 
 interface StaffContextValue {
   staff: StaffProfile;
@@ -290,6 +291,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
               </div>
 
               <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                <NotificationBell
+                  clientId={client.id}
+                  pendingDraftCount={pendingDraftCount}
+                  missingMrpCount={missingMrpCount}
+                  onLiveEvent={() => refreshShellCounts(staff.client_id)}
+                />
                 <button
                   type="button"
                   onClick={() => setPaletteOpen(true)}

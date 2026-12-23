@@ -299,10 +299,21 @@ export function InstallAppBanner() {
               </ol>
             )}
 
+            {(deviceMode === 'android_chrome' || deviceMode === 'android_inapp') && (
+              <a
+                href="/downloads/TradeFlow-v1.0.apk"
+                download="TradeFlow-v1.0.apk"
+                className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-sky-400"
+              >
+                <Download className="h-4 w-4" />
+                Or Download Android App (.apk) Directly
+              </a>
+            )}
+
             <button
               type="button"
               onClick={() => setGuideOpen(false)}
-              className="mt-4 w-full rounded-xl bg-[#0B1221] py-2.5 text-xs font-bold text-white"
+              className="mt-2.5 w-full rounded-xl bg-[#0B1221] py-2.5 text-xs font-bold text-white"
             >
               Got it
             </button>

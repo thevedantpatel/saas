@@ -603,13 +603,13 @@ export default function NewOrderPage() {
       {/* Mobile Slide-Up Checkout Sheet */}
       {(checkoutSheetOpen || dupWarning) && (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-slate-950/55 backdrop-blur-xs sm:hidden"
+          className="fixed inset-0 z-50 flex items-end bg-slate-950/55 backdrop-blur-sm sm:hidden"
           onClick={() => {
             if (!dupWarning) setCheckoutSheetOpen(false);
           }}
         >
           <div
-            className="w-full rounded-t-3xl border-t border-white/10 bg-[#0B1221] px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-4 text-white shadow-2xl"
+            className="max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border-t border-white/10 bg-[#0B1221] px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-4 text-white shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20" />

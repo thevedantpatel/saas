@@ -44,8 +44,9 @@ export function DualPdfShareModal({ payload, onClose }: DualPdfShareModalProps) 
           url: payload.pdfUrl || undefined,
         });
         return;
-      } catch {
-        // Fallback to WhatsApp URL if user dismissed native share
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        // Fallback to WhatsApp URL if native share is unavailable
       }
     }
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
@@ -57,7 +58,7 @@ export function DualPdfShareModal({ payload, onClose }: DualPdfShareModalProps) 
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-t-3xl border border-slate-200/80 bg-white p-6 shadow-2xl sm:rounded-3xl"
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-slate-200/80 bg-white p-6 pb-[max(28px,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:pb-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">

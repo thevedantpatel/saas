@@ -261,7 +261,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         refreshProfile: loadProfile,
       }}
     >
-      <div className="min-h-screen bg-[#F6F8FB]">
+      <div className="min-h-[100dvh] bg-[#F6F8FB]">
         <MidnightSidebar
           client={client}
           staff={staff}
@@ -274,7 +274,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         />
 
         <div className="md:pl-64">
-          <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl">
+          <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
             <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
               <div className="flex min-w-0 items-center gap-2.5">
                 <div className="md:hidden">
@@ -344,7 +344,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="w-full rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-8 shadow-2xl"
+              className="max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[max(28px,env(safe-area-inset-bottom))] shadow-2xl"
             >
               <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3.5">
                 <div className="flex min-w-0 items-center gap-2.5">

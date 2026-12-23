@@ -59,7 +59,14 @@ export function InstallAppBanner() {
     const isStandalone =
       window.matchMedia('(display-mode: standalone)').matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-    if (isStandalone) return;
+    const isCapacitorNative =
+      Boolean(
+        (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor
+          ?.isNativePlatform?.()
+      ) ||
+      document.referrer.startsWith('android-app://') ||
+      /capacitor/i.test(window.navigator.userAgent);
+    if (isStandalone || isCapacitorNative) return;
 
     if (window.localStorage.getItem(DISMISS_KEY) === '1') return;
 
@@ -91,7 +98,9 @@ export function InstallAppBanner() {
     };
   }, []);
 
-  if (dismissed || (!deferredPrompt && !deviceMode)) return null;
+  if (dismissed || (!deferredPrompt && !deviceMode) || pathname.startsWith('/new-order')) {
+    return null;
+  }
 
   const handleInstall = async () => {
     if (deferredPrompt) {

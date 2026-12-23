@@ -68,7 +68,7 @@ export function PasteWhatsAppModal({ open, onClose, onIngested }: PasteWhatsAppM
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-t-3xl border border-slate-200/80 bg-white p-5 shadow-2xl sm:rounded-3xl"
+        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-slate-200/80 bg-white p-5 pb-[max(24px,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:pb-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">

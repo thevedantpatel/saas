@@ -340,13 +340,17 @@ export function NotificationBell({
 
   const handleEnableBrowserAlerts = async () => {
     if (typeof window === 'undefined' || !('Notification' in window)) return;
-    const res = await window.Notification.requestPermission();
-    setPermission(res);
-    if (res === 'granted') {
-      showToast('Phone / browser alerts enabled!', 'success');
-      fireBrowserNotification('TradeFlow Alerts Active', 'You will be notified of new orders & approvals.');
-    } else {
-      showToast('Browser blocked alerts — allow notifications in browser settings', 'warning');
+    try {
+      const res = await window.Notification.requestPermission();
+      setPermission(res);
+      if (res === 'granted') {
+        showToast('Phone / browser alerts enabled!', 'success');
+        fireBrowserNotification('TradeFlow Alerts Active', 'You will be notified of new orders & approvals.');
+      } else {
+        showToast('Browser blocked alerts — allow notifications in browser settings', 'warning');
+      }
+    } catch {
+      showToast('In-app live alerts are active on this device', 'success');
     }
   };
 
@@ -383,7 +387,7 @@ export function NotificationBell({
       </button>
 
       {open && (
-        <div className="fixed inset-x-3 top-16 z-50 mx-auto max-w-sm overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-96">
+        <div className="fixed inset-x-3 top-[calc(4rem+env(safe-area-inset-top))] z-50 mx-auto max-w-sm overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-96">
           <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
             <div>
               <h3 className="text-sm font-extrabold text-slate-950">Notifications</h3>
@@ -425,7 +429,7 @@ export function NotificationBell({
             </div>
           )}
 
-          <div className="max-h-[60vh] divide-y divide-slate-100 overflow-y-auto">
+          <div className="max-h-[60dvh] divide-y divide-slate-100 overflow-y-auto">
             {items.length === 0 ? (
               <div className="px-4 py-8 text-center text-xs text-slate-500">
                 All caught up! New WhatsApp orders, approvals &amp; low-stock alerts appear here live.

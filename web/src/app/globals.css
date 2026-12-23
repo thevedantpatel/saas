@@ -10,6 +10,20 @@
     color: #0f172a;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+    overflow-x: clip;
+    touch-action: manipulation;
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
   }
 }
 
@@ -25,8 +39,8 @@
   scrollbar-width: none;
 }
 
-/* Prevent iOS Safari auto-zoom when tapping any input, select, or textarea */
-@media screen and (max-width: 767px) {
+/* Prevent iOS Safari & mobile WebView auto-zoom when tapping any input, select, or textarea */
+@media screen and (max-width: 1023px) {
   input,
   select,
   textarea {

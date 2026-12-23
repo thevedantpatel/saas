@@ -26,6 +26,7 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
+  userScalable: false,
   viewportFit: 'cover',
   themeColor: '#0B1221',
 };
@@ -41,7 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen bg-[#F6F8FB] font-sans text-slate-900 antialiased">
+      <body className="min-h-[100dvh] bg-[#F6F8FB] font-sans text-slate-900 antialiased">
         <ToastProvider>
           {children}
           <InstallAppBanner />

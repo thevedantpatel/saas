@@ -583,7 +583,7 @@ export default function NewOrderPage() {
         )}
 
         <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#0B1221] p-5 text-white shadow-2xl">
-          <div className="pointer-events-none absolute -left-10 -top-10 h-40 w-40 rounded-full bg-indigo-500/20 blur-3xl" />
+          <div className="pointer-events-none absolute -left-10 -top-10 hidden h-40 w-40 rounded-full bg-indigo-500/20 blur-3xl md:block" />
 
           <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>

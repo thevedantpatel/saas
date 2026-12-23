@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { Download, Share, PlusSquare, X } from 'lucide-react';
+import { Download, Share, PlusSquare, MoreVertical, ExternalLink, X } from 'lucide-react';
 import { TradeFlowLogo } from '@/components/ui/TradeFlowLogo';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -10,13 +10,43 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
 }
 
-const DISMISS_KEY = 'tradeflow_install_dismissed_v2';
+type DeviceMode =
+  | 'native_prompt'
+  | 'ios_safari'
+  | 'ios_chrome'
+  | 'ios_inapp'
+  | 'android_chrome'
+  | 'android_inapp'
+  | null;
+
+const DISMISS_KEY = 'tradeflow_install_dismissed_v3';
+
+function detectMobileInstallMode(): DeviceMode {
+  if (typeof window === 'undefined') return null;
+  const ua = window.navigator.userAgent.toLowerCase();
+  const isIos = /iphone|ipad|ipod/.test(ua);
+  const isAndroid = /android/.test(ua);
+
+  if (isIos) {
+    if (/crios/.test(ua)) return 'ios_chrome';
+    if (/gsa|whatsapp|fban|fbav|instagram|line/.test(ua)) return 'ios_inapp';
+    if (/safari/.test(ua) && !/fxios|edgios/.test(ua)) return 'ios_safari';
+    return 'ios_inapp';
+  }
+
+  if (isAndroid) {
+    if (/gsa|whatsapp|fban|fbav|instagram|wv\)/.test(ua)) return 'android_inapp';
+    return 'android_chrome';
+  }
+
+  return null;
+}
 
 export function InstallAppBanner() {
   const pathname = usePathname();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isIosSafari, setIsIosSafari] = useState(false);
-  const [iosGuideOpen, setIosGuideOpen] = useState(false);
+  const [deviceMode, setDeviceMode] = useState<DeviceMode>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [dismissed, setDismissed] = useState(true);
 
   useEffect(() => {
@@ -33,24 +63,23 @@ export function InstallAppBanner() {
 
     if (window.localStorage.getItem(DISMISS_KEY) === '1') return;
 
-    const ua = window.navigator.userAgent.toLowerCase();
-    const isIos = /iphone|ipad|ipod/.test(ua);
-    const isSafari = /safari/.test(ua) && !/crios|fxios|edgios/.test(ua);
-    if (isIos && isSafari) {
-      setIsIosSafari(true);
+    const detected = detectMobileInstallMode();
+    if (detected) {
+      setDeviceMode(detected);
       setDismissed(false);
     }
 
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
+      setDeviceMode('native_prompt');
       setDismissed(false);
     };
 
     const onAppInstalled = () => {
       setDeferredPrompt(null);
-      setIsIosSafari(false);
-      setIosGuideOpen(false);
+      setDeviceMode(null);
+      setGuideOpen(false);
       setDismissed(true);
     };
 
@@ -62,7 +91,7 @@ export function InstallAppBanner() {
     };
   }, []);
 
-  if (dismissed || (!deferredPrompt && !isIosSafari)) return null;
+  if (dismissed || (!deferredPrompt && !deviceMode)) return null;
 
   const handleInstall = async () => {
     if (deferredPrompt) {
@@ -74,14 +103,12 @@ export function InstallAppBanner() {
       setDeferredPrompt(null);
       return;
     }
-    if (isIosSafari) {
-      setIosGuideOpen(true);
-    }
+    setGuideOpen(true);
   };
 
   const handleDismiss = () => {
     setDismissed(true);
-    setIosGuideOpen(false);
+    setGuideOpen(false);
     try {
       window.localStorage.setItem(DISMISS_KEY, '1');
     } catch {
@@ -89,10 +116,11 @@ export function InstallAppBanner() {
     }
   };
 
-  // Pin cleanly to bottom-3 on landing/login; lift above MobileGlassDock on app pages
   const hasMobileDock = ['/orders', '/new-order', '/stock', '/returns', '/settings'].some((p) =>
     pathname.startsWith(p)
   );
+
+  const isNativeReady = Boolean(deferredPrompt);
 
   return (
     <>
@@ -107,7 +135,11 @@ export function InstallAppBanner() {
             <div className="min-w-0">
               <p className="truncate text-xs font-bold text-white">Install TradeFlow App</p>
               <p className="truncate text-[11px] text-slate-300">
-                {isIosSafari ? 'Add to your iPhone Home Screen' : 'Open full-screen from your phone'}
+                {isNativeReady
+                  ? '1-tap install on your phone'
+                  : deviceMode?.startsWith('ios')
+                    ? 'Add to your iPhone Home Screen'
+                    : 'Add to your Android Home Screen'}
               </p>
             </div>
           </div>
@@ -119,7 +151,7 @@ export function InstallAppBanner() {
               className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-extrabold text-slate-950 shadow-sm hover:bg-sky-400"
             >
               <Download className="h-3.5 w-3.5" />
-              {isIosSafari ? 'How to Add' : 'Install'}
+              {isNativeReady ? 'Install' : 'Install App'}
             </button>
             <button
               type="button"
@@ -133,11 +165,11 @@ export function InstallAppBanner() {
         </div>
       </div>
 
-      {/* Clear 2-Step iPhone Safari Install Sheet */}
-      {iosGuideOpen && (
+      {/* Browser-specific 2-Step Install Guide (iPhone Safari/Chrome/Google App & Android Chrome/Google App) */}
+      {guideOpen && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 p-3 sm:items-center"
-          onClick={() => setIosGuideOpen(false)}
+          onClick={() => setGuideOpen(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
@@ -146,11 +178,11 @@ export function InstallAppBanner() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <TradeFlowLogo variant="icon" theme="light" size={30} />
-                <h3 className="text-sm font-extrabold text-slate-950">Add TradeFlow to iPhone</h3>
+                <h3 className="text-sm font-extrabold text-slate-950">Install TradeFlow App</h3>
               </div>
               <button
                 type="button"
-                onClick={() => setIosGuideOpen(false)}
+                onClick={() => setGuideOpen(false)}
                 className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
                 aria-label="Close"
               >
@@ -158,33 +190,118 @@ export function InstallAppBanner() {
               </button>
             </div>
 
-            <p className="mt-2 text-xs text-slate-500">
-              Apple requires adding web apps using Safari&apos;s Share button (takes 5 seconds):
-            </p>
+            {deviceMode === 'ios_safari' && (
+              <ol className="mt-4 space-y-2.5 text-xs font-semibold text-slate-800">
+                <li className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
+                    <Share className="h-4 w-4" />
+                  </span>
+                  <span>
+                    1. Tap the blue <strong>Share</strong> icon at the bottom center of Safari.
+                  </span>
+                </li>
+                <li className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+                    <PlusSquare className="h-4 w-4" />
+                  </span>
+                  <span>
+                    2. Scroll down and tap <strong>Add to Home Screen</strong> → <strong>Add</strong>.
+                  </span>
+                </li>
+              </ol>
+            )}
 
-            <ol className="mt-3.5 space-y-2.5 text-xs font-semibold text-slate-800">
-              <li className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
-                  <Share className="h-4 w-4" />
-                </span>
-                <span>
-                  1. Tap the blue <strong>Share</strong> icon at the very bottom center of Safari.
-                </span>
-              </li>
-              <li className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
-                  <PlusSquare className="h-4 w-4" />
-                </span>
-                <span>
-                  2. Scroll down and tap <strong>Add to Home Screen</strong>, then tap{' '}
-                  <strong>Add</strong>.
-                </span>
-              </li>
-            </ol>
+            {deviceMode === 'ios_chrome' && (
+              <ol className="mt-4 space-y-2.5 text-xs font-semibold text-slate-800">
+                <li className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
+                    <Share className="h-4 w-4" />
+                  </span>
+                  <span>
+                    1. Tap the <strong>Share</strong> icon in the top-right address bar of Chrome.
+                  </span>
+                </li>
+                <li className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+                    <PlusSquare className="h-4 w-4" />
+                  </span>
+                  <span>
+                    2. Tap <strong>Add to Home Screen</strong> → <strong>Add</strong>.
+                  </span>
+                </li>
+              </ol>
+            )}
+
+            {deviceMode === 'ios_inapp' && (
+              <ol className="mt-4 space-y-2.5 text-xs font-semibold text-slate-800">
+                <li className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
+                    <ExternalLink className="h-4 w-4" />
+                  </span>
+                  <span>
+                    1. Tap the <strong>Safari / Open in Browser</strong> icon (bottom-right or{' '}
+                    <strong>⋯</strong> menu).
+                  </span>
+                </li>
+                <li className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+                    <PlusSquare className="h-4 w-4" />
+                  </span>
+                  <span>
+                    2. In Safari, tap <strong>Share</strong> → <strong>Add to Home Screen</strong>.
+                  </span>
+                </li>
+              </ol>
+            )}
+
+            {deviceMode === 'android_chrome' && (
+              <ol className="mt-4 space-y-2.5 text-xs font-semibold text-slate-800">
+                <li className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
+                    <MoreVertical className="h-4 w-4" />
+                  </span>
+                  <span>
+                    1. Tap the <strong>⋮ Menu</strong> in the top-right corner of Chrome.
+                  </span>
+                </li>
+                <li className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+                    <Download className="h-4 w-4" />
+                  </span>
+                  <span>
+                    2. Tap <strong>Install app</strong> (or <strong>Add to Home screen</strong>) →{' '}
+                    <strong>Install</strong>.
+                  </span>
+                </li>
+              </ol>
+            )}
+
+            {deviceMode === 'android_inapp' && (
+              <ol className="mt-4 space-y-2.5 text-xs font-semibold text-slate-800">
+                <li className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
+                    <ExternalLink className="h-4 w-4" />
+                  </span>
+                  <span>
+                    1. Tap <strong>⋮ Menu</strong> (top-right) and choose{' '}
+                    <strong>Open in Chrome</strong>.
+                  </span>
+                </li>
+                <li className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+                    <Download className="h-4 w-4" />
+                  </span>
+                  <span>
+                    2. In Chrome, tap <strong>Install</strong> on the banner or{' '}
+                    <strong>⋮ → Install app</strong>.
+                  </span>
+                </li>
+              </ol>
+            )}
 
             <button
               type="button"
-              onClick={() => setIosGuideOpen(false)}
+              onClick={() => setGuideOpen(false)}
               className="mt-4 w-full rounded-xl bg-[#0B1221] py-2.5 text-xs font-bold text-white"
             >
               Got it

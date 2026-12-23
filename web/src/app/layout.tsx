@@ -1,11 +1,25 @@
 import type { Metadata, Viewport } from 'next';
 import { ToastProvider } from '@/components/ui/ToastContext';
+import { InstallAppBanner } from '@/components/pwa/InstallAppBanner';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'TradeFlow — Nagpur Interior Distribution SaaS',
+  title: 'TradeFlow — Inventory & Dispatch',
   description:
     'Inventory, Shade/Batch Locking, WhatsApp AI Orders, Per-Client MRP Pricing, Delivery Challans & Tally Export',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'TradeFlow',
+  },
+  icons: {
+    icon: [
+      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+  },
 };
 
 export const viewport: Viewport = {
@@ -26,7 +40,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="min-h-screen bg-[#F6F8FB] font-sans text-slate-900 antialiased">
-        <ToastProvider>{children}</ToastProvider>
+        <ToastProvider>
+          {children}
+          <InstallAppBanner />
+        </ToastProvider>
       </body>
     </html>
   );

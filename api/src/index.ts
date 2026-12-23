@@ -53,8 +53,55 @@ app.get('/health', (_req, res) => {
       process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
     ),
     llmProvider: process.env.LLM_PROVIDER || 'groq',
+    aiKeyConfigured: Boolean(process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY),
     timestamp: new Date().toISOString(),
   });
+});
+
+app.get('/health/ai', async (_req, res) => {
+  const provider = (process.env.LLM_PROVIDER || 'groq').toLowerCase();
+  const started = Date.now();
+
+  if (provider === 'groq') {
+    const key = process.env.GROQ_API_KEY;
+    if (!key) {
+      res.status(503).json({ ok: false, provider, error: 'GROQ_API_KEY is not set in Railway Variables' });
+      return;
+    }
+    try {
+      const model = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+      const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model,
+          max_tokens: 8,
+          messages: [{ role: 'user', content: 'Reply with OK' }],
+        }),
+      });
+      if (!r.ok) {
+        const errText = await r.text();
+        res.status(502).json({
+          ok: false,
+          provider,
+          status: r.status,
+          error: errText.slice(0, 200),
+        });
+        return;
+      }
+      res.json({ ok: true, provider, model, latencyMs: Date.now() - started });
+      return;
+    } catch (err) {
+      res.status(502).json({
+        ok: false,
+        provider,
+        error: err instanceof Error ? err.message : 'Groq request failed',
+      });
+      return;
+    }
+  }
+
+  res.json({ ok: Boolean(process.env.GEMINI_API_KEY), provider, latencyMs: Date.now() - started });
 });
 
 app.use('/onboarding', onboardingRouter);

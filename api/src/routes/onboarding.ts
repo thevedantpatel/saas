@@ -119,12 +119,29 @@ onboardingRouter.post('/phone-otp/verify', async (req: Request, res: Response) =
     return;
   }
 
-  const { data: staff } = await supabase
+  let { data: staff } = await supabase
     .from('staff_users')
     .select('id, client_id')
     .eq('auth_user_id', signInRes.data.user.id)
     .eq('is_active', true)
     .maybeSingle();
+
+  if (!staff) {
+    const { data: byPhone } = await supabase
+      .from('staff_users')
+      .select('id, client_id')
+      .eq('phone_number', normalized)
+      .eq('is_active', true)
+      .maybeSingle();
+
+    if (byPhone) {
+      await supabase
+        .from('staff_users')
+        .update({ auth_user_id: signInRes.data.user.id })
+        .eq('id', byPhone.id);
+      staff = byPhone;
+    }
+  }
 
   res.json({
     ok: true,
@@ -185,6 +202,24 @@ onboardingRouter.post('/setup', async (req: Request, res: Response) => {
     return;
   }
 
+  const digits = parsed.data.phone_number.replace(/[^\d]/g, '').slice(-10);
+  const normalizedPhone = `91${digits}`;
+
+  const { data: existingByPhone } = await supabase
+    .from('staff_users')
+    .select('id, client_id, name, role')
+    .eq('phone_number', normalizedPhone)
+    .maybeSingle();
+
+  if (existingByPhone) {
+    await supabase
+      .from('staff_users')
+      .update({ auth_user_id: userData.user.id })
+      .eq('id', existingByPhone.id);
+    res.json({ ok: true, linkedExisting: true, staff: existingByPhone });
+    return;
+  }
+
   const { data: client, error: clientErr } = await supabase
     .from('clients')
     .insert({
@@ -199,9 +234,6 @@ onboardingRouter.post('/setup', async (req: Request, res: Response) => {
     res.status(500).json({ error: clientErr?.message || 'Failed to create client' });
     return;
   }
-
-  const digits = parsed.data.phone_number.replace(/[^\d]/g, '').slice(-10);
-  const normalizedPhone = `91${digits}`;
 
   const { data: staff, error: staffErr } = await supabase
     .from('staff_users')

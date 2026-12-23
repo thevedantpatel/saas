@@ -27,10 +27,62 @@ export interface ParsedPurchaseBill {
   items: ParsedPurchaseBillItem[];
 }
 
+let cachedGroqModel: string | null = null;
+
+/**
+ * Resolves an active chat model from the user's Groq account automatically,
+ * avoiding 404 model_not_found errors when Groq deprecates or rotates models.
+ */
+export async function resolveGroqModel(apiKey: string): Promise<string> {
+  if (process.env.GROQ_MODEL) return process.env.GROQ_MODEL;
+  if (cachedGroqModel) return cachedGroqModel;
+
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/models', {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    if (res.ok) {
+      const json = (await res.json()) as { data?: Array<{ id: string; active?: boolean }> };
+      const ids = (json.data || [])
+        .map((m) => m.id)
+        .filter(
+          (id) =>
+            !/(whisper|tts|playai|guard|safeguard|embed|orpheus|compound)/i.test(id)
+        );
+
+      const preferredOrder = [
+        'llama-3.3-70b-versatile',
+        'meta-llama/llama-4-scout-17b-16e-instruct',
+        'meta-llama/llama-4-maverick-17b-128e-instruct',
+        'qwen/qwen3-32b',
+        'openai/gpt-oss-120b',
+        'openai/gpt-oss-20b',
+        'llama-3.1-8b-instant',
+      ];
+
+      for (const pref of preferredOrder) {
+        if (ids.includes(pref)) {
+          cachedGroqModel = pref;
+          return pref;
+        }
+      }
+      if (ids.length > 0) {
+        cachedGroqModel = ids[0];
+        return ids[0];
+      }
+    }
+  } catch {
+    // Fallback below
+  }
+
+  return 'llama-3.1-8b-instant';
+}
+
 async function callJsonLLM(systemPrompt: string, userPrompt: string): Promise<string | null> {
   const provider = (process.env.LLM_PROVIDER || 'groq').toLowerCase();
 
   if (provider === 'groq' && process.env.GROQ_API_KEY) {
+    const model = await resolveGroqModel(process.env.GROQ_API_KEY);
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
@@ -38,7 +90,7 @@ async function callJsonLLM(systemPrompt: string, userPrompt: string): Promise<st
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+        model,
         temperature: 0.1,
         response_format: { type: 'json_object' },
         messages: [

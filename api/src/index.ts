@@ -8,6 +8,7 @@ import { exportsRouter } from './routes/exports';
 import { stockRouter } from './routes/stock';
 import { onboardingRouter } from './routes/onboarding';
 import { settingsRouter } from './routes/settings';
+import { resolveGroqModel } from './services/aiParser';
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
@@ -69,7 +70,7 @@ app.get('/health/ai', async (_req, res) => {
       return;
     }
     try {
-      const model = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+      const model = await resolveGroqModel(key);
       const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },

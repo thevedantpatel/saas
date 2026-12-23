@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Search, FileUp, Plus, X, Lock, Sparkles } from 'lucide-react';
+import { Search, FileUp, Plus, X, Lock, Trash2 } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
 import { formatINR } from '@/lib/format';
@@ -40,7 +40,6 @@ function StockPageContent() {
   const [stockInItem, setStockInItem] = useState<ClientItem | null>(null);
   const [stockInQty, setStockInQty] = useState('10');
   const [stockInShade, setStockInShade] = useState('DEFAULT');
-  const [stockInRack, setStockInRack] = useState('');
 
   // Purchase Bill Scanner
   const [billFile, setBillFile] = useState<File | null>(null);
@@ -113,13 +112,31 @@ function StockPageContent() {
       return;
     }
 
-    // Move focus to next missing MRP input
     const remainingMissing = filteredItems.filter((i) => i.mrp === null && i.id !== itemId);
     if (remainingMissing.length > 0) {
       mrpRefs.current[remainingMissing[0].id]?.focus();
     }
 
     showToast(`MRP saved (${formatINR(val)})`, 'success');
+    await loadData();
+  };
+
+  const handleRemoveSku = async (item: ClientItem) => {
+    const supabase = getSupabaseBrowser();
+    if (!supabase) return;
+
+    const { error } = await supabase
+      .from('client_items')
+      .update({ is_active: false })
+      .eq('id', item.id)
+      .eq('client_id', staff.client_id);
+
+    if (error) {
+      showToast(error.message, 'error');
+      return;
+    }
+
+    showToast(`Removed "${item.item_name}"`, 'warning');
     await loadData();
   };
 
@@ -134,7 +151,6 @@ function StockPageContent() {
           batch_shade_code: stockInItem.track_batch_shade
             ? stockInShade.trim() || 'DEFAULT'
             : 'DEFAULT',
-          rack_location: stockInRack.trim() || undefined,
           qty: Number(stockInQty),
           note: 'Manual Stock-In',
         }),
@@ -184,7 +200,7 @@ function StockPageContent() {
           category: row.category || 'plywood',
           hsn_code: row.hsn_code || null,
           gst_rate: row.gst_rate || 18,
-          mrp: null, // Strictly blank on PDF import
+          mrp: null,
           base_uom: row.base_uom || 'unit',
           track_batch_shade: row.category === 'tiles' || row.category === 'laminates',
         })
@@ -243,9 +259,9 @@ function StockPageContent() {
 
   return (
     <div className="space-y-4">
-      {/* Top Filter Pills & Right Actions */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex gap-1.5 overflow-x-auto pb-1">
+      {/* Top Filter Pills (clean wrap, no ugly scrollbar) & Right Actions */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex flex-wrap gap-1.5">
           {pills.map((p) => {
             const active = filter === p.id;
             return (
@@ -253,7 +269,7 @@ function StockPageContent() {
                 key={p.id}
                 type="button"
                 onClick={() => setFilter(p.id)}
-                className={`tabular-nums shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                className={`tabular-nums rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                   active
                     ? 'border-[#0B1221] bg-[#0B1221] text-white shadow-sm'
                     : p.amber
@@ -267,31 +283,7 @@ function StockPageContent() {
           })}
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={async () => {
-              try {
-                const res = await apiFetch<{ ok: boolean; imported: number }>(
-                  '/onboarding/load-samples',
-                  { method: 'POST' }
-                );
-                showToast(
-                  res.imported > 0
-                    ? `Imported ${res.imported} GST 2.0 Master SKUs!`
-                    : 'All Master SKUs are already in your stock',
-                  'success'
-                );
-                await loadData();
-              } catch (err) {
-                showToast(err instanceof Error ? err.message : 'Import failed', 'error');
-              }
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
-          >
-            <Sparkles className="h-3.5 w-3.5" />
-            Load Master SKUs
-          </button>
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={() => setPdfModalOpen(true)}
@@ -365,7 +357,9 @@ function StockPageContent() {
                       <p className="tabular-nums mt-0.5 text-xs text-slate-500">
                         {it.brand || 'Generic'}
                         {it.hsn_code ? ` • HSN ${it.hsn_code}` : ''} • GST {it.gst_rate}%
-                        {it.default_rack ? ` • Rack ${it.default_rack}` : ''}
+                        {it.alt_uom && it.conversion_factor
+                          ? ` • 1 ${it.base_uom} = ${it.conversion_factor} ${it.alt_uom}`
+                          : ''}
                       </p>
                       {(it.ai_aliases || []).length > 0 && (
                         <div className="mt-1.5 flex flex-wrap gap-1">
@@ -382,8 +376,8 @@ function StockPageContent() {
                     </div>
                   </div>
 
-                  {/* Right Side: Live Stock + Inline Quick MRP */}
-                  <div className="flex flex-wrap items-center justify-end gap-2.5">
+                  {/* Right Side: Live Stock + Inline Quick MRP + Stock-In + Remove */}
+                  <div className="flex flex-wrap items-center justify-end gap-2">
                     <div className="tabular-nums text-right">
                       <span
                         className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
@@ -442,11 +436,19 @@ function StockPageContent() {
                       onClick={() => {
                         setStockInItem(it);
                         setStockInShade(it.track_batch_shade ? '' : 'DEFAULT');
-                        setStockInRack(it.default_rack || '');
                       }}
                       className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                     >
                       + In
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveSku(it)}
+                      className="rounded-xl p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                      title="Remove SKU"
+                    >
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
@@ -465,7 +467,7 @@ function StockPageContent() {
         onSaved={loadData}
       />
 
-      {/* Stock-In Slide-Up Modal */}
+      {/* Stock-In Slide-Up Modal (No Racks) */}
       {stockInItem && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
@@ -488,31 +490,35 @@ function StockPageContent() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <input
-              type="number"
-              required
-              min={0.01}
-              step="any"
-              value={stockInQty}
-              onChange={(e) => setStockInQty(e.target.value)}
-              placeholder={`Qty (${stockInItem.base_uom})`}
-              className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm"
-            />
-            {stockInItem.track_batch_shade && (
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-500">
+                Quantity ({stockInItem.base_uom})
+              </label>
               <input
+                type="number"
                 required
-                value={stockInShade}
-                onChange={(e) => setStockInShade(e.target.value)}
-                placeholder="Shade / Batch code (e.g. Shade A)"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm"
+                min={0.01}
+                step="any"
+                value={stockInQty}
+                onChange={(e) => setStockInQty(e.target.value)}
+                placeholder={`Qty (${stockInItem.base_uom})`}
+                className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm"
               />
+            </div>
+            {stockInItem.track_batch_shade && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-500">
+                  Shade / Batch Code
+                </label>
+                <input
+                  required
+                  value={stockInShade}
+                  onChange={(e) => setStockInShade(e.target.value)}
+                  placeholder="e.g. Shade A"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm"
+                />
+              </div>
             )}
-            <input
-              value={stockInRack}
-              onChange={(e) => setStockInRack(e.target.value)}
-              placeholder="Rack location (optional)"
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm"
-            />
             <button
               type="submit"
               className="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-600/25"

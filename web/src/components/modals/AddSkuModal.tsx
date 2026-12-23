@@ -365,7 +365,7 @@ export function AddSkuModal({
             onClick={() => setShowLayer2(!showLayer2)}
             className="flex w-full items-center justify-between rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700"
           >
-            <span>Layer 2: Shade Lock, Multi-Unit, MSP, Rack &amp; WhatsApp AI Slang</span>
+            <span>Layer 2: Shade Lock, Multi-Unit, MSP &amp; WhatsApp AI Slang</span>
             {showLayer2 ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
 
@@ -406,7 +406,7 @@ export function AddSkuModal({
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <input
                   type="number"
                   value={msp}
@@ -418,12 +418,6 @@ export function AddSkuModal({
                   value={hsnCode}
                   onChange={(e) => setHsnCode(e.target.value)}
                   placeholder="HSN Code"
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
-                />
-                <input
-                  value={defaultRack}
-                  onChange={(e) => setDefaultRack(e.target.value)}
-                  placeholder="Rack (B-04)"
                   className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
                 />
               </div>

@@ -36,6 +36,8 @@ export default function NewOrderPage() {
   const [partyId, setPartyId] = useState('');
   const [partyCommissions, setPartyCommissions] = useState<Record<string, number>>({});
   const [searchQuery, setSearchQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [showAllItems, setShowAllItems] = useState(false);
   const [cart, setCart] = useState<Record<string, number>>({});
   const [issueMode, setIssueMode] = useState<'challan' | 'invoice' | 'both'>('challan');
 
@@ -98,10 +100,16 @@ export default function NewOrderPage() {
   );
   const effectiveMode: 'challan' | 'invoice' | 'both' = einvoiceLocked ? 'challan' : issueMode;
 
+  const availableCategories = useMemo(
+    () => Array.from(new Set(items.map((i) => i.category.toLowerCase()))),
+    [items]
+  );
+
   const filteredItems = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return items;
     return items.filter((it) => {
+      if (categoryFilter !== 'all' && it.category.toLowerCase() !== categoryFilter) return false;
+      if (!q) return true;
       const slangHit = (it.ai_aliases || []).some((a) => a.toLowerCase().includes(q));
       return (
         it.item_name.toLowerCase().includes(q) ||
@@ -110,7 +118,15 @@ export default function NewOrderPage() {
         slangHit
       );
     });
-  }, [items, searchQuery]);
+  }, [items, searchQuery, categoryFilter]);
+
+  const visibleItems = useMemo(() => {
+    // Always keep items currently in cart visible, plus up to 5 others unless searching or expanded
+    const inCart = filteredItems.filter((i) => (cart[i.id] || 0) > 0);
+    const others = filteredItems.filter((i) => !(cart[i.id] || 0));
+    if (searchQuery.trim() || showAllItems) return [...inCart, ...others];
+    return [...inCart, ...others.slice(0, 5)];
+  }, [filteredItems, cart, searchQuery, showAllItems]);
 
   const cartSummary = useMemo(() => {
     const entries = Object.entries(cart).filter(([, qty]) => qty > 0);
@@ -358,95 +374,135 @@ export default function NewOrderPage() {
           </div>
         </div>
 
-        {filteredItems.length === 0 ? (
+        {availableCategories.length > 1 && (
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setCategoryFilter('all')}
+              className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+                categoryFilter === 'all'
+                  ? 'border-[#0B1221] bg-[#0B1221] text-white'
+                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              All ({items.length})
+            </button>
+            {availableCategories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                className={`rounded-full border px-3 py-1 text-[11px] font-semibold capitalize transition ${
+                  categoryFilter === cat
+                    ? 'border-[#0B1221] bg-[#0B1221] text-white'
+                    : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {visibleItems.length === 0 ? (
           <p className="py-6 text-center text-xs text-slate-500">
             No matching SKUs. Add stock in the <strong>Stock &amp; MRP Grid</strong> tab.
           </p>
         ) : (
-          <div className="divide-y divide-slate-100">
-            {filteredItems.map((it) => {
-              const avail = (it.item_batches || []).reduce(
-                (s, b) => s + Number(b.qty_available),
-                0
-              );
-              const qtyInCart = cart[it.id] || 0;
-              const missingMrp = it.mrp === null;
+          <>
+            <div className="divide-y divide-slate-100">
+              {visibleItems.map((it) => {
+                const avail = (it.item_batches || []).reduce(
+                  (s, b) => s + Number(b.qty_available),
+                  0
+                );
+                const qtyInCart = cart[it.id] || 0;
+                const missingMrp = it.mrp === null;
 
-              return (
-                <div
-                  key={it.id}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3.5"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <MaterialSwatch category={it.category} />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-bold text-slate-900">{it.item_name}</p>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-                        <span className="tabular-nums font-semibold text-slate-700">
-                          {missingMrp ? 'MRP Missing' : `MRP ${formatINR(it.mrp)}`}
-                        </span>
-                        <span className="text-slate-300">•</span>
-                        <span
-                          className={`tabular-nums font-medium ${
-                            avail > 0 ? 'text-emerald-700' : 'text-rose-600'
-                          }`}
-                        >
-                          {avail} {it.base_uom} avail
-                        </span>
-                        {(it.ai_aliases || []).slice(0, 1).map((slang) => (
-                          <span
-                            key={slang}
-                            className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600"
-                          >
-                            &ldquo;{slang}&rdquo;
+                return (
+                  <div
+                    key={it.id}
+                    className="flex flex-wrap items-center justify-between gap-3 py-3"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <MaterialSwatch category={it.category} size="sm" />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-bold text-slate-900">{it.item_name}</p>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="tabular-nums font-semibold text-slate-700">
+                            {missingMrp ? 'MRP Missing' : `MRP ${formatINR(it.mrp)}`}
                           </span>
-                        ))}
+                          <span className="text-slate-300">•</span>
+                          <span
+                            className={`tabular-nums font-medium ${
+                              avail > 0 ? 'text-emerald-700' : 'text-rose-600'
+                            }`}
+                          >
+                            {avail} {it.base_uom} avail
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="shrink-0">
-                    {missingMrp ? (
-                      <Link
-                        href="/stock?filter=missing_mrp"
-                        className="inline-flex items-center rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800"
-                      >
-                        Set MRP
-                      </Link>
-                    ) : qtyInCart === 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => updateCart(it.id, 1)}
-                        className="rounded-xl border border-slate-200 bg-white px-4 py-1.5 text-xs font-bold text-slate-900 shadow-sm transition hover:border-indigo-500 hover:text-indigo-600"
-                      >
-                        + Add
-                      </button>
-                    ) : (
-                      <div className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/70 p-1">
-                        <button
-                          type="button"
-                          onClick={() => updateCart(it.id, -1)}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-slate-700 shadow-sm"
+                    <div className="shrink-0">
+                      {missingMrp ? (
+                        <Link
+                          href="/stock?filter=missing_mrp"
+                          className="inline-flex items-center rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800"
                         >
-                          <Minus className="h-3.5 w-3.5" />
-                        </button>
-                        <span className="tabular-nums w-8 text-center text-xs font-extrabold text-indigo-900">
-                          {qtyInCart}
-                        </span>
+                          Set MRP
+                        </Link>
+                      ) : qtyInCart === 0 ? (
                         <button
                           type="button"
                           onClick={() => updateCart(it.id, 1)}
-                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm"
+                          className="rounded-xl border border-slate-200 bg-white px-4 py-1.5 text-xs font-bold text-slate-900 shadow-sm transition hover:border-indigo-500 hover:text-indigo-600"
                         >
-                          <Plus className="h-3.5 w-3.5" />
+                          + Add
                         </button>
-                      </div>
-                    )}
+                      ) : (
+                        <div className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/70 p-1">
+                          <button
+                            type="button"
+                            onClick={() => updateCart(it.id, -1)}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-slate-700 shadow-sm"
+                          >
+                            <Minus className="h-3.5 w-3.5" />
+                          </button>
+                          <span className="tabular-nums w-8 text-center text-xs font-extrabold text-indigo-900">
+                            {qtyInCart}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => updateCart(it.id, 1)}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+
+            {!searchQuery.trim() && filteredItems.length > visibleItems.length && (
+              <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+                <span>
+                  Showing {visibleItems.length} of {filteredItems.length} SKUs — type above to
+                  search instantly
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowAllItems(true)}
+                  className="font-semibold text-indigo-600 hover:text-indigo-800"
+                >
+                  Show all ({filteredItems.length})
+                </button>
+              </div>
+            )}
+          </>
         )}
       </section>
 

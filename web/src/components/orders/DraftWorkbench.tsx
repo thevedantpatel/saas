@@ -464,7 +464,6 @@ export function DraftWorkbench({
 
                           {row.sku && (
                             <p className="tabular-nums mt-1 text-xs text-slate-500">
-                              {row.sku.default_rack ? `Rack ${row.sku.default_rack} • ` : ''}
                               {row.sku.mrp != null ? `MRP ${formatINR(row.sku.mrp)}` : 'MRP not set'}
                               {row.calc ? ` → Net ${formatINR(row.calc.unitRate)}` : ''}
                             </p>

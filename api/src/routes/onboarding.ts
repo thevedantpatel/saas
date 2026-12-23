@@ -1,7 +1,7 @@
 import { Router, Request, Response } from 'express';
 import crypto from 'node:crypto';
 import { z } from 'zod';
-import { getSupabaseAdmin } from '../lib/supabase';
+import { getSupabaseAdmin, createEphemeralSupabaseClient } from '../lib/supabase';
 import { AuthedRequest, requireStaffAuth } from '../middleware/auth';
 
 export const onboardingRouter = Router();
@@ -83,8 +83,14 @@ onboardingRouter.post('/phone-otp/verify', async (req: Request, res: Response) =
   const syntheticEmail = `${normalized}@tradeflow.nagpur.local`;
   const derivedPassword = derivePhoneSecret(normalized);
 
-  // Attempt sign-in first; if user does not exist yet, auto-create with email_confirm: true
-  let signInRes = await supabase.auth.signInWithPassword({
+  const authClient = createEphemeralSupabaseClient();
+  if (!authClient) {
+    res.status(503).json({ error: 'Supabase is not configured' });
+    return;
+  }
+
+  // Attempt sign-in on an isolated client so getSupabaseAdmin() keeps service_role privileges
+  let signInRes = await authClient.auth.signInWithPassword({
     email: syntheticEmail,
     password: derivedPassword,
   });
@@ -102,7 +108,7 @@ onboardingRouter.post('/phone-otp/verify', async (req: Request, res: Response) =
       return;
     }
 
-    signInRes = await supabase.auth.signInWithPassword({
+    signInRes = await authClient.auth.signInWithPassword({
       email: syntheticEmail,
       password: derivedPassword,
     });

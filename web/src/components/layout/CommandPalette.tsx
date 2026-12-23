@@ -50,28 +50,29 @@ export function CommandPalette({ open, onClose, items }: CommandPaletteProps) {
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-t-3xl border border-slate-200/80 bg-white shadow-2xl sm:rounded-3xl"
+        className="w-full max-w-xl overflow-hidden rounded-t-3xl border border-slate-200/80 bg-white pb-[env(safe-area-inset-bottom)] shadow-2xl sm:rounded-3xl sm:pb-0"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-3 border-b border-slate-200/80 px-4 py-3.5">
-          <Search className="h-4 w-4 text-slate-400" />
+        <div className="flex items-center gap-2.5 border-b border-slate-200/80 px-4 py-3">
+          <Search className="h-4 w-4 shrink-0 text-slate-400" />
           <input
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search SKU, brand, or carpenter slang (e.g. balti, 18mm)..."
-            className="flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+            placeholder="Search SKU, brand, or slang..."
+            className="min-w-0 flex-1 bg-transparent text-base text-slate-900 placeholder:text-slate-400 focus:outline-none sm:text-sm"
           />
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            aria-label="Close search"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="max-h-[65vh] overflow-y-auto p-3">
+        <div className="max-h-[60vh] overflow-y-auto p-3 sm:max-h-[65vh]">
           <p className="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             Quick Actions
           </p>

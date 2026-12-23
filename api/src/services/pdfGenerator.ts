@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit';
+import { DEFAULT_TEMPLATE_SETTINGS, TemplateSettings } from '../routes/settings';
 
 export interface DocumentPdfInput {
   docType: 'challan' | 'invoice' | 'return';
@@ -11,6 +12,9 @@ export interface DocumentPdfInput {
   partyGstin?: string | null;
   partyAddress?: string | null;
   returnNote?: string | null;
+  templateSettings?: TemplateSettings | null;
+  logoBuffer?: Buffer | null;
+  signatureBuffer?: Buffer | null;
   items: Array<{
     itemName: string;
     hsnCode?: string | null;
@@ -31,11 +35,12 @@ export interface DocumentPdfInput {
 }
 
 /**
- * Generates a lightweight, real binary PDF Buffer using PDFKit (zero Chromium overhead on Railway).
- * Single reusable layout toggled between Delivery Challan, GST Tax Invoice, and Return Receipt.
+ * Generates a branded binary PDF Buffer using PDFKit honoring each distributor's
+ * custom logo, signature, shop address/phone, bank details, terms, and DC/Invoice column toggles.
  */
 export function generateDocumentPdfBuffer(input: DocumentPdfInput): Promise<Buffer> {
   return new Promise((resolve, reject) => {
+    const cfg = { ...DEFAULT_TEMPLATE_SETTINGS, ...(input.templateSettings || {}) };
     const doc = new PDFDocument({ size: 'A4', margin: 40 });
     const chunks: Buffer[] = [];
 
@@ -43,6 +48,7 @@ export function generateDocumentPdfBuffer(input: DocumentPdfInput): Promise<Buff
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
+    const accent = cfg.accent_color || '#4F46E5';
     const title =
       input.docType === 'invoice'
         ? 'TAX INVOICE'
@@ -50,32 +56,53 @@ export function generateDocumentPdfBuffer(input: DocumentPdfInput): Promise<Buff
           ? 'RETURN RECEIPT / CREDIT NOTE'
           : 'DELIVERY CHALLAN';
 
-    // Header
-    doc.fontSize(16).font('Helvetica-Bold').text(input.businessName, { align: 'left' });
+    // Top branded accent stripe
+    doc.rect(0, 0, 595.28, 8).fill(accent);
+
+    // Optional Logo + Business Header
+    let textStartX = 40;
+    if (input.logoBuffer) {
+      try {
+        doc.image(input.logoBuffer, 40, 26, { fit: [64, 48] });
+        textStartX = 114;
+      } catch {
+        // Ignore corrupt image buffer
+      }
+    }
+
+    doc
+      .fillColor('#0f172a')
+      .fontSize(16)
+      .font('Helvetica-Bold')
+      .text(input.businessName, textStartX, 26);
     doc
       .fontSize(9)
       .font('Helvetica')
       .fillColor('#475569')
       .text(
-        `${input.businessCity || 'Nagpur, Maharashtra'}${
-          input.businessGstin ? `  |  GSTIN: ${input.businessGstin}` : ''
-        }`
+        `${cfg.shop_address || input.businessCity || 'Nagpur, Maharashtra'}${
+          cfg.shop_phone ? `  |  Ph: ${cfg.shop_phone}` : ''
+        }`,
+        textStartX
       );
+    if (input.businessGstin) {
+      doc.text(`GSTIN: ${input.businessGstin}`, textStartX);
+    }
 
-    doc.moveDown(0.6);
+    doc.y = Math.max(doc.y, 82);
     doc
       .fontSize(13)
       .font('Helvetica-Bold')
-      .fillColor('#0f172a')
-      .text(`${title}  —  ${input.docNumber}`);
-    doc.fontSize(9).font('Helvetica').text(`Date: ${input.docDate}`);
+      .fillColor(accent)
+      .text(`${title}  —  ${input.docNumber}`, 40);
+    doc.fontSize(9).font('Helvetica').fillColor('#475569').text(`Date: ${input.docDate}`, 40);
 
     doc.moveDown(0.5);
     doc.moveTo(40, doc.y).lineTo(555, doc.y).strokeColor('#cbd5e1').stroke();
     doc.moveDown(0.5);
 
     // Party Block
-    doc.fontSize(10).font('Helvetica-Bold').text(`Party: ${input.partyName}`);
+    doc.fillColor('#0f172a').fontSize(10).font('Helvetica-Bold').text(`Party: ${input.partyName}`);
     if (input.partyGstin) {
       doc.fontSize(9).font('Helvetica').text(`GSTIN: ${input.partyGstin}`);
     }
@@ -90,16 +117,19 @@ export function generateDocumentPdfBuffer(input: DocumentPdfInput): Promise<Buff
 
     doc.moveDown(0.8);
 
+    const showMrp = input.docType === 'invoice' || cfg.show_mrp_on_dc;
+    const showDisc = input.docType === 'invoice' || cfg.show_discount_on_dc;
+
     // Table Header
     const colX = { idx: 40, item: 62, qty: 270, mrp: 335, disc: 390, rate: 432, total: 492 };
     const headerY = doc.y;
     doc.rect(40, headerY - 4, 515, 18).fill('#f1f5f9');
     doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(8.5);
     doc.text('#', colX.idx, headerY);
-    doc.text('Item / Shade', colX.item, headerY);
+    doc.text('Item Description', colX.item, headerY);
     doc.text('Qty', colX.qty, headerY);
-    doc.text('MRP', colX.mrp, headerY);
-    doc.text('Disc%', colX.disc, headerY);
+    if (showMrp) doc.text('MRP', colX.mrp, headerY);
+    if (showDisc) doc.text('Disc%', colX.disc, headerY);
     doc.text('Rate', colX.rate, headerY);
     doc.text('Total', colX.total, headerY);
 
@@ -108,14 +138,15 @@ export function generateDocumentPdfBuffer(input: DocumentPdfInput): Promise<Buff
 
     input.items.forEach((item, idx) => {
       const y = doc.y;
-      const label = `${item.itemName}${item.shadeCode ? ` [Shade: ${item.shadeCode}]` : ''}${
-        item.hsnCode ? ` (HSN ${item.hsnCode})` : ''
-      }`;
+      const shadePart = cfg.show_shade && item.shadeCode ? ` [Shade: ${item.shadeCode}]` : '';
+      const hsnPart = cfg.show_hsn && item.hsnCode ? ` (HSN ${item.hsnCode})` : '';
+      const label = `${item.itemName}${shadePart}${hsnPart}`;
+
       doc.text(String(idx + 1), colX.idx, y);
       doc.text(label, colX.item, y, { width: 200 });
       doc.text(`${item.qty} ${item.uom}`, colX.qty, y, { width: 60 });
-      doc.text(item.mrp.toFixed(2), colX.mrp, y, { width: 50 });
-      doc.text(`${item.discountPct}%`, colX.disc, y, { width: 38 });
+      if (showMrp) doc.text(item.mrp.toFixed(2), colX.mrp, y, { width: 50 });
+      if (showDisc) doc.text(`${item.discountPct}%`, colX.disc, y, { width: 38 });
       doc.text(item.unitRate.toFixed(2), colX.rate, y, { width: 55 });
       doc.text(item.lineTotal.toFixed(2), colX.total, y, { width: 63 });
       doc.moveDown(0.7);
@@ -141,17 +172,42 @@ export function generateDocumentPdfBuffer(input: DocumentPdfInput): Promise<Buff
       .font('Helvetica-Bold')
       .text(`Grand Total: Rs ${input.totalAmount.toFixed(2)}`, summaryX);
 
-    doc.moveDown(1.5);
+    // Bank details & Terms
+    doc.moveDown(1.2);
+    if (cfg.bank_details) {
+      doc.fontSize(8.5).font('Helvetica-Bold').fillColor('#0f172a').text('Bank / UPI Details:', 40);
+      doc.fontSize(8).font('Helvetica').fillColor('#475569').text(cfg.bank_details, 40, doc.y, {
+        width: 300,
+      });
+      doc.moveDown(0.6);
+    }
+
+    const termsText = input.docType === 'challan' ? cfg.dc_terms : cfg.invoice_terms;
+    if (termsText) {
+      doc.fontSize(8).font('Helvetica').fillColor('#64748b').text(`Terms: ${termsText}`, 40, doc.y, {
+        width: 330,
+      });
+    }
+
+    // Authorized Signature Block
+    const sigY = Math.max(doc.y + 10, 680);
+    if (input.signatureBuffer) {
+      try {
+        doc.image(input.signatureBuffer, 420, sigY - 36, { fit: [110, 40] });
+      } catch {
+        // Ignore corrupt signature buffer
+      }
+    }
     doc
-      .fontSize(8)
+      .fontSize(8.5)
+      .font('Helvetica-Bold')
+      .fillColor('#0f172a')
+      .text(`For ${input.businessName}`, 410, sigY + 6, { width: 145, align: 'center' });
+    doc
+      .fontSize(7.5)
       .font('Helvetica')
       .fillColor('#64748b')
-      .text(
-        input.docType === 'challan'
-          ? 'Note: Delivery Challan for dispatch & stock verification. Tax Invoice raised separately in Tally if applicable.'
-          : 'Computer generated document. Subject to Nagpur jurisdiction.',
-        40
-      );
+      .text('Authorized Signatory', 410, sigY + 18, { width: 145, align: 'center' });
 
     doc.end();
   });

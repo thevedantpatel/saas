@@ -307,7 +307,7 @@ ordersRouter.post('/approve', requireStaffAuth, async (req: AuthedRequest, res: 
   const { data: fullDoc } = await supabase
     .from('documents')
     .select(
-      '*, clients(business_name, gstin, city), parties!documents_party_id_fkey(name, gstin, address), document_items(*, client_items(item_name, hsn_code))'
+      '*, clients(business_name, gstin, city, template_settings), parties!documents_party_id_fkey(name, gstin, address), document_items(*, client_items(item_name, hsn_code))'
     )
     .eq('id', document_id)
     .eq('client_id', clientId)
@@ -318,6 +318,18 @@ ordersRouter.post('/approve', requireStaffAuth, async (req: AuthedRequest, res: 
     const clientInfo = Array.isArray(fullDoc.clients) ? fullDoc.clients[0] : fullDoc.clients;
     const partyInfo = Array.isArray(fullDoc.parties) ? fullDoc.parties[0] : fullDoc.parties;
     const lines = Array.isArray(fullDoc.document_items) ? fullDoc.document_items : [];
+    const tpl = (clientInfo?.template_settings as Record<string, unknown> | null) || null;
+
+    let logoBuffer: Buffer | null = null;
+    let signatureBuffer: Buffer | null = null;
+    if (tpl?.logo_path && typeof tpl.logo_path === 'string') {
+      const { data: blob } = await supabase.storage.from('documents').download(tpl.logo_path);
+      if (blob) logoBuffer = Buffer.from(await blob.arrayBuffer());
+    }
+    if (tpl?.signature_path && typeof tpl.signature_path === 'string') {
+      const { data: blob } = await supabase.storage.from('documents').download(tpl.signature_path);
+      if (blob) signatureBuffer = Buffer.from(await blob.arrayBuffer());
+    }
 
     const pdfBuffer = await generateDocumentPdfBuffer({
       docType: fullDoc.doc_type,
@@ -329,6 +341,9 @@ ordersRouter.post('/approve', requireStaffAuth, async (req: AuthedRequest, res: 
       partyName: partyInfo?.name || 'Walk-in',
       partyGstin: partyInfo?.gstin,
       partyAddress: partyInfo?.address,
+      templateSettings: tpl,
+      logoBuffer,
+      signatureBuffer,
       items: lines.map((l: Record<string, unknown>) => {
         const ci = Array.isArray(l.client_items) ? l.client_items[0] : (l.client_items as Record<string, unknown> | null);
         return {

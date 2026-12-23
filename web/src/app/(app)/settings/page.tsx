@@ -1,0 +1,451 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { Upload, Save, FileCheck2, ShieldCheck, Palette } from 'lucide-react';
+import { apiFetch } from '@/lib/api';
+import { useStaff } from '@/components/AuthGate';
+import { useToast } from '@/components/ui/ToastContext';
+import { formatINR } from '@/lib/format';
+
+interface TemplateSettingsState {
+  shop_address: string;
+  shop_phone: string;
+  bank_details: string;
+  dc_terms: string;
+  invoice_terms: string;
+  show_mrp_on_dc: boolean;
+  show_discount_on_dc: boolean;
+  show_hsn: boolean;
+  show_shade: boolean;
+  accent_color: string;
+}
+
+const ACCENT_PRESETS = [
+  { label: 'Indigo', hex: '#4F46E5' },
+  { label: 'Midnight', hex: '#0B1221' },
+  { label: 'Emerald', hex: '#059669' },
+  { label: 'Royal Blue', hex: '#2563EB' },
+];
+
+export default function SettingsTemplatePage() {
+  const { client, refreshProfile } = useStaff();
+  const { showToast } = useToast();
+
+  const [businessName, setBusinessName] = useState(client.business_name);
+  const [gstin, setGstin] = useState(client.gstin || '');
+  const [settings, setSettings] = useState<TemplateSettingsState>({
+    shop_address: 'Ghat Road, Nagpur, Maharashtra',
+    shop_phone: '',
+    bank_details: '',
+    dc_terms:
+      'Goods dispatched in good condition. Please verify tile shade/batch before installation.',
+    invoice_terms: 'Subject to Nagpur jurisdiction. E. & O.E.',
+    show_mrp_on_dc: false,
+    show_discount_on_dc: false,
+    show_hsn: true,
+    show_shade: true,
+    accent_color: '#4F46E5',
+  });
+  const [logoUrl, setLogoUrl] = useState<string | null>(null);
+  const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
+  const [previewType, setPreviewType] = useState<'challan' | 'invoice'>('challan');
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState<'logo' | 'signature' | null>(null);
+
+  const loadTemplate = useCallback(async () => {
+    try {
+      const res = await apiFetch<{
+        ok: boolean;
+        business_name?: string;
+        gstin?: string | null;
+        settings: TemplateSettingsState;
+        logo_url: string | null;
+        signature_url: string | null;
+      }>('/settings/template');
+      if (res.business_name) setBusinessName(res.business_name);
+      if (res.gstin !== undefined) setGstin(res.gstin || '');
+      if (res.settings) setSettings(res.settings);
+      setLogoUrl(res.logo_url);
+      setSignatureUrl(res.signature_url);
+    } catch {
+      // Keep defaults if API/migration not ready yet
+    }
+  }, []);
+
+  useEffect(() => {
+    loadTemplate();
+  }, [loadTemplate]);
+
+  const handleUploadAsset = async (kind: 'logo' | 'signature', file: File | null) => {
+    if (!file) return;
+    setUploading(kind);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await apiFetch<{ ok: boolean; url: string | null }>(
+        `/settings/upload-asset?kind=${kind}`,
+        { method: 'POST', body: fd }
+      );
+      if (kind === 'logo') setLogoUrl(res.url);
+      else setSignatureUrl(res.url);
+      showToast(`${kind === 'logo' ? 'Company logo' : 'Signature / stamp'} uploaded!`, 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Upload failed', 'error');
+    } finally {
+      setUploading(null);
+    }
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await apiFetch('/settings/template', {
+        method: 'PUT',
+        body: JSON.stringify({
+          business_name: businessName,
+          gstin: gstin || null,
+          ...settings,
+        }),
+      });
+      await refreshProfile();
+      showToast('Bill & DC Template saved! All future PDFs will use this design.', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to save template', 'error');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const showMrp = previewType === 'invoice' || settings.show_mrp_on_dc;
+  const showDisc = previewType === 'invoice' || settings.show_discount_on_dc;
+
+  return (
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      {/* Left: Template Editor */}
+      <form onSubmit={handleSave} className="space-y-4 lg:col-span-7">
+        {/* Logo & Signature Upload */}
+        <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <h2 className="text-sm font-bold text-slate-900">1. Brand Logo &amp; Stamp / Signature</h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Printed directly on every generated Delivery Challan &amp; GST Tax Invoice PDF.
+          </p>
+
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4 text-center transition hover:border-indigo-400 hover:bg-indigo-50/40">
+              {logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={logoUrl} alt="Logo" className="mb-2 h-12 object-contain" />
+              ) : (
+                <Upload className="mb-2 h-5 w-5 text-slate-400" />
+              )}
+              <span className="text-xs font-semibold text-slate-800">
+                {uploading === 'logo' ? 'Uploading Logo...' : 'Upload Company Logo'}
+              </span>
+              <span className="mt-0.5 text-[10px] text-slate-400">PNG or JPG (max 3 MB)</span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg"
+                className="hidden"
+                onChange={(e) => handleUploadAsset('logo', e.target.files?.[0] || null)}
+              />
+            </label>
+
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4 text-center transition hover:border-indigo-400 hover:bg-indigo-50/40">
+              {signatureUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={signatureUrl} alt="Signature" className="mb-2 h-12 object-contain" />
+              ) : (
+                <Upload className="mb-2 h-5 w-5 text-slate-400" />
+              )}
+              <span className="text-xs font-semibold text-slate-800">
+                {uploading === 'signature' ? 'Uploading Stamp...' : 'Upload Signature / Stamp'}
+              </span>
+              <span className="mt-0.5 text-[10px] text-slate-400">PNG with white/clear bg</span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg"
+                className="hidden"
+                onChange={(e) => handleUploadAsset('signature', e.target.files?.[0] || null)}
+              />
+            </label>
+          </div>
+        </section>
+
+        {/* Shop Header & Bank Details */}
+        <section className="space-y-3 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <h2 className="text-sm font-bold text-slate-900">2. Header, Bank &amp; Terms</h2>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                Business Name
+              </label>
+              <input
+                required
+                value={businessName}
+                onChange={(e) => setBusinessName(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">GSTIN</label>
+              <input
+                value={gstin}
+                onChange={(e) => setGstin(e.target.value)}
+                placeholder="27XXXXX0000X1Z5"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm uppercase"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                Shop / Godown Address
+              </label>
+              <input
+                value={settings.shop_address}
+                onChange={(e) => setSettings({ ...settings, shop_address: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                Contact Phone
+              </label>
+              <input
+                value={settings.shop_phone}
+                onChange={(e) => setSettings({ ...settings, shop_phone: e.target.value })}
+                placeholder="+91 98220 XXXXX"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+              Bank / UPI Details (printed on footer)
+            </label>
+            <textarea
+              rows={2}
+              value={settings.bank_details}
+              onChange={(e) => setSettings({ ...settings, bank_details: e.target.value })}
+              placeholder="HDFC Bank • A/C 50200012345678 • IFSC HDFC0000123 • UPI: shop@hdfcbank"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-xs"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                Delivery Challan Terms
+              </label>
+              <textarea
+                rows={2}
+                value={settings.dc_terms}
+                onChange={(e) => setSettings({ ...settings, dc_terms: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                GST Invoice Terms
+              </label>
+              <textarea
+                rows={2}
+                value={settings.invoice_terms}
+                onChange={(e) => setSettings({ ...settings, invoice_terms: e.target.value })}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Column Visibility & Accent Color */}
+        <section className="space-y-3 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <h2 className="text-sm font-bold text-slate-900">3. Columns &amp; Accent Color</h2>
+
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {[
+              { key: 'show_mrp_on_dc', label: 'Show MRP column on Delivery Challan' },
+              { key: 'show_discount_on_dc', label: 'Show Discount % on Delivery Challan' },
+              { key: 'show_hsn', label: 'Show HSN codes on line items' },
+              { key: 'show_shade', label: 'Show Tile Shade / Batch lot codes' },
+            ].map(({ key, label }) => (
+              <label
+                key={key}
+                className="flex cursor-pointer items-center justify-between rounded-2xl border border-slate-200/80 bg-slate-50/60 px-3 py-2.5 text-xs font-medium text-slate-700"
+              >
+                <span>{label}</span>
+                <input
+                  type="checkbox"
+                  checked={Boolean(settings[key as keyof TemplateSettingsState])}
+                  onChange={(e) =>
+                    setSettings({ ...settings, [key]: e.target.checked })
+                  }
+                  className="h-4 w-4 rounded"
+                />
+              </label>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500">
+              <Palette className="h-3.5 w-3.5" /> Accent:
+            </span>
+            {ACCENT_PRESETS.map((p) => (
+              <button
+                key={p.hex}
+                type="button"
+                onClick={() => setSettings({ ...settings, accent_color: p.hex })}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
+                  settings.accent_color === p.hex
+                    ? 'border-slate-900 bg-slate-900 text-white'
+                    : 'border-slate-200 bg-white text-slate-700'
+                }`}
+              >
+                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: p.hex }} />
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 py-3 text-sm font-bold text-white shadow-md shadow-indigo-600/25 disabled:opacity-50"
+          >
+            <Save className="h-4 w-4" />
+            {saving ? 'Saving Template...' : 'Save Bill & DC Template'}
+          </button>
+        </section>
+      </form>
+
+      {/* Right: Live Branded PDF Preview */}
+      <div className="space-y-3 lg:col-span-5">
+        <div className="flex items-center justify-between">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700">
+            <FileCheck2 className="h-4 w-4 text-indigo-600" /> Live Branded PDF Preview
+          </span>
+          <div className="inline-flex rounded-full border border-slate-200 bg-white p-0.5 text-[11px] font-semibold">
+            <button
+              type="button"
+              onClick={() => setPreviewType('challan')}
+              className={`rounded-full px-3 py-1 ${
+                previewType === 'challan' ? 'bg-[#0B1221] text-white' : 'text-slate-600'
+              }`}
+            >
+              Delivery Challan
+            </button>
+            <button
+              type="button"
+              onClick={() => setPreviewType('invoice')}
+              className={`rounded-full px-3 py-1 ${
+                previewType === 'invoice' ? 'bg-[#0B1221] text-white' : 'text-slate-600'
+              }`}
+            >
+              GST Invoice
+            </button>
+          </div>
+        </div>
+
+        <div className="sticky top-20 overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_4px_20px_rgba(15,23,42,0.06)]">
+          <div className="h-2 w-full" style={{ backgroundColor: settings.accent_color }} />
+
+          <div className="p-5">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div className="flex items-start gap-3">
+                {logoUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={logoUrl} alt="Logo" className="h-11 w-11 rounded-lg object-contain" />
+                )}
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900">{businessName}</h3>
+                  <p className="text-[11px] text-slate-500">
+                    {settings.shop_address}
+                    {settings.shop_phone ? ` • ${settings.shop_phone}` : ''}
+                  </p>
+                  {gstin && <p className="text-[11px] font-medium text-slate-600">GSTIN: {gstin}</p>}
+                </div>
+              </div>
+              <span
+                className="rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase text-white"
+                style={{ backgroundColor: settings.accent_color }}
+              >
+                {previewType === 'invoice' ? 'TAX INVOICE' : 'CHALLAN'}
+              </span>
+            </div>
+
+            <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs">
+              <p className="font-bold text-slate-900">Party: Sharma Interiors (Nagpur)</p>
+              <p className="tabular-nums text-[11px] text-slate-500">
+                Doc: {previewType === 'invoice' ? 'INV/26-27/0012' : 'DC/26-27/0012'}
+              </p>
+            </div>
+
+            <div className="mt-3 space-y-2 border-b border-slate-100 pb-3 text-xs">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-semibold text-slate-900">
+                    CenturyPly Sainik 710 18mm
+                    {settings.show_hsn ? ' (HSN 4412)' : ''}
+                  </p>
+                  <p className="tabular-nums text-[11px] text-slate-500">
+                    20 sheet {showMrp ? `• MRP ${formatINR(2400)}` : ''}
+                    {showDisc ? ' • 10% off' : ''}
+                  </p>
+                </div>
+                <span className="tabular-nums font-bold text-slate-900">{formatINR(43200)}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-semibold text-slate-900">
+                    Kajaria GVT Statuario
+                    {settings.show_shade ? ' [Shade: A2]' : ''}
+                  </p>
+                  <p className="tabular-nums text-[11px] text-slate-500">
+                    10 box {showMrp ? `• MRP ${formatINR(1850)}` : ''}
+                  </p>
+                </div>
+                <span className="tabular-nums font-bold text-slate-900">{formatINR(18500)}</span>
+              </div>
+            </div>
+
+            <div className="mt-3 flex items-end justify-between gap-3">
+              <div className="space-y-1 text-[10px] text-slate-500">
+                {settings.bank_details && (
+                  <p className="max-w-[200px] leading-snug">
+                    <strong className="text-slate-700">Bank:</strong> {settings.bank_details}
+                  </p>
+                )}
+                <p className="max-w-[210px] leading-snug">
+                  <strong className="text-slate-700">Terms:</strong>{' '}
+                  {previewType === 'challan' ? settings.dc_terms : settings.invoice_terms}
+                </p>
+              </div>
+
+              <div className="text-right">
+                {signatureUrl && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={signatureUrl}
+                    alt="Sign"
+                    className="ml-auto mb-1 h-9 object-contain"
+                  />
+                )}
+                <p className="text-[10px] font-bold text-slate-900">For {businessName}</p>
+                <p className="text-[9px] text-slate-400">Authorized Signatory</p>
+              </div>
+            </div>
+
+            <div className="mt-4 inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">
+              <ShieldCheck className="h-3 w-3" />
+              Internal referral commissions always hidden from PDF
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

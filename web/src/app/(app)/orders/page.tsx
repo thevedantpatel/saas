@@ -11,6 +11,8 @@ import {
   EyeOff,
   Share2,
   RotateCcw,
+  Sparkles,
+  CheckCircle2,
 } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
@@ -21,14 +23,16 @@ import { formatINR, getInitials } from '@/lib/format';
 import { DraftWorkbench } from '@/components/orders/DraftWorkbench';
 import { DualPdfShareModal, ShareSheetPayload } from '@/components/orders/DualPdfShareModal';
 import { QuickPartyDrawer } from '@/components/modals/QuickPartyDrawer';
+import { PasteWhatsAppModal } from '@/components/modals/PasteWhatsAppModal';
 
 export default function OrdersPage() {
   const { staff, client, missingMrpCount, refreshShellCounts } = useStaff();
   const { showToast } = useToast();
 
-  const [view, setView] = useState<'drafts' | 'dispatched'>('drafts');
+  const [view, setView] = useState<'drafts' | 'saved_drafts' | 'dispatched'>('drafts');
   const [showPdfPreview, setShowPdfPreview] = useState(true);
   const [drafts, setDrafts] = useState<WhatsAppDraft[]>([]);
+  const [savedDraftDocs, setSavedDraftDocs] = useState<DocumentRow[]>([]);
   const [docs, setDocs] = useState<DocumentRow[]>([]);
   const [parties, setParties] = useState<Party[]>([]);
   const [items, setItems] = useState<ClientItem[]>([]);
@@ -36,19 +40,29 @@ export default function OrdersPage() {
   const [draftPartyMap, setDraftPartyMap] = useState<Record<string, string>>({});
   const [partyCommissionMap, setPartyCommissionMap] = useState<Record<string, number>>({});
   const [drawerDraftId, setDrawerDraftId] = useState<string | null>(null);
+  const [pasteModalOpen, setPasteModalOpen] = useState(false);
+  const [approvingDocId, setApprovingDocId] = useState<string | null>(null);
   const [sharePayload, setSharePayload] = useState<ShareSheetPayload | null>(null);
 
   const loadData = useCallback(async () => {
     const supabase = getSupabaseBrowser();
     if (!supabase) return;
 
-    const [{ data: wa }, { data: d }, { data: p }, { data: ci }] = await Promise.all([
+    const [{ data: wa }, { data: sd }, { data: d }, { data: p }, { data: ci }] = await Promise.all([
       supabase
         .from('whatsapp_drafts')
         .select('*')
         .eq('client_id', staff.client_id)
         .eq('status', 'needs_review')
         .order('created_at', { ascending: false }),
+      supabase
+        .from('documents')
+        .select('*, parties!documents_party_id_fkey(name, gstin, phone)')
+        .eq('client_id', staff.client_id)
+        .in('doc_type', ['challan', 'invoice'])
+        .eq('status', 'draft')
+        .order('created_at', { ascending: false })
+        .limit(30),
       supabase
         .from('documents')
         .select('*, parties!documents_party_id_fkey(name, gstin, phone)')
@@ -71,6 +85,7 @@ export default function OrdersPage() {
     ]);
 
     setDrafts((wa || []) as WhatsAppDraft[]);
+    setSavedDraftDocs((sd || []) as DocumentRow[]);
     setDocs((d || []) as DocumentRow[]);
     setParties((p || []) as Party[]);
     setItems((ci || []) as ClientItem[]);
@@ -85,6 +100,35 @@ export default function OrdersPage() {
     () => docs.reduce((sum, d) => sum + Number(d.total_amount || 0), 0),
     [docs]
   );
+
+  const handleApproveSavedDraft = async (doc: DocumentRow) => {
+    const party = Array.isArray(doc.parties) ? doc.parties[0] : doc.parties;
+    setApprovingDocId(doc.id);
+    try {
+      const approved = await apiFetch<{
+        ok: boolean;
+        result: { doc_number: string };
+        pdf_url: string | null;
+      }>('/orders/approve', {
+        method: 'POST',
+        body: JSON.stringify({ document_id: doc.id }),
+      });
+
+      setSharePayload({
+        docNumber: approved.result?.doc_number || 'DOC',
+        partyName: party?.name || 'Buyer',
+        totalAmount: Number(doc.total_amount),
+        issueMode: doc.doc_type === 'invoice' ? 'invoice' : 'challan',
+        pdfUrl: approved.pdf_url,
+      });
+      showToast(`Approved ${approved.result?.doc_number || 'Draft'}`, 'success');
+      await loadData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Approval failed', 'error');
+    } finally {
+      setApprovingDocId(null);
+    }
+  };
 
   const handleOpenShare = async (doc: DocumentRow) => {
     const party = Array.isArray(doc.parties) ? doc.parties[0] : doc.parties;
@@ -174,51 +218,73 @@ export default function OrdersPage() {
         </div>
       </section>
 
-      {/* Segmented Pill Switcher + Live PDF Preview Toggle */}
+      {/* Segmented Pill Switcher + Paste AI Order + Live PDF Preview Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-full border border-slate-200/80 bg-white p-1 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="inline-flex flex-wrap rounded-full border border-slate-200/80 bg-white p-1 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
           <button
             type="button"
             onClick={() => setView('drafts')}
-            className={`tabular-nums rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+            className={`tabular-nums rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
               view === 'drafts'
                 ? 'bg-[#0B1221] text-white shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            WhatsApp Drafts ({drafts.length})
+            WhatsApp AI ({drafts.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setView('saved_drafts')}
+            className={`tabular-nums rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              view === 'saved_drafts'
+                ? 'bg-[#0B1221] text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Saved Drafts ({savedDraftDocs.length})
           </button>
           <button
             type="button"
             onClick={() => setView('dispatched')}
-            className={`tabular-nums rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+            className={`tabular-nums rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
               view === 'dispatched'
                 ? 'bg-[#0B1221] text-white shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Dispatched &amp; Billed ({docs.length})
+            Dispatched ({docs.length})
           </button>
         </div>
 
-        {view === 'drafts' && (
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setShowPdfPreview((prev) => !prev)}
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-              showPdfPreview
-                ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
-                : 'border-slate-200 bg-white text-slate-600'
-            }`}
+            onClick={() => setPasteModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
           >
-            {showPdfPreview ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-            Live PDF Preview: {showPdfPreview ? 'ON' : 'OFF'}
+            <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+            Paste / Test AI Order
           </button>
-        )}
+
+          {view === 'drafts' && (
+            <button
+              type="button"
+              onClick={() => setShowPdfPreview((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                showPdfPreview
+                  ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                  : 'border-slate-200 bg-white text-slate-600'
+              }`}
+            >
+              {showPdfPreview ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+              Live PDF: {showPdfPreview ? 'ON' : 'OFF'}
+            </button>
+          )}
+        </div>
       </div>
 
-      {/* Main Content */}
-      {view === 'drafts' ? (
+      {/* Main View */}
+      {view === 'drafts' && (
         <DraftWorkbench
           client={client}
           drafts={drafts}
@@ -226,6 +292,7 @@ export default function OrdersPage() {
           items={items}
           showPdfPreview={showPdfPreview}
           onOpenQuickParty={(draftId) => setDrawerDraftId(draftId)}
+          onOpenPasteModal={() => setPasteModalOpen(true)}
           draftPartyMap={draftPartyMap}
           onSelectParty={(draftId, partyId) =>
             setDraftPartyMap((prev) => ({ ...prev, [draftId]: partyId }))
@@ -237,7 +304,67 @@ export default function OrdersPage() {
             await loadData();
           }}
         />
-      ) : (
+      )}
+
+      {view === 'saved_drafts' && (
+        <div className="space-y-2.5">
+          {savedDraftDocs.length === 0 ? (
+            <div className="rounded-3xl border border-slate-200/80 bg-white p-10 text-center text-xs text-slate-500">
+              No saved DC/Bill drafts yet. Use <strong>Save as Draft</strong> on the{' '}
+              <Link href="/new-order" className="font-semibold text-indigo-600 underline">
+                New Direct Order
+              </Link>{' '}
+              screen to hold orders without deducting stock yet.
+            </div>
+          ) : (
+            savedDraftDocs.map((doc) => {
+              const party = Array.isArray(doc.parties) ? doc.parties[0] : doc.parties;
+              return (
+                <div
+                  key={doc.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-xs font-bold text-amber-800">
+                      {getInitials(party?.name)}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-800">
+                          DRAFT {doc.doc_type}
+                        </span>
+                        <span className="tabular-nums text-[11px] text-slate-400">
+                          {new Date(doc.created_at).toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 truncate text-sm font-bold text-slate-900">
+                        {party?.name || 'Buyer'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <span className="tabular-nums text-base font-extrabold text-slate-900">
+                      {formatINR(doc.total_amount)}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={approvingDocId === doc.id}
+                      onClick={() => handleApproveSavedDraft(doc)}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm disabled:opacity-50"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {approvingDocId === doc.id ? 'Approving...' : 'Approve & Deduct'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {view === 'dispatched' && (
         <div className="space-y-2.5">
           {docs.length === 0 ? (
             <div className="rounded-3xl border border-slate-200/80 bg-white p-10 text-center text-xs text-slate-500">
@@ -313,6 +440,15 @@ export default function OrdersPage() {
           if (drawerDraftId) {
             setDraftPartyMap((prev) => ({ ...prev, [drawerDraftId]: party.id }));
           }
+        }}
+      />
+
+      <PasteWhatsAppModal
+        open={pasteModalOpen}
+        onClose={() => setPasteModalOpen(false)}
+        onIngested={async () => {
+          setView('drafts');
+          await loadData();
         }}
       />
 

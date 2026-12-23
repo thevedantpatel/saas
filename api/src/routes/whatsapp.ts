@@ -1,7 +1,9 @@
 import { Router, Request, Response } from 'express';
 import crypto from 'node:crypto';
+import { z } from 'zod';
 import { getSupabaseAdmin } from '../lib/supabase';
 import { parseWhatsAppOrder } from '../services/aiParser';
+import { AuthedRequest, requireStaffAuth } from '../middleware/auth';
 
 export const whatsappRouter = Router();
 
@@ -44,7 +46,6 @@ whatsappRouter.get('/', (req: Request, res: Response) => {
 
 // Meta Cloud API incoming message webhook
 whatsappRouter.post('/', async (req: Request, res: Response) => {
-  // Optional HMAC-SHA256 verification when META_APP_SECRET is configured
   const appSecret = process.env.META_APP_SECRET;
   const sigHeader = req.headers['x-hub-signature-256'];
   const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
@@ -109,7 +110,7 @@ whatsappRouter.post('/', async (req: Request, res: Response) => {
         wa_message_id: waMessageId,
         sender_phone: senderPhone,
         raw_text: rawText,
-        party_id: null, // Mandatory party selection in Draft Review UI
+        party_id: null,
         parsed_json: parsed,
         status: 'needs_review',
       },
@@ -118,4 +119,130 @@ whatsappRouter.post('/', async (req: Request, res: Response) => {
   } catch (err) {
     console.error('WhatsApp webhook processing error:', err);
   }
+});
+
+// ============================================================================
+// POST /whatsapp/ingest — Staff pastes/forwards order text right inside the PWA
+// Runs the live AI Parser against tenant catalog + ai_aliases & creates a draft
+// ============================================================================
+const ingestSchema = z.object({
+  raw_text: z.string().min(2),
+  sender_phone: z.string().optional(),
+});
+
+whatsappRouter.post('/ingest', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  const parsedBody = ingestSchema.safeParse(req.body);
+  if (!parsedBody.success) {
+    res.status(400).json({ error: 'Please paste an order message (min 2 chars)' });
+    return;
+  }
+
+  const supabase = getSupabaseAdmin()!;
+  const { clientId, staffUserId } = req.staff!;
+
+  const [{ data: catalog }, { data: staffRow }] = await Promise.all([
+    supabase
+      .from('client_items')
+      .select('id, item_name, base_uom, ai_aliases')
+      .eq('client_id', clientId)
+      .eq('is_active', true),
+    supabase.from('staff_users').select('phone_number').eq('id', staffUserId).single(),
+  ]);
+
+  const parsed = await parseWhatsAppOrder(
+    parsedBody.data.raw_text,
+    null,
+    (catalog || []).map((c) => ({
+      id: c.id,
+      item_name: c.item_name,
+      base_uom: c.base_uom,
+      ai_aliases: c.ai_aliases || [],
+    }))
+  );
+
+  const { data: draft, error } = await supabase
+    .from('whatsapp_drafts')
+    .insert({
+      client_id: clientId,
+      staff_user_id: staffUserId,
+      wa_message_id: `manual-${crypto.randomUUID()}`,
+      sender_phone: parsedBody.data.sender_phone || staffRow?.phone_number || '910000000000',
+      raw_text: parsedBody.data.raw_text.trim(),
+      party_id: null,
+      parsed_json: parsed,
+      status: 'needs_review',
+    })
+    .select('*')
+    .single();
+
+  if (error || !draft) {
+    res.status(500).json({ error: error?.message || 'Could not create AI draft' });
+    return;
+  }
+
+  res.status(201).json({ ok: true, draft });
+});
+
+// ============================================================================
+// POST /whatsapp/learn — WhatsApp Slang Learner
+// Appends clerk-corrected Nagpur slang phrases into client_items.ai_aliases
+// ============================================================================
+const learnSchema = z.object({
+  mappings: z
+    .array(
+      z.object({
+        item_id: z.string().uuid(),
+        phrase: z.string().min(2).max(80),
+      })
+    )
+    .min(1),
+});
+
+function cleanSlangPhrase(raw: string): string {
+  // Strip leading quantities/units like "20 sh " or "5 box " so the learned alias is reusable
+  return raw
+    .replace(/^\s*\d+(?:\.\d+)?\s*(?:sh|sheets?|box(?:es)?|pcs?|pieces?|nos?|balti|drum|bucket|roll|rolls|kg)?\s+/i, '')
+    .trim()
+    .slice(0, 60);
+}
+
+whatsappRouter.post('/learn', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  const parsed = learnSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid slang learning payload' });
+    return;
+  }
+
+  const supabase = getSupabaseAdmin()!;
+  const { clientId } = req.staff!;
+  const learned: Array<{ item_id: string; alias: string }> = [];
+
+  for (const m of parsed.data.mappings) {
+    const cleaned = cleanSlangPhrase(m.phrase);
+    if (cleaned.length < 2) continue;
+
+    const { data: item } = await supabase
+      .from('client_items')
+      .select('id, ai_aliases')
+      .eq('id', m.item_id)
+      .eq('client_id', clientId)
+      .maybeSingle();
+
+    if (!item) continue;
+
+    const existing: string[] = Array.isArray(item.ai_aliases) ? item.ai_aliases : [];
+    const alreadyExists = existing.some((a) => a.toLowerCase() === cleaned.toLowerCase());
+    if (!alreadyExists) {
+      const nextAliases = [...existing, cleaned];
+      const { error } = await supabase
+        .from('client_items')
+        .update({ ai_aliases: nextAliases })
+        .eq('id', item.id);
+      if (!error) {
+        learned.push({ item_id: item.id, alias: cleaned });
+      }
+    }
+  }
+
+  res.json({ ok: true, learned });
 });

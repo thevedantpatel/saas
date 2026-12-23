@@ -7,6 +7,7 @@ import { returnsRouter } from './routes/returns';
 import { exportsRouter } from './routes/exports';
 import { stockRouter } from './routes/stock';
 import { onboardingRouter } from './routes/onboarding';
+import { settingsRouter } from './routes/settings';
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
@@ -57,6 +58,7 @@ app.get('/health', (_req, res) => {
 });
 
 app.use('/onboarding', onboardingRouter);
+app.use('/settings', settingsRouter);
 app.use('/stock', stockRouter);
 app.use('/whatsapp', whatsappRouter);
 app.use('/orders', ordersRouter);

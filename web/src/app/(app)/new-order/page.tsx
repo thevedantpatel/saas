@@ -162,7 +162,7 @@ export default function NewOrderPage() {
     });
   };
 
-  const handleIssueOrder = async () => {
+  const handleSubmitOrder = async (approveNow: boolean) => {
     if (!selectedParty || cartSummary.lineCount === 0) return;
 
     const linePayload = Object.entries(cart)
@@ -221,29 +221,33 @@ export default function NewOrderPage() {
         }
       );
 
-      const approved = await apiFetch<{
-        ok: boolean;
-        result: { doc_number: string };
-        pdf_url: string | null;
-      }>('/orders/approve', {
-        method: 'POST',
-        body: JSON.stringify({ document_id: created.document.id }),
-      });
+      if (approveNow) {
+        const approved = await apiFetch<{
+          ok: boolean;
+          result: { doc_number: string };
+          pdf_url: string | null;
+        }>('/orders/approve', {
+          method: 'POST',
+          body: JSON.stringify({ document_id: created.document.id }),
+        });
 
-      setSharePayload({
-        docNumber: approved.result?.doc_number || 'DOC',
-        partyName: selectedParty.name,
-        totalAmount: cartSummary.grandTotal || created.document.total_amount,
-        issueMode: effectiveMode,
-        pdfUrl: approved.pdf_url,
-        hasHiddenCommission: cartSummary.commAmount > 0,
-      });
+        setSharePayload({
+          docNumber: approved.result?.doc_number || 'DOC',
+          partyName: selectedParty.name,
+          totalAmount: cartSummary.grandTotal || created.document.total_amount,
+          issueMode: effectiveMode,
+          pdfUrl: approved.pdf_url,
+          hasHiddenCommission: cartSummary.commAmount > 0,
+        });
+        showToast(`Issued ${approved.result?.doc_number || 'Order'}`, 'success');
+      } else {
+        showToast('Saved as Draft (stock not deducted yet) — view in Inbox → Saved Drafts', 'warning');
+      }
 
       setCart({});
       setDupWarning(false);
       setDupConfirmed(false);
       setIdempotencyKey(crypto.randomUUID());
-      showToast(`Issued ${approved.result?.doc_number || 'Order'}`, 'success');
       await loadMasterData();
       await refreshShellCounts();
     } catch (err) {
@@ -494,7 +498,16 @@ export default function NewOrderPage() {
             <button
               type="button"
               disabled={submitting || !selectedParty || cartSummary.lineCount === 0}
-              onClick={handleIssueOrder}
+              onClick={() => handleSubmitOrder(false)}
+              className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-xs font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Save Draft
+            </button>
+
+            <button
+              type="button"
+              disabled={submitting || !selectedParty || cartSummary.lineCount === 0}
+              onClick={() => handleSubmitOrder(true)}
               className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 px-6 py-3 text-sm font-bold text-white shadow-md shadow-indigo-600/30 transition hover:from-indigo-700 hover:to-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {submitting ? 'Issuing...' : 'Issue Order'}

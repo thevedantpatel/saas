@@ -11,6 +11,7 @@ import {
   Download,
   ShieldAlert,
   LogOut,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { ClientRecord, StaffProfile } from '@/lib/types';
 
@@ -70,6 +71,12 @@ export function MidnightSidebar({
       href: '/returns',
       label: 'Returns & Damage',
       icon: RotateCcw,
+      badge: null,
+    },
+    {
+      href: '/settings',
+      label: 'Bill & DC Templates',
+      icon: FileSpreadsheet,
       badge: null,
     },
   ];

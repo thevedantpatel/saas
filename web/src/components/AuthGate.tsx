@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiDownloadFile, apiFetch } from '@/lib/api';
 import { ClientItem, ClientRecord, StaffProfile } from '@/lib/types';
-import { Building2, ShieldCheck, Search, Plus, LogOut } from 'lucide-react';
+import { Building2, ShieldCheck, Search, Plus, LogOut, FileSpreadsheet } from 'lucide-react';
 import { MidnightSidebar } from '@/components/layout/MidnightSidebar';
 import { MobileGlassDock } from '@/components/layout/MobileGlassDock';
 import { CommandPalette } from '@/components/layout/CommandPalette';
@@ -50,6 +50,10 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   '/returns': {
     title: 'Returns & Damage Log',
     subtitle: 'Route returned material to Good Stock or Damaged ledger',
+  },
+  '/settings': {
+    title: 'Bill & DC Template Studio',
+    subtitle: 'Customize logo, stamp, terms & columns on customer PDFs',
   },
 };
 
@@ -508,6 +512,13 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                 >
                   {client.einvoice_required ? '>₹5Cr' : '<₹5Cr'}
                 </button>
+                <Link
+                  href="/settings"
+                  className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 md:hidden"
+                  title="Bill & DC Templates"
+                >
+                  <FileSpreadsheet className="h-4 w-4" />
+                </Link>
                 <button
                   type="button"
                   onClick={handleSignOut}

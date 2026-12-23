@@ -21,9 +21,9 @@ export function AuthMarketingPanel() {
 
   return (
     <div className="relative flex flex-1 flex-col justify-between overflow-hidden bg-[#0B1221] px-6 py-6 text-white sm:px-8 lg:px-10 lg:py-7">
-      {/* Subtle luminous top-left indigo glow */}
-      <div className="pointer-events-none absolute -left-20 -top-20 h-64 w-64 rounded-full bg-indigo-500/20 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-24 right-0 h-56 w-56 rounded-full bg-blue-500/10 blur-3xl" />
+      {/* Subtle luminous top-left indigo glow (desktop only — avoids iOS Safari GPU blur artifacts) */}
+      <div className="pointer-events-none absolute -left-20 -top-20 hidden h-64 w-64 rounded-full bg-indigo-500/20 blur-3xl md:block" />
+      <div className="pointer-events-none absolute -bottom-24 right-0 hidden h-56 w-56 rounded-full bg-blue-500/10 blur-3xl md:block" />
 
       <div className="relative space-y-4 lg:space-y-5">
         {/* Desktop Top Lockup */}

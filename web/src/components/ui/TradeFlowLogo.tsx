@@ -35,14 +35,7 @@ export const TradeFlowLogo: React.FC<TradeFlowLogoProps> = ({
         style={{ width: iconSize, height: iconSize, display: 'block' }}
       >
         <defs>
-          <linearGradient
-            id={gradId}
-            x1="28"
-            y1="54"
-            x2="58"
-            y2="12"
-            gradientUnits="userSpaceOnUse"
-          >
+          <linearGradient id={gradId} x1="0%" y1="100%" x2="100%" y2="0%">
             <stop offset="0%" stopColor="#0284C7" />
             <stop offset="100%" stopColor="#38BDF8" />
           </linearGradient>

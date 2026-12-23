@@ -1,10 +1,12 @@
 import 'dotenv/config';
-import express from 'express';
+import express, { Request } from 'express';
 import cors from 'cors';
 import { whatsappRouter } from './routes/whatsapp';
 import { ordersRouter } from './routes/orders';
 import { returnsRouter } from './routes/returns';
 import { exportsRouter } from './routes/exports';
+import { stockRouter } from './routes/stock';
+import { onboardingRouter } from './routes/onboarding';
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
@@ -14,7 +16,14 @@ app.use(
     origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(',') : '*',
   })
 );
-app.use(express.json({ limit: '5mb' }));
+app.use(
+  express.json({
+    limit: '5mb',
+    verify: (req, _res, buf) => {
+      (req as Request & { rawBody?: Buffer }).rawBody = buf;
+    },
+  })
+);
 
 app.get('/health', (_req, res) => {
   res.json({
@@ -28,6 +37,8 @@ app.get('/health', (_req, res) => {
   });
 });
 
+app.use('/onboarding', onboardingRouter);
+app.use('/stock', stockRouter);
 app.use('/whatsapp', whatsappRouter);
 app.use('/orders', ordersRouter);
 app.use('/returns', returnsRouter);

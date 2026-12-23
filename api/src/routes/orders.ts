@@ -1,40 +1,418 @@
-import { Router, Request, Response } from 'express';
+import { Router, Response } from 'express';
 import { z } from 'zod';
+import { AuthedRequest, requireStaffAuth } from '../middleware/auth';
 import { getSupabaseAdmin } from '../lib/supabase';
+import {
+  calculateLinePricing,
+  calculateCommissionAmount,
+  checkEInvoiceGuard,
+  PricingRule,
+} from '../services/pricingEngine';
+import { generateDocumentPdfBuffer } from '../services/pdfGenerator';
+import { sendStaffWhatsAppLink } from './whatsapp';
 
 export const ordersRouter = Router();
 
-const approveSchema = z.object({
-  client_id: z.string().uuid(),
-  document_id: z.string().uuid(),
-  staff_user_id: z.string().uuid(),
+const checkDuplicateSchema = z.object({
+  party_id: z.string().uuid(),
+  items: z.array(z.object({ item_id: z.string().uuid(), qty: z.number().positive() })).min(1),
 });
 
-// POST /orders/approve — atomic stock deduction + over-5 Cr e-invoice guard
-ordersRouter.post('/approve', async (req: Request, res: Response) => {
+const createOrderSchema = z.object({
+  party_id: z.string().uuid(),
+  referrer_party_id: z.string().uuid().nullable().optional(),
+  doc_type: z.enum(['challan', 'invoice']),
+  idempotency_key: z.string().uuid(),
+  wa_draft_id: z.string().uuid().nullable().optional(),
+  allow_msp_override: z.boolean().optional(),
+  items: z
+    .array(
+      z.object({
+        item_id: z.string().uuid(),
+        batch_id: z.string().uuid().nullable().optional(),
+        shade_code: z.string().nullable().optional(),
+        qty: z.number().positive(),
+        uom: z.string().min(1),
+        manual_discount_pct: z.number().min(0).max(100).nullable().optional(),
+        manual_unit_rate: z.number().nonnegative().nullable().optional(),
+      })
+    )
+    .min(1),
+  commissions: z
+    .array(
+      z.object({
+        beneficiary_party_id: z.string().uuid(),
+        beneficiary_role: z.enum(['buyer', 'referrer']),
+        calc_mode: z.enum(['pct_taxable', 'flat_per_uom']),
+        rate_value: z.number().nonnegative(),
+      })
+    )
+    .optional(),
+});
+
+const approveSchema = z.object({
+  document_id: z.string().uuid(),
+});
+
+// POST /orders/check-duplicate — 30-min Soft Warning (Section 3.4b)
+ordersRouter.post('/check-duplicate', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  const parsed = checkDuplicateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid duplicate check payload' });
+    return;
+  }
+
+  const supabase = getSupabaseAdmin()!;
+  const { clientId } = req.staff!;
+  const since = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+
+  const { data: recentDocs } = await supabase
+    .from('documents')
+    .select('id, doc_number, created_at, document_items(item_id, qty)')
+    .eq('client_id', clientId)
+    .eq('party_id', parsed.data.party_id)
+    .neq('status', 'cancelled')
+    .gte('created_at', since);
+
+  const matches: Array<{ document_id: string; doc_number: string | null; item_id: string; qty: number }> = [];
+  for (const doc of recentDocs || []) {
+    const docItems = Array.isArray(doc.document_items) ? doc.document_items : [];
+    for (const incoming of parsed.data.items) {
+      const hit = docItems.find(
+        (di: { item_id: string; qty: number }) =>
+          di.item_id === incoming.item_id && Number(di.qty) === Number(incoming.qty)
+      );
+      if (hit) {
+        matches.push({
+          document_id: doc.id,
+          doc_number: doc.doc_number,
+          item_id: incoming.item_id,
+          qty: incoming.qty,
+        });
+      }
+    }
+  }
+
+  res.json({ hasDuplicateWarning: matches.length > 0, matches });
+});
+
+// POST /orders — Creates a draft document using Pricing Waterfall + Hidden Commissions
+ordersRouter.post('/', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  const parsed = createOrderSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid order payload', details: parsed.error.flatten() });
+    return;
+  }
+
+  const supabase = getSupabaseAdmin()!;
+  const { clientId, staffUserId } = req.staff!;
+  const body = parsed.data;
+
+  // Check idempotency hard block first
+  const { data: existingDoc } = await supabase
+    .from('documents')
+    .select('id, doc_number, status, total_amount')
+    .eq('client_id', clientId)
+    .eq('idempotency_key', body.idempotency_key)
+    .maybeSingle();
+
+  if (existingDoc) {
+    res.json({ ok: true, idempotentHit: true, document: existingDoc });
+    return;
+  }
+
+  const [{ data: client }, { data: party }, { data: rules }, { data: catalogItems }] =
+    await Promise.all([
+      supabase.from('clients').select('*').eq('id', clientId).single(),
+      supabase.from('parties').select('*').eq('id', body.party_id).eq('client_id', clientId).single(),
+      supabase
+        .from('party_pricing_rules')
+        .select('scope_type, item_id, brand, category, discount_pct')
+        .eq('client_id', clientId)
+        .eq('party_id', body.party_id),
+      supabase
+        .from('client_items')
+        .select('id, item_name, brand, category, mrp, min_selling_price, gst_rate')
+        .eq('client_id', clientId)
+        .in(
+          'id',
+          body.items.map((i) => i.item_id)
+        ),
+    ]);
+
+  if (!client || !party) {
+    res.status(404).json({ error: 'Client or Party not found' });
+    return;
+  }
+
+  // Over-5 Cr E-Invoice Safeguard
+  const guard = checkEInvoiceGuard({
+    einvoiceRequired: Boolean(client.einvoice_required),
+    docType: body.doc_type,
+    partyGstin: party.gstin,
+  });
+  if (!guard.allowed) {
+    res.status(422).json({ error: guard.reason, code: 'E_INVOICE_BLOCK' });
+    return;
+  }
+
+  const isInterstate =
+    Boolean(party.state && client.state) &&
+    party.state.trim().toLowerCase() !== client.state.trim().toLowerCase();
+
+  const itemMap = new Map((catalogItems || []).map((c) => [c.id, c]));
+  const computedLines = [];
+  let subtotalTaxable = 0;
+  let totalCgst = 0;
+  let totalSgst = 0;
+  let totalIgst = 0;
+  let totalAmount = 0;
+  let totalQty = 0;
+
+  for (const line of body.items) {
+    const sku = itemMap.get(line.item_id);
+    if (!sku) {
+      res.status(400).json({ error: `Item not found: ${line.item_id}` });
+      return;
+    }
+
+    const pricing = calculateLinePricing({
+      item_id: sku.id,
+      brand: sku.brand,
+      category: sku.category,
+      mrp: Number(sku.mrp ?? 0),
+      min_selling_price: sku.min_selling_price != null ? Number(sku.min_selling_price) : null,
+      gst_rate: Number(sku.gst_rate ?? 18),
+      qty: line.qty,
+      party_default_discount_pct: Number(party.default_discount_pct ?? 0),
+      party_rules: (rules || []) as PricingRule[],
+      manual_discount_pct: line.manual_discount_pct,
+      manual_unit_rate: line.manual_unit_rate,
+      is_interstate: isInterstate,
+    });
+
+    if (pricing.msp_violation && !body.allow_msp_override) {
+      res.status(422).json({
+        error: `Unit rate Rs ${pricing.unit_rate} is below MSP floor Rs ${sku.min_selling_price} for ${sku.item_name}`,
+        code: 'MSP_VIOLATION',
+      });
+      return;
+    }
+
+    subtotalTaxable += pricing.taxable_value;
+    totalCgst += pricing.cgst_amount;
+    totalSgst += pricing.sgst_amount;
+    totalIgst += pricing.igst_amount;
+    totalAmount += pricing.line_total;
+    totalQty += line.qty;
+
+    computedLines.push({
+      client_id: clientId,
+      item_id: sku.id,
+      batch_id: line.batch_id || null,
+      shade_code: line.shade_code || null,
+      qty: line.qty,
+      uom: line.uom,
+      mrp: pricing.mrp,
+      discount_pct: pricing.discount_pct,
+      unit_rate: pricing.unit_rate,
+      taxable_value: pricing.taxable_value,
+      gst_rate: Number(sku.gst_rate ?? 18),
+      cgst_amount: pricing.cgst_amount,
+      sgst_amount: pricing.sgst_amount,
+      igst_amount: pricing.igst_amount,
+      line_total: pricing.line_total,
+    });
+  }
+
+  const { data: doc, error: docErr } = await supabase
+    .from('documents')
+    .insert({
+      client_id: clientId,
+      doc_type: body.doc_type,
+      status: 'draft',
+      party_id: body.party_id,
+      referrer_party_id: body.referrer_party_id || null,
+      idempotency_key: body.idempotency_key,
+      wa_draft_id: body.wa_draft_id || null,
+      subtotal_taxable: Math.round(subtotalTaxable * 100) / 100,
+      total_cgst: Math.round(totalCgst * 100) / 100,
+      total_sgst: Math.round(totalSgst * 100) / 100,
+      total_igst: Math.round(totalIgst * 100) / 100,
+      total_amount: Math.round(totalAmount * 100) / 100,
+      created_by: staffUserId,
+    })
+    .select('*')
+    .single();
+
+  if (docErr || !doc) {
+    res.status(500).json({ error: docErr?.message || 'Failed to create document' });
+    return;
+  }
+
+  await supabase
+    .from('document_items')
+    .insert(computedLines.map((l) => ({ ...l, document_id: doc.id })));
+
+  // Hidden commission ledger entries (never shown on customer bill)
+  if (body.commissions && body.commissions.length > 0) {
+    const ledgerRows = body.commissions
+      .filter((c) => c.rate_value > 0)
+      .map((c) => ({
+        client_id: clientId,
+        document_id: doc.id,
+        beneficiary_party_id: c.beneficiary_party_id,
+        beneficiary_role: c.beneficiary_role,
+        calc_mode: c.calc_mode,
+        rate_value: c.rate_value,
+        commission_amount: calculateCommissionAmount({
+          ...c,
+          taxable_value: subtotalTaxable,
+          total_qty: totalQty,
+        }),
+      }));
+
+    if (ledgerRows.length > 0) {
+      await supabase.from('commission_ledger').insert(ledgerRows);
+    }
+  }
+
+  res.status(201).json({ ok: true, document: doc });
+});
+
+// POST /orders/approve — Atomic stock deduction + PDF generation + Storage upload + Staff WA link
+ordersRouter.post('/approve', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
   const parsed = approveSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Invalid payload', details: parsed.error.flatten() });
+    res.status(400).json({ error: 'Invalid approve payload', details: parsed.error.flatten() });
     return;
   }
 
-  const supabase = getSupabaseAdmin();
-  if (!supabase) {
-    res.status(503).json({ error: 'Supabase environment variables are not configured yet' });
-    return;
-  }
+  const supabase = getSupabaseAdmin()!;
+  const { clientId, staffUserId } = req.staff!;
+  const { document_id } = parsed.data;
 
-  const { client_id, document_id, staff_user_id } = parsed.data;
-  const { data, error } = await supabase.rpc('deduct_stock_atomic', {
-    p_client_id: client_id,
+  const { data: rpcResult, error: rpcErr } = await supabase.rpc('deduct_stock_atomic', {
+    p_client_id: clientId,
     p_document_id: document_id,
-    p_staff_user_id: staff_user_id,
+    p_staff_user_id: staffUserId,
   });
 
-  if (error) {
-    res.status(409).json({ error: error.message });
+  if (rpcErr) {
+    res.status(409).json({ error: rpcErr.message });
     return;
   }
 
-  res.json({ ok: true, result: data });
+  // Fetch full approved document for PDF generation
+  const { data: fullDoc } = await supabase
+    .from('documents')
+    .select(
+      '*, clients(business_name, gstin, city), parties!documents_party_id_fkey(name, gstin, address), document_items(*, client_items(item_name, hsn_code))'
+    )
+    .eq('id', document_id)
+    .eq('client_id', clientId)
+    .single();
+
+  let signedPdfUrl: string | null = null;
+  if (fullDoc) {
+    const clientInfo = Array.isArray(fullDoc.clients) ? fullDoc.clients[0] : fullDoc.clients;
+    const partyInfo = Array.isArray(fullDoc.parties) ? fullDoc.parties[0] : fullDoc.parties;
+    const lines = Array.isArray(fullDoc.document_items) ? fullDoc.document_items : [];
+
+    const pdfBuffer = await generateDocumentPdfBuffer({
+      docType: fullDoc.doc_type,
+      docNumber: fullDoc.doc_number || 'DRAFT',
+      docDate: String(fullDoc.created_at).slice(0, 10),
+      businessName: clientInfo?.business_name || 'Distributor',
+      businessGstin: clientInfo?.gstin,
+      businessCity: clientInfo?.city,
+      partyName: partyInfo?.name || 'Walk-in',
+      partyGstin: partyInfo?.gstin,
+      partyAddress: partyInfo?.address,
+      items: lines.map((l: Record<string, unknown>) => {
+        const ci = Array.isArray(l.client_items) ? l.client_items[0] : (l.client_items as Record<string, unknown> | null);
+        return {
+          itemName: String(ci?.item_name || 'Item'),
+          hsnCode: ci?.hsn_code ? String(ci.hsn_code) : null,
+          shadeCode: l.shade_code ? String(l.shade_code) : null,
+          qty: Number(l.qty),
+          uom: String(l.uom),
+          mrp: Number(l.mrp),
+          discountPct: Number(l.discount_pct),
+          unitRate: Number(l.unit_rate),
+          gstRate: Number(l.gst_rate),
+          lineTotal: Number(l.line_total),
+        };
+      }),
+      subtotalTaxable: Number(fullDoc.subtotal_taxable),
+      totalCgst: Number(fullDoc.total_cgst),
+      totalSgst: Number(fullDoc.total_sgst),
+      totalIgst: Number(fullDoc.total_igst),
+      totalAmount: Number(fullDoc.total_amount),
+    });
+
+    const storagePath = `${clientId}/${document_id}.pdf`;
+    const { error: uploadErr } = await supabase.storage
+      .from('documents')
+      .upload(storagePath, pdfBuffer, { contentType: 'application/pdf', upsert: true });
+
+    if (!uploadErr) {
+      await supabase.from('documents').update({ pdf_path: storagePath }).eq('id', document_id);
+      const { data: signed } = await supabase.storage
+        .from('documents')
+        .createSignedUrl(storagePath, 60 * 60 * 24 * 7);
+      signedPdfUrl = signed?.signedUrl || null;
+    }
+
+    // If linked to a WhatsApp draft, mark approved & reply ONLY to forwarding staff member
+    if (fullDoc.wa_draft_id) {
+      const { data: draft } = await supabase
+        .from('whatsapp_drafts')
+        .update({ status: 'approved', linked_document_id: document_id })
+        .eq('id', fullDoc.wa_draft_id)
+        .select('sender_phone')
+        .maybeSingle();
+
+      if (draft?.sender_phone && signedPdfUrl) {
+        await sendStaffWhatsAppLink(
+          draft.sender_phone,
+          `Approved ${fullDoc.doc_number} for ${partyInfo?.name || 'Party'} (Rs ${Number(
+            fullDoc.total_amount
+          ).toFixed(2)}).\nPDF Link: ${signedPdfUrl}`
+        );
+      }
+    }
+  }
+
+  res.json({ ok: true, result: rpcResult, pdf_url: signedPdfUrl });
+});
+
+// GET /orders/:id/pdf — Returns fresh signed PDF URL for staff sharing
+ordersRouter.get('/:id/pdf', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  const supabase = getSupabaseAdmin()!;
+  const { clientId } = req.staff!;
+  const docId = String(req.params.id);
+
+  const { data: doc } = await supabase
+    .from('documents')
+    .select('pdf_path, doc_number')
+    .eq('id', docId)
+    .eq('client_id', clientId)
+    .maybeSingle();
+
+  if (!doc?.pdf_path) {
+    res.status(404).json({ error: 'PDF not generated for this document yet' });
+    return;
+  }
+
+  const { data: signed, error } = await supabase.storage
+    .from('documents')
+    .createSignedUrl(doc.pdf_path, 60 * 60);
+
+  if (error || !signed) {
+    res.status(500).json({ error: error?.message || 'Failed to sign PDF URL' });
+    return;
+  }
+
+  res.json({ ok: true, doc_number: doc.doc_number, pdf_url: signed.signedUrl });
 });

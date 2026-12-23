@@ -2,30 +2,62 @@
 
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import { getSupabaseBrowser } from '@/lib/supabase';
+import { useStaff } from '@/components/AuthGate';
+import { Party } from '@/lib/types';
 
-export type QuickPartyRole = 'walk_in' | 'architect' | 'carpenter' | 'dealer';
+export type QuickPartyRole = 'walk_in' | 'architect' | 'carpenter' | 'dealer' | 'contractor';
 
 interface QuickPartyDrawerProps {
   open: boolean;
   onClose: () => void;
-  onCreated: (party: { name: string; phone: string; partyType: QuickPartyRole; gstin: string }) => void;
+  onCreated: (party: Party) => void;
 }
 
 export function QuickPartyDrawer({ open, onClose, onCreated }: QuickPartyDrawerProps) {
+  const { staff } = useStaff();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [partyType, setPartyType] = useState<QuickPartyRole>('walk_in');
   const [gstin, setGstin] = useState('');
+  const [defaultDiscount, setDefaultDiscount] = useState('0');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   if (!open) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    onCreated({ name: name.trim(), phone: phone.trim(), partyType, gstin: gstin.trim() });
+    const supabase = getSupabaseBrowser();
+    if (!supabase) return;
+
+    setSaving(true);
+    setError(null);
+    const { data, error: insErr } = await supabase
+      .from('parties')
+      .insert({
+        client_id: staff.client_id,
+        name: name.trim(),
+        party_type: partyType,
+        phone: phone.trim() || null,
+        gstin: gstin.trim().toUpperCase() || null,
+        default_discount_pct: Number(defaultDiscount) || 0,
+      })
+      .select('*')
+      .single();
+
+    setSaving(false);
+    if (insErr || !data) {
+      setError(insErr?.message || 'Could not create party');
+      return;
+    }
+
     setName('');
     setPhone('');
     setGstin('');
+    setDefaultDiscount('0');
+    onCreated(data as Party);
     onClose();
   };
 
@@ -33,7 +65,7 @@ export function QuickPartyDrawer({ open, onClose, onCreated }: QuickPartyDrawerP
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40">
       <div className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl">
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-base font-semibold">Quick-Create Party</h2>
+          <h2 className="text-base font-semibold text-slate-900">Quick-Create Party</h2>
           <button
             type="button"
             onClick={onClose}
@@ -44,24 +76,28 @@ export function QuickPartyDrawer({ open, onClose, onCreated }: QuickPartyDrawerP
           </button>
         </div>
 
+        {error && <p className="mb-3 rounded-lg bg-rose-50 p-2 text-xs text-rose-700">{error}</p>}
+
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
             <label className="mb-1 block text-xs font-medium text-slate-600">Type</label>
-            <div className="grid grid-cols-4 gap-1.5">
-              {(['walk_in', 'architect', 'carpenter', 'dealer'] as QuickPartyRole[]).map((role) => (
-                <button
-                  key={role}
-                  type="button"
-                  onClick={() => setPartyType(role)}
-                  className={`rounded-lg border px-2 py-1.5 text-xs font-medium capitalize ${
-                    partyType === role
-                      ? 'border-slate-900 bg-slate-900 text-white'
-                      : 'border-slate-200 bg-slate-50 text-slate-700'
-                  }`}
-                >
-                  {role.replace('_', ' ')}
-                </button>
-              ))}
+            <div className="grid grid-cols-5 gap-1">
+              {(['walk_in', 'architect', 'carpenter', 'dealer', 'contractor'] as QuickPartyRole[]).map(
+                (role) => (
+                  <button
+                    key={role}
+                    type="button"
+                    onClick={() => setPartyType(role)}
+                    className={`rounded-lg border px-1.5 py-1.5 text-[11px] font-medium capitalize ${
+                      partyType === role
+                        ? 'border-slate-900 bg-slate-900 text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    {role.replace('_', ' ')}
+                  </button>
+                )
+              )}
             </div>
           </div>
 
@@ -72,23 +108,36 @@ export function QuickPartyDrawer({ open, onClose, onCreated }: QuickPartyDrawerP
             placeholder="Party / Architect / Carpenter name"
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
           />
-          <input
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="Phone number (optional)"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
-          />
+          <div className="grid grid-cols-2 gap-2">
+            <input
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="Phone (optional)"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+            />
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step="0.5"
+              value={defaultDiscount}
+              onChange={(e) => setDefaultDiscount(e.target.value)}
+              placeholder="Default Disc %"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+            />
+          </div>
           <input
             value={gstin}
             onChange={(e) => setGstin(e.target.value)}
-            placeholder="GSTIN (optional — triggers E-Invoice check)"
+            placeholder="GSTIN (optional — triggers >₹5 Cr E-Invoice check)"
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm uppercase focus:border-slate-900 focus:outline-none"
           />
           <button
             type="submit"
-            className="w-full rounded-lg bg-slate-900 py-2.5 text-sm font-medium text-white hover:bg-slate-800"
+            disabled={saving}
+            className="w-full rounded-lg bg-slate-900 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
           >
-            Save &amp; Select Party
+            {saving ? 'Saving...' : 'Save & Select Party'}
           </button>
         </form>
       </div>

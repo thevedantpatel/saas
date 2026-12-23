@@ -1,21 +1,23 @@
-import { Router, Request, Response } from 'express';
+import { Router, Response } from 'express';
+import crypto from 'node:crypto';
 import { z } from 'zod';
+import { AuthedRequest, requireStaffAuth } from '../middleware/auth';
 import { getSupabaseAdmin } from '../lib/supabase';
 
 export const returnsRouter = Router();
 
 const returnSchema = z.object({
-  client_id: z.string().uuid(),
   parent_document_id: z.string().uuid(),
-  return_doc_id: z.string().uuid(),
-  staff_user_id: z.string().uuid(),
-  return_note: z.string().min(1),
+  return_note: z.string().min(2),
   items: z
     .array(
       z.object({
         item_id: z.string().uuid(),
         batch_id: z.string().uuid(),
         qty: z.number().positive(),
+        uom: z.string().default('unit'),
+        unit_rate: z.number().nonnegative().default(0),
+        gst_rate: z.number().nonnegative().default(18),
         condition: z.enum(['good', 'damaged']),
         note: z.string().optional(),
       })
@@ -23,36 +25,116 @@ const returnSchema = z.object({
     .min(1),
 });
 
-// POST /returns — atomic Good vs. Damaged return stock update
-returnsRouter.post('/', async (req: Request, res: Response) => {
+// POST /returns — Creates return document and calls process_return_atomic()
+returnsRouter.post('/', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
   const parsed = returnSchema.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: 'Invalid payload', details: parsed.error.flatten() });
+    res.status(400).json({ error: 'Invalid return payload', details: parsed.error.flatten() });
     return;
   }
 
-  const supabase = getSupabaseAdmin();
-  if (!supabase) {
-    res.status(503).json({ error: 'Supabase environment variables are not configured yet' });
+  const supabase = getSupabaseAdmin()!;
+  const { clientId, staffUserId } = req.staff!;
+  const { parent_document_id, return_note, items } = parsed.data;
+
+  const { data: parentDoc } = await supabase
+    .from('documents')
+    .select('id, party_id, total_igst')
+    .eq('id', parent_document_id)
+    .eq('client_id', clientId)
+    .single();
+
+  if (!parentDoc) {
+    res.status(404).json({ error: 'Parent document not found' });
     return;
   }
 
-  const { client_id, parent_document_id, return_doc_id, staff_user_id, return_note, items } =
-    parsed.data;
+  const isInterstate = Number(parentDoc.total_igst) > 0;
+  let subtotal = 0;
+  let cgst = 0;
+  let sgst = 0;
+  let igst = 0;
 
-  const { data, error } = await supabase.rpc('process_return_atomic', {
-    p_client_id: client_id,
-    p_parent_document_id: parent_document_id,
-    p_return_doc_id: return_doc_id,
-    p_staff_user_id: staff_user_id,
-    p_return_note: return_note,
-    p_items: items,
+  const lineRows = items.map((it) => {
+    const taxable = Math.round(it.qty * it.unit_rate * 100) / 100;
+    const tax = Math.round(((taxable * it.gst_rate) / 100) * 100) / 100;
+    const lineIgst = isInterstate ? tax : 0;
+    const lineCgst = isInterstate ? 0 : Math.round((tax / 2) * 100) / 100;
+    const lineSgst = isInterstate ? 0 : Math.round((tax - lineCgst) * 100) / 100;
+    subtotal += taxable;
+    cgst += lineCgst;
+    sgst += lineSgst;
+    igst += lineIgst;
+
+    return {
+      client_id: clientId,
+      item_id: it.item_id,
+      batch_id: it.batch_id,
+      qty: it.qty,
+      uom: it.uom,
+      mrp: it.unit_rate,
+      discount_pct: 0,
+      unit_rate: it.unit_rate,
+      taxable_value: taxable,
+      gst_rate: it.gst_rate,
+      cgst_amount: lineCgst,
+      sgst_amount: lineSgst,
+      igst_amount: lineIgst,
+      line_total: Math.round((taxable + tax) * 100) / 100,
+      returned_qty: it.qty,
+      return_condition: it.condition,
+      return_note: it.note || return_note,
+    };
   });
 
-  if (error) {
-    res.status(409).json({ error: error.message });
+  const { data: returnDoc, error: docErr } = await supabase
+    .from('documents')
+    .insert({
+      client_id: clientId,
+      doc_type: 'return',
+      status: 'draft',
+      party_id: parentDoc.party_id,
+      parent_document_id,
+      idempotency_key: crypto.randomUUID(),
+      subtotal_taxable: Math.round(subtotal * 100) / 100,
+      total_cgst: Math.round(cgst * 100) / 100,
+      total_sgst: Math.round(sgst * 100) / 100,
+      total_igst: Math.round(igst * 100) / 100,
+      total_amount: Math.round((subtotal + cgst + sgst + igst) * 100) / 100,
+      return_note,
+      created_by: staffUserId,
+    })
+    .select('id')
+    .single();
+
+  if (docErr || !returnDoc) {
+    res.status(500).json({ error: docErr?.message || 'Failed to create return document' });
     return;
   }
 
-  res.json({ ok: true, result: data });
+  await supabase
+    .from('document_items')
+    .insert(lineRows.map((l) => ({ ...l, document_id: returnDoc.id })));
+
+  const { data: rpcResult, error: rpcErr } = await supabase.rpc('process_return_atomic', {
+    p_client_id: clientId,
+    p_parent_document_id: parent_document_id,
+    p_return_doc_id: returnDoc.id,
+    p_staff_user_id: staffUserId,
+    p_return_note: return_note,
+    p_items: items.map((i) => ({
+      item_id: i.item_id,
+      batch_id: i.batch_id,
+      qty: i.qty,
+      condition: i.condition,
+      note: i.note || return_note,
+    })),
+  });
+
+  if (rpcErr) {
+    res.status(409).json({ error: rpcErr.message });
+    return;
+  }
+
+  res.json({ ok: true, return_doc_id: returnDoc.id, result: rpcResult });
 });

@@ -1,0 +1,120 @@
+{
+  "project": "TradeFlow Demo Video Production Package",
+  "version": "2.0.0",
+  "brand": {
+    "name": "TradeFlow",
+    "tagline": "Inventory & Dispatch",
+    "logoVariant": "Option 2 — The Material Stack (Isometric TF with Flow Arrow)",
+    "liveUrl": "https://saas-rabk.vercel.app",
+    "pricing": "₹750–₹1,000/month",
+    "assets": {
+      "logoLightSvg": "tradeflow_logo_light.svg",
+      "logoDarkSvg": "tradeflow_logo_dark.svg"
+    },
+    "palette": {
+      "midnightNavy": "#0B1221",
+      "indigoDark": "#1E1B4B",
+      "indigoMid": "#312E81",
+      "skyBlue": "#0284C7",
+      "accentCyan": "#38BDF8",
+      "ctaStart": "#4F46E5",
+      "ctaEnd": "#2563EB",
+      "canvas": "#F6F8FB",
+      "surface": "#FFFFFF",
+      "emeraldAi": "#059669",
+      "slateText": "#64748B"
+    },
+    "font": "Plus Jakarta Sans"
+  },
+  "productHighlights": [
+    "43 GST 2.0 Master Interior SKUs across 7 families",
+    "No warehouse racks — streamlined Stock & MRP Grid",
+    "Category-first + Add SKU with + New category and Layer 2 GST rate selector",
+    "Click-to-edit inline MRP and safe Remove SKU confirmation modal",
+    "WhatsApp AI slang parser ('balti', 'patra', 'farshi') with Auto-Learn Slang",
+    "3-step Direct Order with inline Shade/Batch pills and sticky Midnight Checkout bar",
+    "Private referral commissions hidden from customer PDFs",
+    "Custom Tally Document Series prefixes, logo, stamp, bank details & live preview",
+    "Returns & Damage Log (Good vs Damaged) and mobile glass dock"
+  ],
+  "negativePrompt": "blurry text, garbled numbers, warehouse racks, cluttered ERP tables, neon cyberpunk, cartoon style, watermarks, distorted logos, low resolution",
+  "heroVideo16x9": {
+    "aspectRatio": "16:9",
+    "resolution": "1920x1080",
+    "fps": 60,
+    "durationSeconds": 60,
+    "scenes": [
+      {
+        "id": "H1",
+        "start": 0,
+        "end": 6,
+        "title": "The Chaos Problem",
+        "caption": "Still re-typing WhatsApp orders into registers?",
+        "voiceover": "Running a tile, ply, or laminate distributorship? Most orders still land on WhatsApp—and get lost between godown and billing."
+      },
+      {
+        "id": "H2",
+        "start": 6,
+        "end": 11,
+        "title": "Brand Reveal",
+        "assetIngredient": "tradeflow_logo_light.svg",
+        "caption": "TradeFlow · Inventory & Dispatch",
+        "voiceover": "Meet TradeFlow. Built only for interior-material distributors."
+      },
+      {
+        "id": "H3",
+        "start": 11,
+        "end": 20,
+        "title": "30-Sec Setup & 43 SKUs",
+        "caption": "30-Sec Setup · 43 GST 2.0 SKUs Ready",
+        "voiceover": "Sign in with mobile OTP, set up your shop in 30 seconds, and start instantly with 43 interior SKUs—or scan your purchase bill PDF with prices stripped."
+      },
+      {
+        "id": "H4",
+        "start": 20,
+        "end": 33,
+        "title": "WhatsApp AI Slang Parser",
+        "caption": "WhatsApp Slang → Locked Order in 3 Seconds",
+        "voiceover": "Forward any buyer message. TradeFlow understands counter slang like 'balti', 'patra', and 'farshi'—and learns new aliases every time your clerk corrects one."
+      },
+      {
+        "id": "H5",
+        "start": 33,
+        "end": 43,
+        "title": "Shade Lock & Hidden Commissions",
+        "caption": "Shade Lock · Dealer Discounts · Hidden Commissions",
+        "voiceover": "Bill at the counter in three taps. Lock the exact tile shade before tempo dispatch, apply party discounts automatically, and keep architect commissions strictly private."
+      },
+      {
+        "id": "H6",
+        "start": 43,
+        "end": 53,
+        "title": "Branded PDFs, Returns & Mobile",
+        "caption": "Custom PDFs · Tally Series · Mobile Ready",
+        "voiceover": "Issue Delivery Challans or GST Bills stamped with your logo, log damaged returns separately, and export clean CSV straight to Tally—from desktop or phone."
+      },
+      {
+        "id": "H7",
+        "start": 53,
+        "end": 60,
+        "title": "End Card CTA",
+        "assetIngredient": "tradeflow_logo_dark.svg",
+        "caption": "₹750–₹1,000/month · Go Live Today",
+        "voiceover": "Simple, fast, and starting at just ₹750 a month. Message 'DEMO' to try TradeFlow on your own stock list today."
+      }
+    ]
+  },
+  "verticalPromo9x16": {
+    "aspectRatio": "9:16",
+    "resolution": "1080x1920",
+    "durationSeconds": 45,
+    "scenes": [
+      { "id": "V1", "start": 0, "end": 4, "caption": "Tiles ka shade mismatch? Carpenter commission ka jhanjhat?" },
+      { "id": "V2", "start": 4, "end": 12, "caption": "WhatsApp Slang → Order in 3s" },
+      { "id": "V3", "start": 12, "end": 21, "caption": "Discount on Bill. Commission Hidden." },
+      { "id": "V4", "start": 21, "end": 30, "caption": "43 GST 2.0 SKUs · Edit MRP in 1 Tap" },
+      { "id": "V5", "start": 30, "end": 38, "caption": "DC / GST Bill + Tally Ready" },
+      { "id": "V6", "start": 38, "end": 45, "assetIngredient": "tradeflow_logo_dark.svg", "caption": "Message 'DEMO' on WhatsApp" }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="128" viewBox="0 0 256 64" fill="none" aria-label="TradeFlow Inventory & Dispatch Logo (Light)">
+  <defs>
+    <linearGradient id="tf-flow-grad" x1="28" y1="54" x2="58" y2="12" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0284C7" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+  </defs>
+  <path d="M8 18L30 6V16L22 20.5V54L14 49V25L8 28.5V18Z" fill="#1E1B4B" />
+  <path d="M22 20.5L30 16V49L22 54V20.5Z" fill="#312E81" />
+  <path d="M32 24L49 14L44 8L60 8L58 24L53 19L38 28V35L51 27.5V36L38 43.5V55L32 58.5V24Z" fill="url(#tf-flow-grad)" />
+  <text x="74" y="34" font-family="Plus Jakarta Sans, Inter, system-ui, sans-serif" font-size="26" font-weight="800" fill="#0F172A" letter-spacing="-0.5">TradeFlow</text>
+  <text x="75" y="48" font-family="Plus Jakarta Sans, Inter, system-ui, sans-serif" font-size="9" font-weight="600" fill="#64748B" letter-spacing="2">INVENTORY &amp; DISPATCH</text>
+</svg>

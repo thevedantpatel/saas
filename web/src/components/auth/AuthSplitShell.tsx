@@ -2,6 +2,7 @@
 
 import { AuthMarketingPanel } from '@/components/auth/AuthMarketingPanel';
 import { UnifiedAuthCard } from '@/components/auth/UnifiedAuthCard';
+import { TradeFlowLogo } from '@/components/ui/TradeFlowLogo';
 
 interface AuthSplitShellProps {
   initialStep?: 'entry' | 'setup';
@@ -19,9 +20,7 @@ export function AuthSplitShell({
       {/* Mobile-only compact Midnight Navy brand bar at very top */}
       <div className="flex items-center justify-between bg-[#0B1221] px-4 py-2.5 text-white md:hidden">
         <div className="flex items-center gap-2">
-          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-blue-600 text-[11px] font-extrabold text-white">
-            TF
-          </div>
+          <TradeFlowLogo variant="icon" theme="dark" size={28} />
           <span className="text-sm font-extrabold tracking-tight">TradeFlow</span>
         </div>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">

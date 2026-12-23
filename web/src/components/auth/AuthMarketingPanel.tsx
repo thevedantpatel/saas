@@ -1,6 +1,7 @@
 'use client';
 
 import { Check, Sparkles, Lock, ShieldCheck, Layers } from 'lucide-react';
+import { TradeFlowLogo } from '@/components/ui/TradeFlowLogo';
 
 export function AuthMarketingPanel() {
   const pillars = [
@@ -27,15 +28,7 @@ export function AuthMarketingPanel() {
       <div className="relative space-y-4 lg:space-y-5">
         {/* Desktop Top Lockup */}
         <div className="hidden items-center justify-between gap-3 md:flex">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-blue-600 text-xs font-extrabold text-white shadow-lg shadow-indigo-600/35">
-              TF
-            </div>
-            <div>
-              <p className="text-sm font-extrabold tracking-tight text-white">TradeFlow</p>
-              <p className="text-[11px] text-slate-400">For Interior Material Distributors</p>
-            </div>
-          </div>
+          <TradeFlowLogo variant="full" theme="dark" size={38} />
 
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
             <span className="relative flex h-2 w-2">

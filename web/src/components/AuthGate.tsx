@@ -12,6 +12,7 @@ import { MobileGlassDock } from '@/components/layout/MobileGlassDock';
 import { CommandPalette } from '@/components/layout/CommandPalette';
 import { AuthSplitShell } from '@/components/auth/AuthSplitShell';
 import { useToast } from '@/components/ui/ToastContext';
+import { TradeFlowLogo } from '@/components/ui/TradeFlowLogo';
 
 interface StaffContextValue {
   staff: StaffProfile;
@@ -274,8 +275,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl">
             <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
               <div className="flex min-w-0 items-center gap-2.5">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#0B1221] text-xs font-extrabold text-white md:hidden">
-                  TF
+                <div className="md:hidden">
+                  <TradeFlowLogo variant="icon" theme="light" size={28} />
                 </div>
                 <div className="min-w-0">
                   <h1 className="truncate text-sm font-bold tracking-tight text-slate-900 sm:hidden">

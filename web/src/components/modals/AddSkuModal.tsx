@@ -1,26 +1,45 @@
 'use client';
 
-import { useState } from 'react';
-import { X, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { X, ChevronDown, ChevronUp, Sparkles, Plus } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
 import { useStaff } from '@/components/AuthGate';
 import { useToast } from '@/components/ui/ToastContext';
 import { MasterCatalogItem } from '@/lib/types';
 
+export const CORE_CATEGORIES: Array<{ id: string; label: string }> = [
+  { id: 'plywood', label: 'Boards & Plywood (Ply, HDHMR, MDF, WPC)' },
+  { id: 'laminates', label: 'Laminates & Surface Overlays (HPL, Acrylic, Veneer)' },
+  { id: 'doors', label: 'Doors, Moulded Skins & WPC Chowkats' },
+  { id: 'panels', label: 'Wall Panels, Louvers, UV Marble & T-Patti' },
+  { id: 'tiles', label: 'Tiles & Flooring (GVT, SPC, HDF, Bamboo)' },
+  { id: 'glue', label: 'Adhesives, Tile Chemicals, Sealants & Coatings' },
+  { id: 'tapes', label: 'Edge Bands, Tapes & Floor Guard' },
+];
+
 interface AddSkuModalProps {
   open: boolean;
   onClose: () => void;
   masterCatalog: MasterCatalogItem[];
+  existingCategories?: string[];
   onSaved: () => Promise<void>;
 }
 
-export function AddSkuModal({ open, onClose, masterCatalog, onSaved }: AddSkuModalProps) {
+export function AddSkuModal({
+  open,
+  onClose,
+  masterCatalog,
+  existingCategories = [],
+  onSaved,
+}: AddSkuModalProps) {
   const { staff } = useStaff();
   const { showToast } = useToast();
 
-  // Layer 1 (always visible, 15s)
+  // Layer 1 (Category first -> filters Master Catalog templates)
   const [category, setCategory] = useState('plywood');
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [customCategory, setCustomCategory] = useState('');
   const [brand, setBrand] = useState('');
   const [itemName, setItemName] = useState('');
   const [openingQty, setOpeningQty] = useState('');
@@ -30,7 +49,7 @@ export function AddSkuModal({ open, onClose, masterCatalog, onSaved }: AddSkuMod
   // Layer 2 (collapsed accordion)
   const [showLayer2, setShowLayer2] = useState(false);
   const [trackShade, setTrackShade] = useState(false);
-  const [initialShade, setInitialShade] = useState('SHADE-A');
+  const [initialShade, setInitialShade] = useState('Shade A');
   const [altUom, setAltUom] = useState('');
   const [convFactor, setConvFactor] = useState('');
   const [msp, setMsp] = useState('');
@@ -41,11 +60,29 @@ export function AddSkuModal({ open, onClose, masterCatalog, onSaved }: AddSkuMod
   const [slangTags, setSlangTags] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
+  const customExistingCategories = useMemo(() => {
+    const coreIds = new Set(CORE_CATEGORIES.map((c) => c.id));
+    return Array.from(
+      new Set(
+        existingCategories
+          .map((c) => c.trim().toLowerCase())
+          .filter((c) => c && !coreIds.has(c))
+      )
+    );
+  }, [existingCategories]);
+
+  const filteredMasterTemplates = useMemo(() => {
+    if (isAddingCategory) return [];
+    return masterCatalog.filter((m) => m.category.toLowerCase() === category.toLowerCase());
+  }, [masterCatalog, category, isAddingCategory]);
+
   if (!open) return null;
+
+  const activeCategoryLabel =
+    CORE_CATEGORIES.find((c) => c.id === category)?.label.split(' (')[0] || category;
 
   const applyTemplate = (m: MasterCatalogItem) => {
     const specs = (m.specs || {}) as Record<string, unknown>;
-    setCategory(m.category);
     setBrand(m.brand);
     setItemName(m.item_name);
     setBaseUom(m.base_uom);
@@ -79,12 +116,21 @@ export function AddSkuModal({ open, onClose, masterCatalog, onSaved }: AddSkuMod
     const supabase = getSupabaseBrowser();
     if (!supabase || !itemName.trim()) return;
 
+    const finalCategory = isAddingCategory
+      ? customCategory.trim().toLowerCase()
+      : category.trim().toLowerCase();
+
+    if (!finalCategory) {
+      showToast('Enter a category name first', 'warning');
+      return;
+    }
+
     setSaving(true);
     const { data: created, error } = await supabase
       .from('client_items')
       .insert({
         client_id: staff.client_id,
-        category,
+        category: finalCategory,
         brand: brand.trim() || null,
         item_name: itemName.trim(),
         base_uom: baseUom.trim() || 'unit',
@@ -120,16 +166,18 @@ export function AddSkuModal({ open, onClose, masterCatalog, onSaved }: AddSkuMod
           }),
         });
       } catch {
-        // Non-blocking if API not reachable
+        // Non-blocking
       }
     }
 
     setSaving(false);
-    showToast(`Added ${itemName.trim()} to inventory`, 'success');
+    showToast(`Added ${itemName.trim()} under ${finalCategory}`, 'success');
     setBrand('');
     setItemName('');
     setOpeningQty('');
     setMrp('');
+    setCustomCategory('');
+    setIsAddingCategory(false);
     setSlangTags([]);
     await onSaved();
     onClose();
@@ -147,7 +195,9 @@ export function AddSkuModal({ open, onClose, masterCatalog, onSaved }: AddSkuMod
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h2 className="text-base font-bold text-slate-900">Add New SKU</h2>
-            <p className="text-xs text-slate-500">Layer 1 takes &lt;15 seconds • Layer 2 optional</p>
+            <p className="text-xs text-slate-500">
+              Pick category first to filter Master Catalog templates
+            </p>
           </div>
           <button
             type="button"
@@ -159,51 +209,113 @@ export function AddSkuModal({ open, onClose, masterCatalog, onSaved }: AddSkuMod
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
-          {masterCatalog.length > 0 && (
+          {/* Step 1: Category First (with + Add New Category option) */}
+          <div>
+            <div className="mb-1 flex items-center justify-between">
+              <label className="text-[11px] font-semibold text-slate-600">
+                1. Category *
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsAddingCategory((prev) => !prev);
+                  setCustomCategory('');
+                }}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800"
+              >
+                <Plus className="h-3 w-3" />
+                {isAddingCategory ? 'Choose existing' : 'New category'}
+              </button>
+            </div>
+
+            {isAddingCategory ? (
+              <input
+                required
+                autoFocus
+                value={customCategory}
+                onChange={(e) => setCustomCategory(e.target.value)}
+                placeholder="Type new category (e.g. False Ceiling, Glass, Decking)"
+                className="w-full rounded-xl border border-indigo-300 bg-indigo-50/40 px-3 py-2.5 text-sm font-medium focus:border-indigo-500 focus:bg-white focus:outline-none"
+              />
+            ) : (
+              <select
+                value={category}
+                onChange={(e) => {
+                  if (e.target.value === '__new__') {
+                    setIsAddingCategory(true);
+                  } else {
+                    setCategory(e.target.value);
+                  }
+                }}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+              >
+                {CORE_CATEGORIES.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.label}
+                  </option>
+                ))}
+                {customExistingCategories.length > 0 && (
+                  <optgroup label="Your Custom Categories">
+                    {customExistingCategories.map((c) => (
+                      <option key={c} value={c} className="capitalize">
+                        {c.charAt(0).toUpperCase() + c.slice(1)}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                <option value="__new__">+ Add New Category...</option>
+              </select>
+            )}
+          </div>
+
+          {/* Step 2: Filtered Master Catalog Templates for Selected Category */}
+          {!isAddingCategory && filteredMasterTemplates.length > 0 && (
             <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-3">
               <label className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-indigo-700">
-                <Sparkles className="h-3.5 w-3.5" /> Quick-Fill from Nagpur Master Catalog
+                <Sparkles className="h-3.5 w-3.5" />
+                Quick-Fill from {activeCategoryLabel} ({filteredMasterTemplates.length} templates)
               </label>
               <select
+                key={category}
                 defaultValue=""
                 onChange={(e) => {
-                  const found = masterCatalog.find((m) => m.id === e.target.value);
+                  const found = filteredMasterTemplates.find((m) => m.id === e.target.value);
                   if (found) applyTemplate(found);
                 }}
-                className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none"
+                className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none"
               >
-                <option value="">-- Pick a Nagpur SKU template --</option>
-                {masterCatalog.map((m) => (
+                <option value="">
+                  -- Pick a {activeCategoryLabel} template (optional) --
+                </option>
+                {filteredMasterTemplates.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.brand} — {m.item_name} ({m.base_uom})
+                    {m.brand} — {m.item_name} ({m.base_uom} • {m.gst_rate ?? 18}% GST)
                   </option>
                 ))}
               </select>
             </div>
           )}
 
-          {/* Layer 1 */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <label className="mb-1 block text-[11px] font-semibold text-slate-500">Category</label>
-              <select
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm capitalize"
-              >
-                {['tiles', 'plywood', 'laminates', 'doors', 'panels', 'glue', 'tapes'].map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
-            </div>
+          {/* Layer 1 Fields */}
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-[11px] font-semibold text-slate-500">Brand</label>
               <input
                 value={brand}
                 onChange={(e) => setBrand(e.target.value)}
-                placeholder="e.g. CenturyPly"
+                placeholder="e.g. CenturyPly, Kajaria"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                Base Unit *
+              </label>
+              <input
+                required
+                value={baseUom}
+                onChange={(e) => setBaseUom(e.target.value)}
+                placeholder="sheet / box / piece / roll"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm"
               />
             </div>
@@ -220,9 +332,11 @@ export function AddSkuModal({ open, onClose, masterCatalog, onSaved }: AddSkuMod
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="mb-1 block text-[11px] font-semibold text-slate-500">Opening Qty</label>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                Opening Qty
+              </label>
               <input
                 type="number"
                 min={0}
@@ -230,16 +344,6 @@ export function AddSkuModal({ open, onClose, masterCatalog, onSaved }: AddSkuMod
                 onChange={(e) => setOpeningQty(e.target.value)}
                 placeholder="50"
                 className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-[11px] font-semibold text-slate-500">Base Unit *</label>
-              <input
-                required
-                value={baseUom}
-                onChange={(e) => setBaseUom(e.target.value)}
-                placeholder="sheet / box"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm"
               />
             </div>
             <div>
@@ -268,7 +372,7 @@ export function AddSkuModal({ open, onClose, masterCatalog, onSaved }: AddSkuMod
           {showLayer2 && (
             <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5">
               <label className="flex items-center justify-between text-xs font-semibold text-slate-700">
-                <span>Enable Shade / Batch Lock (Tiles &amp; Laminates)</span>
+                <span>Enable Shade / Batch Lock (Tiles, Laminates &amp; Louvers)</span>
                 <input
                   type="checkbox"
                   checked={trackShade}
@@ -297,7 +401,7 @@ export function AddSkuModal({ open, onClose, masterCatalog, onSaved }: AddSkuMod
                   step="any"
                   value={convFactor}
                   onChange={(e) => setConvFactor(e.target.value)}
-                  placeholder="Conv. Factor (e.g. 16)"
+                  placeholder="Conv. Factor (e.g. 15.5)"
                   className="tabular-nums rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
                 />
               </div>
@@ -324,7 +428,6 @@ export function AddSkuModal({ open, onClose, masterCatalog, onSaved }: AddSkuMod
                 />
               </div>
 
-              {/* Removable AI Slang Tag Pills */}
               <div>
                 <label className="mb-1 block text-[11px] font-semibold text-slate-600">
                   WhatsApp AI Slang Tags (type + press Enter)
@@ -339,7 +442,7 @@ export function AddSkuModal({ open, onClose, masterCatalog, onSaved }: AddSkuMod
                         addSlangTag();
                       }
                     }}
-                    placeholder="e.g. balti, 18mm sainik, white gloss"
+                    placeholder="e.g. balti, 18mm sainik, farshi"
                     className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
                   />
                   <button

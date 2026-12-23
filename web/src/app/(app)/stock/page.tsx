@@ -213,6 +213,17 @@ function StockPageContent() {
     await loadData();
   };
 
+  const customCategories = useMemo(() => {
+    const core = new Set(['tiles', 'plywood', 'laminates', 'panels', 'doors', 'glue', 'tapes']);
+    return Array.from(
+      new Set(
+        items
+          .map((i) => i.category.trim().toLowerCase())
+          .filter((c) => c && !core.has(c))
+      )
+    );
+  }, [items]);
+
   const pills = [
     { id: 'all', label: `All (${items.length})` },
     { id: 'missing_mrp', label: `Missing MRP (${missingMrpCount})`, amber: missingMrpCount > 0 },
@@ -224,6 +235,10 @@ function StockPageContent() {
     { id: 'doors', label: 'Doors & Frames' },
     { id: 'glue', label: 'Glue & Chem' },
     { id: 'tapes', label: 'Tapes & Guard' },
+    ...customCategories.map((c) => ({
+      id: c,
+      label: c.charAt(0).toUpperCase() + c.slice(1),
+    })),
   ];
 
   return (
@@ -446,6 +461,7 @@ function StockPageContent() {
         open={addModalOpen}
         onClose={() => setAddModalOpen(false)}
         masterCatalog={masterCatalog}
+        existingCategories={items.map((i) => i.category)}
         onSaved={loadData}
       />
 

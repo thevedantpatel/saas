@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Search, FileUp, Plus, X, Lock } from 'lucide-react';
+import { Search, FileUp, Plus, X, Lock, Sparkles } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
 import { formatINR } from '@/lib/format';
@@ -217,12 +217,13 @@ function StockPageContent() {
     { id: 'all', label: `All (${items.length})` },
     { id: 'missing_mrp', label: `Missing MRP (${missingMrpCount})`, amber: missingMrpCount > 0 },
     { id: 'low_stock', label: `Low Stock (${lowStockCount})` },
-    { id: 'tiles', label: 'Tiles' },
-    { id: 'plywood', label: 'Plywood' },
-    { id: 'glue', label: 'Glue' },
+    { id: 'tiles', label: 'Tiles & Flooring' },
+    { id: 'plywood', label: 'Boards & Ply' },
     { id: 'laminates', label: 'Laminates' },
-    { id: 'doors', label: 'Doors' },
-    { id: 'tapes', label: 'Tapes' },
+    { id: 'panels', label: 'Panels & Louvers' },
+    { id: 'doors', label: 'Doors & Frames' },
+    { id: 'glue', label: 'Glue & Chem' },
+    { id: 'tapes', label: 'Tapes & Guard' },
   ];
 
   return (
@@ -251,7 +252,31 @@ function StockPageContent() {
           })}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                const res = await apiFetch<{ ok: boolean; imported: number }>(
+                  '/onboarding/load-samples',
+                  { method: 'POST' }
+                );
+                showToast(
+                  res.imported > 0
+                    ? `Imported ${res.imported} GST 2.0 Master SKUs!`
+                    : 'All Master SKUs are already in your stock',
+                  'success'
+                );
+                await loadData();
+              } catch (err) {
+                showToast(err instanceof Error ? err.message : 'Import failed', 'error');
+              }
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Load Master SKUs
+          </button>
           <button
             type="button"
             onClick={() => setPdfModalOpen(true)}

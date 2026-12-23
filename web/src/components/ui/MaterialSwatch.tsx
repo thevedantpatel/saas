@@ -36,6 +36,11 @@ const SWATCH_MAP: Record<
     dot: 'bg-orange-800',
     label: 'DR',
   },
+  panels: {
+    bg: 'bg-gradient-to-br from-slate-700 via-slate-600 to-slate-800 border-slate-700 text-white',
+    dot: 'bg-amber-400',
+    label: 'PN',
+  },
   tapes: {
     bg: 'bg-gradient-to-br from-yellow-100 via-amber-50 to-yellow-200 border-amber-200',
     dot: 'bg-amber-500',
@@ -53,7 +58,7 @@ export function MaterialSwatch({ category, size = 'md' }: MaterialSwatchProps) {
       className={`relative flex shrink-0 items-center justify-center border font-bold tracking-tight shadow-sm ${dims} ${style.bg}`}
       title={category}
     >
-      <span className={key === 'glue' ? 'text-white/95' : 'text-slate-700/80'}>
+      <span className={key === 'glue' || key === 'panels' ? 'text-white/95' : 'text-slate-700/80'}>
         {style.label}
       </span>
       <span

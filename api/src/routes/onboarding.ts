@@ -226,38 +226,43 @@ onboardingRouter.post('/load-samples', requireStaffAuth, async (req: AuthedReque
   const supabase = getSupabaseAdmin()!;
   const { clientId, staffUserId } = req.staff!;
 
-  const { count: existingCount } = await supabase
+  const { data: existingRows } = await supabase
     .from('client_items')
-    .select('id', { count: 'exact', head: true })
+    .select('master_item_id')
     .eq('client_id', clientId);
 
-  if ((existingCount || 0) >= 15) {
-    res.json({ ok: true, imported: 0, message: 'Sample SKUs already loaded' });
-    return;
-  }
+  const existingMasterIds = new Set(
+    (existingRows || []).map((r) => r.master_item_id).filter(Boolean)
+  );
 
-  const { data: masterRows, error } = await supabase.from('master_catalog').select('*').limit(20);
+  const { data: masterRows, error } = await supabase.from('master_catalog').select('*').limit(60);
   if (error || !masterRows?.length) {
     res.status(500).json({ error: 'Master catalog is empty. Run seed.sql in Supabase first.' });
     return;
   }
 
-  const defaultMrpByCategory: Record<string, number> = {
-    plywood: 2450,
-    laminates: 1350,
-    tiles: 1850,
-    doors: 4200,
-    glue: 1250,
-    tapes: 680,
-  };
-
   let imported = 0;
   for (const m of masterRows) {
-    const isShadeTracked = m.category === 'tiles' || m.category === 'laminates';
-    const aliases: string[] = [];
-    if (m.category === 'glue') aliases.push('balti', 'fevicol');
-    if (m.item_name.toLowerCase().includes('18mm')) aliases.push('18mm patra', 'century 18mm');
-    if (m.item_name.toLowerCase().includes('statuario')) aliases.push('statuario', 'white marble tile');
+    if (existingMasterIds.has(m.id)) continue;
+
+    const specs = (m.specs as Record<string, unknown> | null) || {};
+    const isShadeTracked =
+      typeof specs.track_batch_shade === 'boolean'
+        ? specs.track_batch_shade
+        : m.category === 'tiles' || m.category === 'laminates' || m.category === 'panels';
+    const aliases = Array.isArray(specs.aliases) ? specs.aliases.map(String) : [];
+    const mrp = typeof specs.mrp === 'number' ? specs.mrp : 1200;
+    const altUom = typeof specs.alt_uom === 'string' ? specs.alt_uom : null;
+    const conversionFactor =
+      typeof specs.conversion_factor === 'number' ? specs.conversion_factor : null;
+    const rack =
+      m.category === 'tiles'
+        ? 'Yard-T1'
+        : m.category === 'panels'
+          ? 'Rack-P1'
+          : m.category === 'glue'
+            ? 'Chem-C1'
+            : 'Rack-A2';
 
     const { data: ci } = await supabase
       .from('client_items')
@@ -269,10 +274,13 @@ onboardingRouter.post('/load-samples', requireStaffAuth, async (req: AuthedReque
         category: m.category,
         hsn_code: m.hsn_code,
         gst_rate: m.gst_rate ?? 18,
-        mrp: defaultMrpByCategory[m.category] ?? 1000,
+        mrp,
         base_uom: m.base_uom,
+        alt_uom: altUom,
+        conversion_factor: conversionFactor,
         track_batch_shade: isShadeTracked,
-        default_rack: m.category === 'tiles' ? 'Yard-T1' : 'Rack-A2',
+        default_rack: rack,
+        specs,
         ai_aliases: aliases,
       })
       .select('id')
@@ -287,7 +295,7 @@ onboardingRouter.post('/load-samples', requireStaffAuth, async (req: AuthedReque
           client_id: clientId,
           item_id: ci.id,
           batch_shade_code: batchCode,
-          rack_location: m.category === 'tiles' ? 'Yard-T1' : 'Rack-A2',
+          rack_location: rack,
           qty_available: 40,
         })
         .select('id')
@@ -302,7 +310,7 @@ onboardingRouter.post('/load-samples', requireStaffAuth, async (req: AuthedReque
           qty_change: 40,
           balance_after: 40,
           reference_type: 'manual',
-          note: 'Day-1 Sample Nagpur SKU Load',
+          note: 'Master Catalog 2026 Load',
           created_by: staffUserId,
         });
       }

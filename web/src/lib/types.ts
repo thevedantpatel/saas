@@ -24,6 +24,7 @@ export interface MasterCatalogItem {
   hsn_code: string | null;
   gst_rate: number | null;
   base_uom: string;
+  specs?: Record<string, unknown> | null;
 }
 
 export interface ItemBatch {

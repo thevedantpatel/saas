@@ -44,13 +44,26 @@ export function AddSkuModal({ open, onClose, masterCatalog, onSaved }: AddSkuMod
   if (!open) return null;
 
   const applyTemplate = (m: MasterCatalogItem) => {
+    const specs = (m.specs || {}) as Record<string, unknown>;
     setCategory(m.category);
     setBrand(m.brand);
     setItemName(m.item_name);
     setBaseUom(m.base_uom);
     setHsnCode(m.hsn_code || '');
     setGstRate(String(m.gst_rate ?? 18));
-    setTrackShade(m.category === 'tiles' || m.category === 'laminates');
+    if (typeof specs.mrp === 'number') setMrp(String(specs.mrp));
+    if (typeof specs.alt_uom === 'string') setAltUom(specs.alt_uom);
+    if (typeof specs.conversion_factor === 'number') {
+      setConvFactor(String(specs.conversion_factor));
+    }
+    setTrackShade(
+      typeof specs.track_batch_shade === 'boolean'
+        ? specs.track_batch_shade
+        : m.category === 'tiles' || m.category === 'laminates' || m.category === 'panels'
+    );
+    if (Array.isArray(specs.aliases)) {
+      setSlangTags(specs.aliases.map(String));
+    }
   };
 
   const addSlangTag = () => {
@@ -178,7 +191,7 @@ export function AddSkuModal({ open, onClose, masterCatalog, onSaved }: AddSkuMod
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm capitalize"
               >
-                {['tiles', 'plywood', 'laminates', 'doors', 'glue', 'tapes'].map((c) => (
+                {['tiles', 'plywood', 'laminates', 'doors', 'panels', 'glue', 'tapes'].map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>

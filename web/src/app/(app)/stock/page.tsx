@@ -283,36 +283,24 @@ function StockPageContent() {
   ];
 
   return (
-    <div className="space-y-4">
-      {/* Top Filter Pills (clean wrap, no ugly scrollbar) & Right Actions */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div className="flex flex-wrap gap-1.5">
-          {pills.map((p) => {
-            const active = filter === p.id;
-            return (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => setFilter(p.id)}
-                className={`tabular-nums rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-                  active
-                    ? 'border-[#0B1221] bg-[#0B1221] text-white shadow-sm'
-                    : p.amber
-                      ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                      : 'border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50'
-                }`}
-              >
-                {p.label}
-              </button>
-            );
-          })}
+    <div className="space-y-3.5">
+      {/* Top Action Row + Search Bar (pins stock list high on mobile) */}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search brand, SKU, or slang (e.g. balti)..."
+            className="h-10 w-full rounded-2xl border border-slate-200/80 bg-white pl-10 pr-4 text-sm shadow-[0_1px_3px_rgba(15,23,42,0.04)] focus:border-indigo-500 focus:outline-none"
+          />
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:items-center">
           <button
             type="button"
             onClick={() => setPdfModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
           >
             <FileUp className="h-3.5 w-3.5 text-indigo-600" />
             Scan Bill PDF
@@ -320,7 +308,7 @@ function StockPageContent() {
           <button
             type="button"
             onClick={() => setAddModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-indigo-600/25 hover:from-indigo-700 hover:to-blue-700"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 px-4 text-xs font-semibold text-white shadow-md shadow-indigo-600/25 hover:from-indigo-700 hover:to-blue-700"
           >
             <Plus className="h-3.5 w-3.5" />
             Add SKU
@@ -328,15 +316,27 @@ function StockPageContent() {
         </div>
       </div>
 
-      {/* Search Bar */}
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search by brand, SKU name, or carpenter slang (e.g. balti, 18mm sainik)..."
-          className="w-full rounded-2xl border border-slate-200/80 bg-white py-2.5 pl-11 pr-4 text-sm shadow-[0_1px_3px_rgba(15,23,42,0.04)] focus:border-indigo-500 focus:outline-none"
-        />
+      {/* Single Horizontal Scrollable Chip Row on Mobile, Clean Wrap on Desktop */}
+      <div className="no-scrollbar -mx-4 flex flex-nowrap gap-1.5 overflow-x-auto px-4 pb-0.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0">
+        {pills.map((p) => {
+          const active = filter === p.id;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => setFilter(p.id)}
+              className={`tabular-nums shrink-0 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                active
+                  ? 'border-[#0B1221] bg-[#0B1221] text-white shadow-sm'
+                  : p.amber
+                    ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                    : 'border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              {p.label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Material Swatch Precision List */}
@@ -369,7 +369,9 @@ function StockPageContent() {
                     <MaterialSwatch category={it.category} />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="truncate text-sm font-bold text-slate-900">{it.item_name}</p>
+                        <p className="text-sm font-bold leading-snug text-slate-900">
+                          {it.item_name}
+                        </p>
                         <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold capitalize text-slate-600">
                           {it.category}
                         </span>
@@ -488,7 +490,7 @@ function StockPageContent() {
                         setStockInQty('10');
                         setStockInShade(it.track_batch_shade ? '' : 'DEFAULT');
                       }}
-                      className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                      className="inline-flex h-9 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                     >
                       + In
                     </button>
@@ -496,7 +498,7 @@ function StockPageContent() {
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteItem(it)}
-                      className="rounded-xl p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                       title="Remove SKU"
                       aria-label={`Remove ${it.item_name}`}
                     >

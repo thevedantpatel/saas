@@ -384,13 +384,13 @@ export function AddSkuModal({
             </div>
           </div>
 
-          {/* Layer 2 Accordion */}
+          {/* Advanced Options Accordion */}
           <button
             type="button"
             onClick={() => setShowLayer2(!showLayer2)}
-            className="flex w-full items-center justify-between rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700"
+            className="flex min-h-[44px] w-full items-center justify-between rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700"
           >
-            <span>Layer 2: Shade Lock, Multi-Unit, MSP &amp; WhatsApp AI Slang</span>
+            <span>More Options: Shade Lock, GST %, Units &amp; AI Slang</span>
             {showLayer2 ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
 

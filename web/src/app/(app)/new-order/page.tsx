@@ -10,6 +10,8 @@ import {
   Lock,
   ShieldAlert,
   AlertTriangle,
+  ChevronUp,
+  X,
 } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
@@ -42,6 +44,7 @@ export default function NewOrderPage() {
   const [parties, setParties] = useState<Party[]>([]);
   const [items, setItems] = useState<ClientItem[]>([]);
   const [rules, setRules] = useState<PartyPricingRule[]>([]);
+  const [loaded, setLoaded] = useState(false);
 
   const [partyId, setPartyId] = useState('');
   const [partyCommissions, setPartyCommissions] = useState<Record<string, number>>({});
@@ -53,6 +56,7 @@ export default function NewOrderPage() {
   const [issueMode, setIssueMode] = useState<'challan' | 'invoice' | 'both'>('challan');
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [checkoutSheetOpen, setCheckoutSheetOpen] = useState(false);
   const [dupWarning, setDupWarning] = useState(false);
   const [dupPendingApprove, setDupPendingApprove] = useState<boolean | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -77,6 +81,7 @@ export default function NewOrderPage() {
     ]);
     setParties((p || []) as Party[]);
     setItems((ci || []) as ClientItem[]);
+    setLoaded(true);
   }, [staff.client_id]);
 
   useEffect(() => {
@@ -292,10 +297,10 @@ export default function NewOrderPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="mx-auto max-w-4xl space-y-4 sm:space-y-5">
       {/* Step 1 — Select Buyer */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-        <div className="mb-3 flex items-center justify-between">
+      <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-5">
+        <div className="mb-3 flex items-center justify-between gap-2">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Step 1</p>
             <h2 className="text-sm font-bold text-slate-900">Select Buyer</h2>
@@ -303,18 +308,24 @@ export default function NewOrderPage() {
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+            className="inline-flex h-9 items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100"
           >
             <Plus className="h-3.5 w-3.5" /> Walk-In / Architect
           </button>
         </div>
 
-        {parties.length === 0 ? (
+        {!loaded ? (
+          <div className="flex flex-wrap gap-2">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="h-9 w-28 animate-pulse rounded-full bg-slate-100" />
+            ))}
+          </div>
+        ) : parties.length === 0 ? (
           <p className="text-xs text-slate-500">
             No parties yet — tap <strong>+ Walk-In / Architect</strong> to create your first buyer.
           </p>
         ) : (
-          <div className="flex flex-wrap gap-2">
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 no-scrollbar sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
             {parties.map((p) => {
               const active = partyId === p.id;
               return (
@@ -326,7 +337,7 @@ export default function NewOrderPage() {
                     setDupWarning(false);
                     setDupPendingApprove(null);
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
                     active
                       ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm'
                       : 'border-slate-200 bg-slate-50/70 text-slate-700 hover:border-slate-300 hover:bg-white'
@@ -350,8 +361,8 @@ export default function NewOrderPage() {
       </section>
 
       {/* Step 2 — Material Picker */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-5">
+        <div className="mb-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Step 2</p>
             <h2 className="text-sm font-bold text-slate-900">Material Picker</h2>
@@ -362,20 +373,20 @@ export default function NewOrderPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder='Search brand, SKU, or slang (e.g. "balti")...'
-              className="w-full rounded-full border border-slate-200 bg-slate-50/70 py-2 pl-10 pr-4 text-xs focus:border-indigo-500 focus:bg-white focus:outline-none"
+              className="w-full rounded-full border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-4 text-xs focus:border-indigo-500 focus:bg-white focus:outline-none sm:py-2"
             />
           </div>
         </div>
 
         {availableCategories.length > 1 && (
-          <div className="mb-3 flex flex-wrap gap-1.5">
+          <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 no-scrollbar sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">
             <button
               type="button"
               onClick={() => {
                 setCategoryFilter('all');
                 setShowAllItems(false);
               }}
-              className={`rounded-full border px-3 py-1 text-[11px] font-semibold transition ${
+              className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-semibold transition sm:py-1 ${
                 categoryFilter === 'all'
                   ? 'border-[#0B1221] bg-[#0B1221] text-white'
                   : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
@@ -391,7 +402,7 @@ export default function NewOrderPage() {
                   setCategoryFilter(cat);
                   setShowAllItems(false);
                 }}
-                className={`rounded-full border px-3 py-1 text-[11px] font-semibold capitalize transition ${
+                className={`shrink-0 rounded-full border px-3 py-1.5 text-[11px] font-semibold capitalize transition sm:py-1 ${
                   categoryFilter === cat
                     ? 'border-[#0B1221] bg-[#0B1221] text-white'
                     : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
@@ -403,7 +414,22 @@ export default function NewOrderPage() {
           </div>
         )}
 
-        {visibleItems.length === 0 ? (
+        {!loaded ? (
+          <div className="divide-y divide-slate-100">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="flex items-center justify-between gap-3 py-3">
+                <div className="flex items-center gap-3">
+                  <div className="h-9 w-9 animate-pulse rounded-xl bg-slate-100" />
+                  <div className="space-y-1.5">
+                    <div className="h-3.5 w-40 animate-pulse rounded bg-slate-100" />
+                    <div className="h-3 w-24 animate-pulse rounded bg-slate-100" />
+                  </div>
+                </div>
+                <div className="h-9 w-16 animate-pulse rounded-xl bg-slate-100" />
+              </div>
+            ))}
+          </div>
+        ) : visibleItems.length === 0 ? (
           <p className="py-6 text-center text-xs text-slate-500">
             {items.length > 0 ? (
               <>
@@ -432,22 +458,25 @@ export default function NewOrderPage() {
 
                 return (
                   <div key={it.id} className="py-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex items-center justify-between gap-2.5 sm:gap-3">
+                      <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                         <MaterialSwatch category={it.category} size="sm" />
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-slate-900">{it.item_name}</p>
-                          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <p className="line-clamp-2 text-[13px] font-bold leading-snug text-slate-900 sm:text-sm">
+                            {it.item_name}
+                          </p>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
                             <span className="tabular-nums font-semibold text-slate-700">
                               {missingMrp ? 'MRP Missing' : `MRP ${formatINR(it.mrp)}`}
                             </span>
-                            <span className="text-slate-300">•</span>
                             <span
-                              className={`tabular-nums font-medium ${
-                                avail > 0 ? 'text-emerald-700' : 'text-rose-600'
+                              className={`tabular-nums rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                                avail > 0
+                                  ? 'bg-emerald-50 text-emerald-700'
+                                  : 'bg-rose-50 text-rose-600'
                               }`}
                             >
-                              {avail} {it.base_uom} avail
+                              {avail} {it.base_uom}
                             </span>
                           </div>
                         </div>
@@ -457,7 +486,7 @@ export default function NewOrderPage() {
                         {missingMrp ? (
                           <Link
                             href="/stock?filter=missing_mrp"
-                            className="inline-flex items-center rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800"
+                            className="inline-flex h-9 items-center rounded-xl border border-amber-200 bg-amber-50 px-3 text-xs font-semibold text-amber-800"
                           >
                             Set MRP
                           </Link>
@@ -465,7 +494,7 @@ export default function NewOrderPage() {
                           <button
                             type="button"
                             onClick={() => updateCart(it.id, 1)}
-                            className="whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-900 shadow-sm transition hover:border-indigo-500 hover:text-indigo-600"
+                            className="inline-flex h-9 items-center whitespace-nowrap rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-900 shadow-sm transition hover:border-indigo-500 hover:text-indigo-600 active:scale-[0.97]"
                           >
                             + Add
                           </button>
@@ -474,17 +503,19 @@ export default function NewOrderPage() {
                             <button
                               type="button"
                               onClick={() => updateCart(it.id, -1)}
-                              className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-slate-700 shadow-sm"
+                              aria-label="Decrease quantity"
+                              className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-slate-700 shadow-sm active:scale-95"
                             >
                               <Minus className="h-3.5 w-3.5" />
                             </button>
-                            <span className="tabular-nums w-8 text-center text-xs font-extrabold text-indigo-900">
+                            <span className="tabular-nums w-7 text-center text-xs font-extrabold text-indigo-900">
                               {qtyInCart}
                             </span>
                             <button
                               type="button"
                               onClick={() => updateCart(it.id, 1)}
-                              className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm"
+                              aria-label="Increase quantity"
+                              className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm active:scale-95"
                             >
                               <Plus className="h-3.5 w-3.5" />
                             </button>
@@ -519,10 +550,9 @@ export default function NewOrderPage() {
             </div>
 
             {!searchQuery.trim() && (filteredItems.length > visibleItems.length || showAllItems) && (
-              <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
                 <span>
-                  Showing {visibleItems.length} of {filteredItems.length} SKUs — type above to
-                  search instantly
+                  Showing {visibleItems.length} of {filteredItems.length} SKUs
                 </span>
                 {showAllItems ? (
                   <button
@@ -547,8 +577,164 @@ export default function NewOrderPage() {
         )}
       </section>
 
-      {/* Step 3 — Sticky RazorpayX Midnight Checkout Bar */}
-      <div className="sticky bottom-20 z-10 space-y-2.5 md:bottom-4">
+      {/* Step 3A — Compact Mobile Checkout Bar (leaves full screen for picking materials) */}
+      <div className="sticky bottom-[84px] z-20 sm:hidden">
+        <button
+          type="button"
+          onClick={() => setCheckoutSheetOpen(true)}
+          className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[#0B1221] px-4 py-3 text-left text-white shadow-2xl shadow-slate-900/30 active:scale-[0.99]"
+        >
+          <div className="min-w-0">
+            <p className="tabular-nums truncate text-[11px] font-medium text-slate-400">
+              {cartSummary.lineCount} {cartSummary.lineCount === 1 ? 'item' : 'items'}
+              {selectedParty ? ` • ${selectedParty.name}` : ' • Pick a buyer'}
+            </p>
+            <p className="tabular-nums text-lg font-extrabold tracking-tight text-white">
+              {formatINR(cartSummary.grandTotal, true)}
+            </p>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 px-3.5 py-2.5 text-xs font-bold text-white shadow-md shadow-indigo-600/30">
+            Review &amp; Issue
+            <ChevronUp className="h-4 w-4" />
+          </span>
+        </button>
+      </div>
+
+      {/* Mobile Slide-Up Checkout Sheet */}
+      {(checkoutSheetOpen || dupWarning) && (
+        <div
+          className="fixed inset-0 z-50 flex items-end bg-slate-950/55 backdrop-blur-xs sm:hidden"
+          onClick={() => {
+            if (!dupWarning) setCheckoutSheetOpen(false);
+          }}
+        >
+          <div
+            className="w-full rounded-t-3xl border-t border-white/10 bg-[#0B1221] px-5 pb-[max(24px,env(safe-area-inset-bottom))] pt-4 text-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20" />
+            <div className="mb-3 flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+                  Step 3 • Checkout
+                </p>
+                <p className="tabular-nums mt-0.5 text-xs text-slate-400">
+                  {cartSummary.lineCount} {cartSummary.lineCount === 1 ? 'item' : 'items'} (
+                  {cartSummary.totalUnits} {cartSummary.totalUnits === 1 ? 'unit' : 'units'})
+                  {selectedParty
+                    ? ` • ${selectedParty.name} (${selectedParty.default_discount_pct}% disc)`
+                    : ' • Pick a buyer above'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCheckoutSheetOpen(false)}
+                aria-label="Close checkout sheet"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-slate-300"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <p className="tabular-nums text-2xl font-extrabold tracking-tight text-white">
+              {formatINR(cartSummary.grandTotal, true)}
+            </p>
+
+            {cartSummary.commAmount > 0 && (
+              <p className="tabular-nums mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300">
+                <Lock className="h-3 w-3" /> Hidden referral commission:{' '}
+                {formatINR(cartSummary.commAmount)} (off-bill)
+              </p>
+            )}
+            {einvoiceLocked && (
+              <p className="mt-1.5 flex items-center gap-1 text-[11px] text-amber-300">
+                <ShieldAlert className="h-3.5 w-3.5" /> &gt;₹5 Cr B2B lock active (DC Only)
+              </p>
+            )}
+
+            {dupWarning && (
+              <div className="mt-3 rounded-2xl border border-amber-300/40 bg-amber-500/15 p-3 text-xs text-amber-200">
+                <div className="flex items-center gap-2 font-semibold">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-300" />
+                  <span>Same party, item &amp; qty was billed in the last 30 mins.</span>
+                </div>
+                <div className="mt-2.5 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDupWarning(false);
+                      setDupPendingApprove(null);
+                    }}
+                    className="flex-1 rounded-xl border border-white/20 bg-white/10 py-2 font-semibold text-white"
+                  >
+                    Discard
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const approve = dupPendingApprove ?? true;
+                      setDupWarning(false);
+                      setDupPendingApprove(null);
+                      setCheckoutSheetOpen(false);
+                      handleSubmitOrder(approve, true);
+                    }}
+                    className="flex-1 rounded-xl bg-amber-500 py-2 font-bold text-slate-950"
+                  >
+                    Keep &amp; Issue
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="mt-4 space-y-2.5">
+              <select
+                value={effectiveMode}
+                onChange={(e) => setIssueMode(e.target.value as 'challan' | 'invoice' | 'both')}
+                className="w-full rounded-xl border border-white/15 bg-white/10 px-3.5 py-3 text-xs font-semibold text-white focus:outline-none"
+              >
+                <option value="challan" className="text-slate-900">
+                  DC Only
+                </option>
+                <option value="invoice" disabled={einvoiceLocked} className="text-slate-900">
+                  GST Bill Only {einvoiceLocked ? '(Blocked >₹5Cr)' : ''}
+                </option>
+                <option value="both" disabled={einvoiceLocked} className="text-slate-900">
+                  Both (DC + GST Bill)
+                </option>
+              </select>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={submitting || !selectedParty || cartSummary.lineCount === 0}
+                  onClick={() => {
+                    setCheckoutSheetOpen(false);
+                    handleSubmitOrder(false);
+                  }}
+                  className="rounded-2xl border border-white/15 bg-white/10 py-3 text-xs font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Save Draft
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting || !selectedParty || cartSummary.lineCount === 0}
+                  onClick={() => {
+                    setCheckoutSheetOpen(false);
+                    handleSubmitOrder(true);
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 py-3 text-sm font-bold text-white shadow-md shadow-indigo-600/30 transition disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {submitting ? 'Issuing...' : 'Issue Order'}
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Step 3B — Desktop Sticky RazorpayX Midnight Checkout Bar */}
+      <div className="sticky bottom-4 z-10 hidden space-y-2.5 sm:block">
         {dupWarning && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 shadow-lg">
             <div className="flex items-center gap-2 font-semibold">

@@ -171,104 +171,113 @@ export default function OrdersPage() {
   return (
     <div className="space-y-5">
       {/* Top 4-Card KPI Strip */}
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+      <section className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-4">
+          <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 sm:text-xs">
             <span>Pending AI Drafts</span>
-            <MessageSquare className="h-4 w-4 text-emerald-600" />
+            <MessageSquare className="h-3.5 w-3.5 text-emerald-600 sm:h-4 sm:w-4" />
           </div>
-          <p className="tabular-nums mt-2 text-2xl font-extrabold text-slate-900">
+          <p className="tabular-nums mt-1.5 text-xl font-extrabold text-slate-900 sm:mt-2 sm:text-2xl">
             {drafts.length}
           </p>
-          <p className="mt-1 text-[11px] font-medium text-emerald-700">WhatsApp Bot Live</p>
+          <p className="mt-0.5 text-[10px] font-medium text-emerald-700 sm:mt-1 sm:text-[11px]">
+            WhatsApp Bot Live
+          </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-4">
+          <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 sm:text-xs">
             <span>Dispatched Value</span>
-            <IndianRupee className="h-4 w-4 text-indigo-600" />
+            <IndianRupee className="h-3.5 w-3.5 text-indigo-600 sm:h-4 sm:w-4" />
           </div>
-          <p className="tabular-nums mt-2 text-2xl font-extrabold text-slate-900">
+          <p className="tabular-nums mt-1.5 text-xl font-extrabold text-slate-900 sm:mt-2 sm:text-2xl">
             {formatINR(dispatchedValue)}
           </p>
-          <p className="tabular-nums mt-1 text-[11px] text-slate-500">{docs.length} bills issued</p>
+          <p className="tabular-nums mt-0.5 text-[10px] text-slate-500 sm:mt-1 sm:text-[11px]">
+            {docs.length} bills issued
+          </p>
         </div>
 
         <Link
           href="/stock?filter=missing_mrp"
-          className={`rounded-2xl border p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition ${
+          className={`rounded-2xl border p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition sm:p-4 ${
             missingMrpCount > 0
               ? 'border-amber-200 bg-amber-50/60 hover:bg-amber-50'
               : 'border-slate-200/80 bg-white hover:border-slate-300'
           }`}
         >
-          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+          <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 sm:text-xs">
             <span>Missing MRPs</span>
             <AlertTriangle
-              className={`h-4 w-4 ${missingMrpCount > 0 ? 'text-amber-600' : 'text-slate-400'}`}
+              className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
+                missingMrpCount > 0 ? 'text-amber-600' : 'text-slate-400'
+              }`}
             />
           </div>
-          <p className="tabular-nums mt-2 text-2xl font-extrabold text-slate-900">
+          <p className="tabular-nums mt-1.5 text-xl font-extrabold text-slate-900 sm:mt-2 sm:text-2xl">
             {missingMrpCount}
           </p>
-          <p className="mt-1 text-[11px] font-medium text-amber-800">
+          <p className="mt-0.5 text-[10px] font-medium text-amber-800 sm:mt-1 sm:text-[11px]">
             {missingMrpCount > 0 ? 'Tap to fill in MRP Grid →' : 'All SKUs priced'}
           </p>
         </Link>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-4">
+          <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 sm:text-xs">
             <span>Billing Guard</span>
             <ShieldCheck
-              className={`h-4 w-4 ${
+              className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
                 client.einvoice_required ? 'text-amber-600' : 'text-emerald-600'
               }`}
             />
           </div>
-          <p className="mt-2 text-sm font-extrabold text-slate-900">
+          <p className="mt-1.5 text-sm font-extrabold text-slate-900 sm:mt-2">
             {client.einvoice_required ? 'Challan-Only B2B' : 'DC + GST Ready'}
           </p>
-          <p className="mt-1 text-[11px] text-slate-500">
+          <p className="mt-0.5 text-[10px] text-slate-500 sm:mt-1 sm:text-[11px]">
             {client.einvoice_required ? 'Turnover > ₹5 Cr' : 'Turnover < ₹5 Cr'}
           </p>
         </div>
       </section>
 
       {/* Segmented Pill Switcher + Paste AI Order + Live PDF Preview Toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex flex-wrap rounded-full border border-slate-200/80 bg-white p-1 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+        <div className="grid w-full grid-cols-3 rounded-full border border-slate-200/80 bg-white p-1 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:inline-flex sm:w-auto">
           <button
             type="button"
             onClick={() => setView('drafts')}
-            className={`tabular-nums rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+            className={`tabular-nums rounded-full px-2 py-2 text-center text-xs font-semibold transition sm:px-3.5 sm:py-1.5 ${
               view === 'drafts'
                 ? 'bg-[#0B1221] text-white shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            WhatsApp AI ({drafts.length})
+            <span className="sm:hidden">AI ({drafts.length})</span>
+            <span className="hidden sm:inline">WhatsApp AI ({drafts.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setView('saved_drafts')}
-            className={`tabular-nums rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+            className={`tabular-nums rounded-full px-2 py-2 text-center text-xs font-semibold transition sm:px-3.5 sm:py-1.5 ${
               view === 'saved_drafts'
                 ? 'bg-[#0B1221] text-white shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Saved Drafts ({savedDraftDocs.length})
+            <span className="sm:hidden">Drafts ({savedDraftDocs.length})</span>
+            <span className="hidden sm:inline">Saved Drafts ({savedDraftDocs.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setView('dispatched')}
-            className={`tabular-nums rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+            className={`tabular-nums rounded-full px-2 py-2 text-center text-xs font-semibold transition sm:px-3.5 sm:py-1.5 ${
               view === 'dispatched'
                 ? 'bg-[#0B1221] text-white shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Dispatched ({docs.length})
+            <span className="sm:hidden">Sent ({docs.length})</span>
+            <span className="hidden sm:inline">Dispatched ({docs.length})</span>
           </button>
         </div>
 

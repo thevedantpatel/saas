@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiDownloadFile } from '@/lib/api';
 import { ClientItem, ClientRecord, StaffProfile } from '@/lib/types';
-import { Search, Plus, LogOut, FileSpreadsheet, Download } from 'lucide-react';
+import { Search, Plus, LogOut, FileSpreadsheet, Download, Menu, X, ShieldAlert } from 'lucide-react';
 import { MidnightSidebar } from '@/components/layout/MidnightSidebar';
 import { MobileGlassDock } from '@/components/layout/MobileGlassDock';
 import { CommandPalette } from '@/components/layout/CommandPalette';
@@ -79,6 +79,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const [missingMrpCount, setMissingMrpCount] = useState(0);
   const [paletteItems, setPaletteItems] = useState<ClientItem[]>([]);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const refreshShellCounts = useCallback(
     async (cid?: string) => {
@@ -290,57 +291,30 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPaletteOpen(true)}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 md:hidden"
+                  aria-label="Search SKUs"
+                >
+                  <Search className="h-4 w-4" />
+                </button>
+
                 <NotificationBell
                   clientId={client.id}
                   pendingDraftCount={pendingDraftCount}
                   missingMrpCount={missingMrpCount}
                   onLiveEvent={() => refreshShellCounts(staff.client_id)}
                 />
+
                 <button
                   type="button"
-                  onClick={() => setPaletteOpen(true)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 p-2 text-xs font-medium text-slate-600 md:hidden"
-                  aria-label="Search"
+                  onClick={() => setMobileMenuOpen(true)}
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 md:hidden"
+                  aria-label="Shop menu"
                 >
-                  <Search className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={toggleEinvoiceRequired}
-                  className={`rounded-full border px-2 py-1 text-[10px] font-semibold md:hidden ${
-                    client.einvoice_required
-                      ? 'border-amber-200 bg-amber-50 text-amber-800'
-                      : 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                  }`}
-                >
-                  {client.einvoice_required ? '>₹5Cr' : '<₹5Cr'}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleExportTally}
-                  className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 md:hidden"
-                  title="Export Tally CSV"
-                  aria-label="Export Tally CSV"
-                >
-                  <Download className="h-4 w-4" />
-                </button>
-                <Link
-                  href="/settings"
-                  className="rounded-full p-1.5 text-slate-500 hover:bg-slate-100 md:hidden"
-                  title="Bill & DC Templates"
-                  aria-label="Bill & DC Templates"
-                >
-                  <FileSpreadsheet className="h-4 w-4" />
-                </Link>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 md:hidden"
-                  title="Sign out"
-                  aria-label="Sign out"
-                >
-                  <LogOut className="h-4 w-4" />
+                  <Menu className="h-4 w-4" />
                 </button>
 
                 <Link
@@ -354,13 +328,122 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
             </div>
           </header>
 
-          <main className="mx-auto max-w-7xl px-4 pb-28 pt-5 sm:px-6 md:pb-10">{children}</main>
+          <main className="mx-auto max-w-7xl px-4 pb-28 pt-4 sm:px-6 sm:pt-5 md:pb-10">{children}</main>
         </div>
 
         <MobileGlassDock
           pendingDraftCount={pendingDraftCount}
           missingMrpCount={missingMrpCount}
         />
+
+        {/* Mobile Shop Menu Bottom Sheet (replaces crowded header icons) */}
+        {mobileMenuOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/55 backdrop-blur-sm md:hidden"
+            onClick={() => setMobileMenuOpen(false)}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="w-full rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-8 shadow-2xl"
+            >
+              <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <TradeFlowLogo variant="icon" theme="light" size={32} />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-extrabold text-slate-950">
+                      {client.business_name}
+                    </p>
+                    <p className="truncate text-xs text-slate-500">
+                      {staff.name} • {staff.role}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-600"
+                  aria-label="Close menu"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                <Link
+                  href="/settings"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex min-h-[48px] items-center justify-between rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-sm font-semibold text-slate-900"
+                >
+                  <span className="flex items-center gap-3">
+                    <FileSpreadsheet className="h-4 w-4 text-indigo-600" />
+                    Bill &amp; DC Templates
+                  </span>
+                  <span className="text-xs text-slate-400">Logo &amp; Series →</span>
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleExportTally();
+                  }}
+                  className="flex min-h-[48px] w-full items-center justify-between rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-left text-sm font-semibold text-slate-900"
+                >
+                  <span className="flex items-center gap-3">
+                    <Download className="h-4 w-4 text-emerald-600" />
+                    Export Tally CSV
+                  </span>
+                  <span className="text-xs text-slate-400">Download</span>
+                </button>
+
+                <div className="flex min-h-[56px] items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                      <ShieldAlert
+                        className={`h-4 w-4 shrink-0 ${
+                          client.einvoice_required ? 'text-amber-600' : 'text-emerald-600'
+                        }`}
+                      />
+                      Turnover &gt; ₹5 Crore
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      {client.einvoice_required
+                        ? 'ON — B2B GSTIN orders locked to DC Only'
+                        : 'OFF — DC + GST Invoice enabled'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={client.einvoice_required}
+                    onClick={toggleEinvoiceRequired}
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                      client.einvoice_required ? 'bg-amber-500' : 'bg-slate-300'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
+                        client.einvoice_required ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleSignOut();
+                  }}
+                  className="mt-2 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-700"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Sign Out
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <CommandPalette
           open={paletteOpen}

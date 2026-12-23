@@ -1,0 +1,139 @@
+'use client';
+
+import { X, CheckCircle2, Share2, Truck, Printer, Lock } from 'lucide-react';
+import { formatINR } from '@/lib/format';
+
+export interface ShareSheetPayload {
+  docNumber: string;
+  partyName: string;
+  totalAmount: number;
+  issueMode: 'challan' | 'invoice' | 'both';
+  pdfUrl: string | null;
+  hasHiddenCommission?: boolean;
+}
+
+interface DualPdfShareModalProps {
+  payload: ShareSheetPayload | null;
+  onClose: () => void;
+}
+
+export function DualPdfShareModal({ payload, onClose }: DualPdfShareModalProps) {
+  if (!payload) return null;
+
+  const shareDocument = async (label: string) => {
+    const text = `${label} (${payload.docNumber}) for ${payload.partyName} — ${formatINR(
+      payload.totalAmount,
+      true
+    )}${payload.pdfUrl ? `\nPDF: ${payload.pdfUrl}` : ''}`;
+
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        await navigator.share({
+          title: `${label} ${payload.docNumber}`,
+          text,
+          url: payload.pdfUrl || undefined,
+        });
+        return;
+      } catch {
+        // Fallback to WhatsApp URL if user dismissed native share
+      }
+    }
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="w-full max-w-md rounded-t-3xl border border-slate-200/80 bg-white p-6 shadow-2xl sm:rounded-3xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+              <CheckCircle2 className="h-6 w-6" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-slate-900">Order Approved &amp; Dispatched</h2>
+              <p className="tabular-nums text-xs text-slate-500">
+                {payload.docNumber} • {payload.partyName} • {formatINR(payload.totalAmount, true)}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl p-1 text-slate-400 hover:bg-slate-100"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {payload.issueMode === 'both' ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-[11px] font-semibold text-indigo-700">
+              2 PDFs generated • Inventory deducted once
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-semibold text-emerald-700">
+              Stock deducted atomically • Ready to share
+            </span>
+          )}
+
+          {payload.hasHiddenCommission && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#0B1221] px-3 py-1 text-[11px] font-semibold text-amber-300">
+              <Lock className="h-3 w-3" /> Referral commission hidden
+            </span>
+          )}
+        </div>
+
+        <div className="mt-5 space-y-2.5">
+          {(payload.issueMode === 'invoice' || payload.issueMode === 'both') && (
+            <button
+              type="button"
+              onClick={() => shareDocument('GST Tax Invoice')}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 py-3 text-sm font-semibold text-white shadow-md shadow-emerald-600/20 transition hover:bg-emerald-700"
+            >
+              <Share2 className="h-4 w-4" />
+              Share GST Bill on WhatsApp (Buyer)
+            </button>
+          )}
+
+          {(payload.issueMode === 'challan' || payload.issueMode === 'both') && (
+            <button
+              type="button"
+              onClick={() => shareDocument('Delivery Challan')}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#0B1221] py-3 text-sm font-semibold text-white shadow-md transition hover:bg-slate-900"
+            >
+              <Truck className="h-4 w-4 text-amber-300" />
+              Share Delivery Challan (Tempo / Godown)
+            </button>
+          )}
+
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                if (payload.pdfUrl) window.open(payload.pdfUrl, '_blank', 'noopener');
+              }}
+              disabled={!payload.pdfUrl}
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              Download / Print
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl border border-slate-200 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

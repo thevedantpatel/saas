@@ -1,11 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import { PackagePlus, FileUp, Grid3X3, Boxes, ChevronDown, ChevronUp, Plus } from 'lucide-react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Search, FileUp, Plus, X, Lock } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
+import { formatINR } from '@/lib/format';
 import { useStaff } from '@/components/AuthGate';
+import { useToast } from '@/components/ui/ToastContext';
 import { ClientItem, MasterCatalogItem } from '@/lib/types';
+import { MaterialSwatch } from '@/components/ui/MaterialSwatch';
+import { AddSkuModal } from '@/components/modals/AddSkuModal';
 
 interface ParsedBillItem {
   brand: string;
@@ -17,41 +22,27 @@ interface ParsedBillItem {
   base_uom: string;
 }
 
-export default function StockPage() {
-  const { staff } = useStaff();
-  const [tab, setTab] = useState<'list' | 'add' | 'grid' | 'pdf'>('list');
+function StockPageContent() {
+  const searchParams = useSearchParams();
+  const { staff, refreshShellCounts } = useStaff();
+  const { showToast } = useToast();
+
   const [items, setItems] = useState<ClientItem[]>([]);
   const [masterCatalog, setMasterCatalog] = useState<MasterCatalogItem[]>([]);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<string>(searchParams.get('filter') || 'all');
+  const [query, setQuery] = useState<string>(searchParams.get('q') || '');
+  const [inlineMrp, setInlineMrp] = useState<Record<string, string>>({});
+  const mrpRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
-  // 2-Layer Add SKU state
-  const [itemName, setItemName] = useState('');
-  const [category, setCategory] = useState('plywood');
-  const [brand, setBrand] = useState('');
-  const [baseUom, setBaseUom] = useState('sheet');
-  const [trackShade, setTrackShade] = useState(false);
-  const [aliases, setAliases] = useState('');
-  const [showLayer2, setShowLayer2] = useState(false);
-  const [hsnCode, setHsnCode] = useState('');
-  const [gstRate, setGstRate] = useState('18');
-  const [mrp, setMrp] = useState('');
-  const [msp, setMsp] = useState('');
-  const [defaultRack, setDefaultRack] = useState('');
-  const [tallyName, setTallyName] = useState('');
-  const [initialQty, setInitialQty] = useState('');
-  const [initialShade, setInitialShade] = useState('DEFAULT');
-
-  // Stock-In modal state
+  // Modals
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [pdfModalOpen, setPdfModalOpen] = useState(false);
   const [stockInItem, setStockInItem] = useState<ClientItem | null>(null);
   const [stockInQty, setStockInQty] = useState('10');
   const [stockInShade, setStockInShade] = useState('DEFAULT');
   const [stockInRack, setStockInRack] = useState('');
 
-  // Quick MRP Grid edits
-  const [mrpEdits, setMrpEdits] = useState<Record<string, { mrp: string; msp: string }>>({});
-
-  // Purchase Bill PDF scanner state
+  // Purchase Bill Scanner
   const [billFile, setBillFile] = useState<File | null>(null);
   const [billText, setBillText] = useState('');
   const [scanning, setScanning] = useState(false);
@@ -61,7 +52,6 @@ export default function StockPage() {
   const loadData = useCallback(async () => {
     const supabase = getSupabaseBrowser();
     if (!supabase) return;
-    setLoading(true);
     const [{ data: ci }, { data: mc }] = await Promise.all([
       supabase
         .from('client_items')
@@ -72,93 +62,65 @@ export default function StockPage() {
       supabase.from('master_catalog').select('*').order('brand', { ascending: true }),
     ]);
 
-    const list = (ci || []) as ClientItem[];
-    setItems(list);
+    setItems((ci || []) as ClientItem[]);
     setMasterCatalog((mc || []) as MasterCatalogItem[]);
-
-    const initialGrid: Record<string, { mrp: string; msp: string }> = {};
-    list.forEach((it) => {
-      initialGrid[it.id] = {
-        mrp: it.mrp != null ? String(it.mrp) : '',
-        msp: it.min_selling_price != null ? String(it.min_selling_price) : '',
-      };
-    });
-    setMrpEdits(initialGrid);
-    setLoading(false);
-  }, [staff.client_id]);
+    await refreshShellCounts();
+  }, [staff.client_id, refreshShellCounts]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  const applyMasterTemplate = (m: MasterCatalogItem) => {
-    setItemName(m.item_name);
-    setCategory(m.category);
-    setBrand(m.brand);
-    setBaseUom(m.base_uom);
-    setHsnCode(m.hsn_code || '');
-    setGstRate(String(m.gst_rate ?? 18));
-    setTrackShade(m.category === 'tiles' || m.category === 'laminates');
-  };
+  const missingMrpCount = useMemo(() => items.filter((i) => i.mrp === null).length, [items]);
+  const lowStockCount = useMemo(
+    () =>
+      items.filter((i) => {
+        const avail = (i.item_batches || []).reduce((s, b) => s + Number(b.qty_available), 0);
+        return avail <= Math.max(5, Number(i.min_stock_alert || 0));
+      }).length,
+    [items]
+  );
 
-  const handleAddSku = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const filteredItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return items.filter((it) => {
+      const avail = (it.item_batches || []).reduce((s, b) => s + Number(b.qty_available), 0);
+      if (filter === 'missing_mrp' && it.mrp !== null) return false;
+      if (filter === 'low_stock' && avail > Math.max(5, Number(it.min_stock_alert || 0))) return false;
+      if (!['all', 'missing_mrp', 'low_stock'].includes(filter) && it.category.toLowerCase() !== filter) {
+        return false;
+      }
+      if (!q) return true;
+      const aliasHit = (it.ai_aliases || []).some((a) => a.toLowerCase().includes(q));
+      return (
+        it.item_name.toLowerCase().includes(q) ||
+        (it.brand || '').toLowerCase().includes(q) ||
+        it.category.toLowerCase().includes(q) ||
+        aliasHit
+      );
+    });
+  }, [items, filter, query]);
+
+  const handleSaveInlineMrp = async (itemId: string) => {
+    const val = Number(inlineMrp[itemId]);
+    if (!val || val <= 0) return;
     const supabase = getSupabaseBrowser();
-    if (!supabase || !itemName.trim()) return;
-    setStatusMsg(null);
+    if (!supabase) return;
 
-    const aliasList = aliases
-      .split(',')
-      .map((a) => a.trim())
-      .filter(Boolean);
-
-    const { data: created, error } = await supabase
-      .from('client_items')
-      .insert({
-        client_id: staff.client_id,
-        item_name: itemName.trim(),
-        category,
-        brand: brand.trim() || null,
-        base_uom: baseUom.trim() || 'unit',
-        track_batch_shade: trackShade,
-        ai_aliases: aliasList,
-        hsn_code: hsnCode.trim() || null,
-        gst_rate: Number(gstRate) || 18,
-        mrp: mrp ? Number(mrp) : null,
-        min_selling_price: msp ? Number(msp) : null,
-        default_rack: defaultRack.trim() || null,
-        tally_item_name: tallyName.trim() || null,
-      })
-      .select('id')
-      .single();
-
-    if (error || !created) {
-      setStatusMsg(`Error: ${error?.message || 'Failed to add SKU'}`);
+    const { error } = await supabase.from('client_items').update({ mrp: val }).eq('id', itemId);
+    if (error) {
+      showToast(error.message, 'error');
       return;
     }
 
-    if (Number(initialQty) > 0) {
-      await apiFetch('/stock/in', {
-        method: 'POST',
-        body: JSON.stringify({
-          item_id: created.id,
-          batch_shade_code: trackShade ? initialShade.trim() || 'DEFAULT' : 'DEFAULT',
-          rack_location: defaultRack.trim() || undefined,
-          qty: Number(initialQty),
-          note: 'Opening stock',
-        }),
-      });
+    // Move focus to next missing MRP input
+    const remainingMissing = filteredItems.filter((i) => i.mrp === null && i.id !== itemId);
+    if (remainingMissing.length > 0) {
+      mrpRefs.current[remainingMissing[0].id]?.focus();
     }
 
-    setItemName('');
-    setBrand('');
-    setAliases('');
-    setMrp('');
-    setMsp('');
-    setInitialQty('');
-    setStatusMsg('SKU saved successfully!');
+    showToast(`MRP saved (${formatINR(val)})`, 'success');
     await loadData();
-    setTab('list');
   };
 
   const handleStockInSubmit = async (e: React.FormEvent) => {
@@ -178,52 +140,31 @@ export default function StockPage() {
         }),
       });
       setStockInItem(null);
-      setStatusMsg('Stock updated & logged in stock_ledger.');
+      showToast('Stock added & logged in ledger', 'success');
       await loadData();
     } catch (err) {
-      setStatusMsg(`Error: ${err instanceof Error ? err.message : 'Stock-In failed'}`);
+      showToast(err instanceof Error ? err.message : 'Stock-In failed', 'error');
     }
-  };
-
-  const handleSaveMrpGrid = async () => {
-    const supabase = getSupabaseBrowser();
-    if (!supabase) return;
-    setStatusMsg('Saving MRP grid...');
-    for (const item of items) {
-      const edit = mrpEdits[item.id];
-      if (!edit) continue;
-      const nextMrp = edit.mrp !== '' ? Number(edit.mrp) : null;
-      const nextMsp = edit.msp !== '' ? Number(edit.msp) : null;
-      if (nextMrp !== item.mrp || nextMsp !== item.min_selling_price) {
-        await supabase
-          .from('client_items')
-          .update({ mrp: nextMrp, min_selling_price: nextMsp })
-          .eq('id', item.id);
-      }
-    }
-    setStatusMsg('Quick MRP Grid saved!');
-    await loadData();
   };
 
   const handleScanBill = async (e: React.FormEvent) => {
     e.preventDefault();
     setScanning(true);
-    setStatusMsg(null);
     try {
       const fd = new FormData();
       if (billFile) fd.append('file', billFile);
       if (billText.trim()) fd.append('raw_text', billText.trim());
-      const res = await apiFetch<{ ok: boolean; parsed: { supplier_name: string; items: ParsedBillItem[] } }>(
-        '/stock/parse-bill',
-        { method: 'POST', body: fd }
-      );
+      const res = await apiFetch<{
+        ok: boolean;
+        parsed: { supplier_name: string; items: ParsedBillItem[] };
+      }>('/stock/parse-bill', { method: 'POST', body: fd });
       setSupplierName(res.parsed.supplier_name || '');
       setScannedItems(res.parsed.items || []);
       if (!res.parsed.items?.length) {
-        setStatusMsg('No items extracted — check PDF text or Groq API key in Railway.');
+        showToast('No items extracted — check PDF text or Groq API key', 'warning');
       }
     } catch (err) {
-      setStatusMsg(`Scan error: ${err instanceof Error ? err.message : 'Failed'}`);
+      showToast(err instanceof Error ? err.message : 'Scan failed', 'error');
     } finally {
       setScanning(false);
     }
@@ -232,7 +173,6 @@ export default function StockPage() {
   const handleImportScanned = async () => {
     const supabase = getSupabaseBrowser();
     if (!supabase || scannedItems.length === 0) return;
-    setStatusMsg('Importing items (MRP left blank intentionally)...');
 
     for (const row of scannedItems) {
       const { data: created } = await supabase
@@ -244,7 +184,7 @@ export default function StockPage() {
           category: row.category || 'plywood',
           hsn_code: row.hsn_code || null,
           gst_rate: row.gst_rate || 18,
-          mrp: null, // Strictly blank on PDF import; filled via Quick MRP Grid
+          mrp: null, // Strictly blank on PDF import
           base_uom: row.base_uom || 'unit',
           track_batch_shade: row.category === 'tiles' || row.category === 'laminates',
         })
@@ -267,77 +207,196 @@ export default function StockPage() {
     setScannedItems([]);
     setBillFile(null);
     setBillText('');
-    setStatusMsg('Imported! Now fill selling MRPs in the MRP Grid tab.');
+    setPdfModalOpen(false);
+    setFilter('missing_mrp');
+    showToast('Imported! Fill MRPs inline below (press Enter to jump)', 'warning');
     await loadData();
-    setTab('grid');
   };
+
+  const pills = [
+    { id: 'all', label: `All (${items.length})` },
+    { id: 'missing_mrp', label: `Missing MRP (${missingMrpCount})`, amber: missingMrpCount > 0 },
+    { id: 'low_stock', label: `Low Stock (${lowStockCount})` },
+    { id: 'tiles', label: 'Tiles' },
+    { id: 'plywood', label: 'Plywood' },
+    { id: 'glue', label: 'Glue' },
+    { id: 'laminates', label: 'Laminates' },
+    { id: 'doors', label: 'Doors' },
+    { id: 'tapes', label: 'Tapes' },
+  ];
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-base font-semibold text-slate-900">Stock &amp; MRP Grid</h2>
-        <p className="text-xs text-slate-500">
-          Shade/Batch locking, 2-Layer SKU setup &amp; price-free Purchase Bill PDF import.
-        </p>
-      </div>
-
-      {statusMsg && (
-        <div className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800">
-          {statusMsg}
+      {/* Top Filter Pills & Right Actions */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex gap-1.5 overflow-x-auto pb-1">
+          {pills.map((p) => {
+            const active = filter === p.id;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => setFilter(p.id)}
+                className={`tabular-nums shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                  active
+                    ? 'border-[#0B1221] bg-[#0B1221] text-white shadow-sm'
+                    : p.amber
+                      ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                      : 'border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                {p.label}
+              </button>
+            );
+          })}
         </div>
-      )}
 
-      <div className="grid grid-cols-4 gap-1 rounded-xl bg-slate-200/70 p-1">
-        {[
-          { id: 'list', label: 'Stock', icon: Boxes },
-          { id: 'add', label: '+ SKU', icon: PackagePlus },
-          { id: 'grid', label: 'MRP Grid', icon: Grid3X3 },
-          { id: 'pdf', label: 'Bill PDF', icon: FileUp },
-        ].map(({ id, label, icon: Icon }) => (
+        <div className="flex shrink-0 items-center gap-2">
           <button
-            key={id}
             type="button"
-            onClick={() => setTab(id as typeof tab)}
-            className={`flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11px] font-medium ${
-              tab === id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-            }`}
+            onClick={() => setPdfModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
           >
-            <Icon className="h-3.5 w-3.5" /> {label}
+            <FileUp className="h-3.5 w-3.5 text-indigo-600" />
+            Scan Bill PDF
           </button>
-        ))}
+          <button
+            type="button"
+            onClick={() => setAddModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-indigo-600/25 hover:from-indigo-700 hover:to-blue-700"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add SKU
+          </button>
+        </div>
       </div>
 
-      {tab === 'list' && (
-        <div className="space-y-2.5">
-          {loading ? (
-            <p className="text-xs text-slate-500">Loading stock...</p>
-          ) : items.length === 0 ? (
-            <div className="rounded-xl border border-slate-200 bg-white p-5 text-center">
-              <p className="text-sm font-medium text-slate-800">No SKUs added yet</p>
-              <p className="mt-1 text-xs text-slate-500">
-                Tap <strong>+ SKU</strong> to pick from 20 Nagpur templates or scan a Purchase Bill.
-              </p>
-            </div>
-          ) : (
-            items.map((it) => {
-              const totalAvail = (it.item_batches || []).reduce(
-                (acc, b) => acc + Number(b.qty_available),
+      {/* Search Bar */}
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search by brand, SKU name, or carpenter slang (e.g. balti, 18mm sainik)..."
+          className="w-full rounded-2xl border border-slate-200/80 bg-white py-2.5 pl-11 pr-4 text-sm shadow-[0_1px_3px_rgba(15,23,42,0.04)] focus:border-indigo-500 focus:outline-none"
+        />
+      </div>
+
+      {/* Material Swatch Precision List */}
+      <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        {filteredItems.length === 0 ? (
+          <div className="p-10 text-center text-xs text-slate-500">
+            No SKUs match this filter. Tap <strong>+ Add SKU</strong> or <strong>Scan Bill PDF</strong>.
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {filteredItems.map((it) => {
+              const avail = (it.item_batches || []).reduce(
+                (s, b) => s + Number(b.qty_available),
                 0
               );
-              const totalDamaged = (it.item_batches || []).reduce(
-                (acc, b) => acc + Number(b.qty_damaged),
+              const damaged = (it.item_batches || []).reduce(
+                (s, b) => s + Number(b.qty_damaged),
                 0
               );
+              const isMissingMrp = it.mrp === null;
+
               return (
-                <div key={it.id} className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">{it.item_name}</p>
-                      <p className="text-[11px] text-slate-500">
-                        {it.brand || it.category} • MRP:{' '}
-                        {it.mrp != null ? `₹${it.mrp}` : <span className="text-amber-600">Blank</span>}
+                <div
+                  key={it.id}
+                  className={`flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between ${
+                    isMissingMrp ? 'bg-amber-50/35' : ''
+                  }`}
+                >
+                  <div className="flex min-w-0 items-start gap-3">
+                    <MaterialSwatch category={it.category} />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="truncate text-sm font-bold text-slate-900">{it.item_name}</p>
+                        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold capitalize text-slate-600">
+                          {it.category}
+                        </span>
+                        {it.track_batch_shade && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
+                            <Lock className="h-2.5 w-2.5" /> Shade Lock
+                          </span>
+                        )}
+                      </div>
+                      <p className="tabular-nums mt-0.5 text-xs text-slate-500">
+                        {it.brand || 'Generic'}
+                        {it.hsn_code ? ` • HSN ${it.hsn_code}` : ''} • GST {it.gst_rate}%
+                        {it.default_rack ? ` • Rack ${it.default_rack}` : ''}
                       </p>
+                      {(it.ai_aliases || []).length > 0 && (
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {(it.ai_aliases || []).map((alias) => (
+                            <span
+                              key={alias}
+                              className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-600"
+                            >
+                              {alias}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
+                  </div>
+
+                  {/* Right Side: Live Stock + Inline Quick MRP */}
+                  <div className="flex flex-wrap items-center justify-end gap-2.5">
+                    <div className="tabular-nums text-right">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                          avail > 5
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : 'bg-amber-50 text-amber-800'
+                        }`}
+                      >
+                        {avail} {it.base_uom}
+                      </span>
+                      {damaged > 0 && (
+                        <p className="mt-0.5 text-[10px] font-semibold text-rose-600">
+                          {damaged} damaged
+                        </p>
+                      )}
+                    </div>
+
+                    {isMissingMrp ? (
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          ref={(el) => {
+                            mrpRefs.current[it.id] = el;
+                          }}
+                          type="number"
+                          min={1}
+                          value={inlineMrp[it.id] ?? ''}
+                          onChange={(e) =>
+                            setInlineMrp((prev) => ({ ...prev, [it.id]: e.target.value }))
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleSaveInlineMrp(it.id);
+                            }
+                          }}
+                          placeholder="MRP ₹"
+                          className="tabular-nums w-24 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-right text-xs font-bold text-amber-950 placeholder:text-amber-600/70 focus:border-amber-500 focus:bg-white focus:outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleSaveInlineMrp(it.id)}
+                          className="rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700"
+                        >
+                          Save
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="tabular-nums min-w-[78px] text-right">
+                        <p className="text-sm font-extrabold text-slate-900">{formatINR(it.mrp)}</p>
+                        <p className="text-[10px] text-slate-400">per {it.base_uom}</p>
+                      </div>
+                    )}
+
                     <button
                       type="button"
                       onClick={() => {
@@ -345,311 +404,49 @@ export default function StockPage() {
                         setStockInShade(it.track_batch_shade ? '' : 'DEFAULT');
                         setStockInRack(it.default_rack || '');
                       }}
-                      className="flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-white"
+                      className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                     >
-                      <Plus className="h-3 w-3" /> In
+                      + In
                     </button>
-                  </div>
-
-                  <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
-                    <span className="rounded bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700">
-                      Avail: {totalAvail} {it.base_uom}
-                    </span>
-                    {totalDamaged > 0 && (
-                      <span className="rounded bg-rose-50 px-2 py-0.5 font-medium text-rose-700">
-                        Damaged: {totalDamaged}
-                      </span>
-                    )}
-                    {(it.item_batches || []).map((b) => (
-                      <span key={b.id} className="rounded bg-slate-100 px-2 py-0.5 text-slate-600">
-                        {b.batch_shade_code}: {b.qty_available}
-                      </span>
-                    ))}
                   </div>
                 </div>
               );
-            })
-          )}
-        </div>
-      )}
-
-      {tab === 'add' && (
-        <form onSubmit={handleAddSku} className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          {masterCatalog.length > 0 && (
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600">
-                Quick-Fill from Nagpur Master Catalog
-              </label>
-              <select
-                defaultValue=""
-                onChange={(e) => {
-                  const found = masterCatalog.find((m) => m.id === e.target.value);
-                  if (found) applyMasterTemplate(found);
-                }}
-                className="w-full rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs"
-              >
-                <option value="">-- Pick a Nagpur SKU template (optional) --</option>
-                {masterCatalog.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.brand} — {m.item_name} ({m.base_uom})
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <p className="text-xs font-semibold text-slate-700">Layer 1: Fast Essentials (&lt;15 sec)</p>
-          <input
-            required
-            value={itemName}
-            onChange={(e) => setItemName(e.target.value)}
-            placeholder="Item name (e.g. Sainik 710 Marine 18mm 8x4)"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-          <div className="grid grid-cols-3 gap-2">
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="rounded-lg border border-slate-300 px-2 py-2 text-xs"
-            >
-              {['plywood', 'tiles', 'laminates', 'doors', 'glue', 'tapes'].map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-            <input
-              value={brand}
-              onChange={(e) => setBrand(e.target.value)}
-              placeholder="Brand"
-              className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
-            />
-            <input
-              required
-              value={baseUom}
-              onChange={(e) => setBaseUom(e.target.value)}
-              placeholder="UOM (sheet)"
-              className="rounded-lg border border-slate-300 px-2.5 py-2 text-xs"
-            />
+            })}
           </div>
+        )}
+      </div>
 
-          <input
-            value={aliases}
-            onChange={(e) => setAliases(e.target.value)}
-            placeholder="WhatsApp AI aliases (comma-separated: century 18mm, sainik 18)"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
-          />
+      {/* Add SKU 2-Layer Modal */}
+      <AddSkuModal
+        open={addModalOpen}
+        onClose={() => setAddModalOpen(false)}
+        masterCatalog={masterCatalog}
+        onSaved={loadData}
+      />
 
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              type="number"
-              min={0}
-              value={initialQty}
-              onChange={(e) => setInitialQty(e.target.value)}
-              placeholder="Opening Qty"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-            />
-            <input
-              value={mrp}
-              onChange={(e) => setMrp(e.target.value)}
-              type="number"
-              min={0}
-              placeholder="MRP (Rs)"
-              className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
-            />
-          </div>
-
-          <label className="flex items-center gap-2 text-xs text-slate-700">
-            <input
-              type="checkbox"
-              checked={trackShade}
-              onChange={(e) => setTrackShade(e.target.checked)}
-              className="rounded"
-            />
-            Lock by Batch / Shade code (tiles &amp; laminates)
-          </label>
-          {trackShade && (
-            <input
-              value={initialShade}
-              onChange={(e) => setInitialShade(e.target.value)}
-              placeholder="Opening Shade/Batch code (e.g. A2-2026)"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
-            />
-          )}
-
-          <button
-            type="button"
-            onClick={() => setShowLayer2(!showLayer2)}
-            className="flex w-full items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600"
-          >
-            <span>Layer 2: HSN, GST, MSP Floor &amp; Tally Name</span>
-            {showLayer2 ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-          </button>
-
-          {showLayer2 && (
-            <div className="space-y-2 rounded-lg border border-slate-100 bg-slate-50 p-3">
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  value={hsnCode}
-                  onChange={(e) => setHsnCode(e.target.value)}
-                  placeholder="HSN"
-                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                />
-                <input
-                  value={gstRate}
-                  onChange={(e) => setGstRate(e.target.value)}
-                  type="number"
-                  placeholder="GST %"
-                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                />
-                <input
-                  value={msp}
-                  onChange={(e) => setMsp(e.target.value)}
-                  type="number"
-                  placeholder="MSP Floor"
-                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  value={defaultRack}
-                  onChange={(e) => setDefaultRack(e.target.value)}
-                  placeholder="Rack (e.g. Godown-B2)"
-                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                />
-                <input
-                  value={tallyName}
-                  onChange={(e) => setTallyName(e.target.value)}
-                  placeholder="Tally Item Name"
-                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
-                />
-              </div>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            className="w-full rounded-lg bg-slate-900 py-2.5 text-sm font-medium text-white"
-          >
-            Save SKU
-          </button>
-        </form>
-      )}
-
-      {tab === 'grid' && (
-        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-700">Inline MRP &amp; MSP Floor Grid</p>
-            <button
-              type="button"
-              onClick={handleSaveMrpGrid}
-              className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white"
-            >
-              Save All
-            </button>
-          </div>
-          {items.length === 0 ? (
-            <p className="text-xs text-slate-500">Add SKUs first to edit MRPs.</p>
-          ) : (
-            <div className="space-y-2">
-              {items.map((it) => (
-                <div
-                  key={it.id}
-                  className="grid grid-cols-12 items-center gap-1.5 border-b border-slate-100 pb-2 text-xs"
-                >
-                  <div className="col-span-6 truncate font-medium text-slate-800">{it.item_name}</div>
-                  <input
-                    type="number"
-                    placeholder="MRP"
-                    value={mrpEdits[it.id]?.mrp ?? ''}
-                    onChange={(e) =>
-                      setMrpEdits((prev) => ({
-                        ...prev,
-                        [it.id]: { ...prev[it.id], mrp: e.target.value },
-                      }))
-                    }
-                    className={`col-span-3 rounded border px-2 py-1 text-xs ${
-                      !mrpEdits[it.id]?.mrp ? 'border-amber-400 bg-amber-50' : 'border-slate-300'
-                    }`}
-                  />
-                  <input
-                    type="number"
-                    placeholder="MSP"
-                    value={mrpEdits[it.id]?.msp ?? ''}
-                    onChange={(e) =>
-                      setMrpEdits((prev) => ({
-                        ...prev,
-                        [it.id]: { ...prev[it.id], msp: e.target.value },
-                      }))
-                    }
-                    className="col-span-3 rounded border border-slate-300 px-2 py-1 text-xs"
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {tab === 'pdf' && (
-        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <form onSubmit={handleScanBill} className="space-y-3">
-            <p className="text-xs text-slate-600">
-              Upload supplier Purchase Bill PDF (or paste bill lines). AI extracts items, HSN &amp;
-              qty only — <strong>strictly ignores purchase prices</strong>.
-            </p>
-            <input
-              type="file"
-              accept="application/pdf"
-              onChange={(e) => setBillFile(e.target.files?.[0] || null)}
-              className="w-full text-xs text-slate-600"
-            />
-            <textarea
-              rows={3}
-              value={billText}
-              onChange={(e) => setBillText(e.target.value)}
-              placeholder="Or paste purchase bill text here to test..."
-              className="w-full rounded-lg border border-slate-300 p-2 text-xs"
-            />
-            <button
-              type="submit"
-              disabled={scanning || (!billFile && !billText.trim())}
-              className="w-full rounded-lg bg-slate-900 py-2 text-xs font-medium text-white disabled:opacity-50"
-            >
-              {scanning ? 'Scanning with AI...' : 'Scan Purchase Bill'}
-            </button>
-          </form>
-
-          {scannedItems.length > 0 && (
-            <div className="space-y-2 border-t border-slate-200 pt-3">
-              <p className="text-xs font-semibold text-emerald-700">
-                Extracted {scannedItems.length} items from {supplierName || 'Supplier'} (Zero prices):
-              </p>
-              {scannedItems.map((row, idx) => (
-                <div key={idx} className="rounded-lg bg-slate-50 p-2 text-xs">
-                  <strong>{row.brand}</strong> {row.item_name} — {row.qty} {row.base_uom} (HSN{' '}
-                  {row.hsn_code || 'N/A'}, GST {row.gst_rate}%)
-                </div>
-              ))}
-              <button
-                type="button"
-                onClick={handleImportScanned}
-                className="w-full rounded-lg bg-emerald-600 py-2 text-xs font-medium text-white"
-              >
-                Import All to Stock &amp; Fill MRPs
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
+      {/* Stock-In Slide-Up Modal */}
       {stockInItem && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40">
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setStockInItem(null)}
+        >
           <form
             onSubmit={handleStockInSubmit}
-            className="w-full max-w-md space-y-3 rounded-t-2xl bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md space-y-3 rounded-t-3xl border border-slate-200/80 bg-white p-5 shadow-2xl sm:rounded-3xl"
           >
-            <h3 className="text-sm font-semibold text-slate-900">Stock-In: {stockInItem.item_name}</h3>
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900">
+                Stock-In: {stockInItem.item_name}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setStockInItem(null)}
+                className="rounded-xl p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
             <input
               type="number"
               required
@@ -658,41 +455,112 @@ export default function StockPage() {
               value={stockInQty}
               onChange={(e) => setStockInQty(e.target.value)}
               placeholder={`Qty (${stockInItem.base_uom})`}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm"
             />
             {stockInItem.track_batch_shade && (
               <input
                 required
                 value={stockInShade}
                 onChange={(e) => setStockInShade(e.target.value)}
-                placeholder="Shade / Batch code (e.g. A2-09)"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                placeholder="Shade / Batch code (e.g. Shade A)"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm"
               />
             )}
             <input
               value={stockInRack}
               onChange={(e) => setStockInRack(e.target.value)}
               placeholder="Rack location (optional)"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm"
             />
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setStockInItem(null)}
-                className="rounded-lg border border-slate-300 py-2 text-xs font-medium text-slate-700"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="rounded-lg bg-slate-900 py-2 text-xs font-medium text-white"
-              >
-                Add Stock
-              </button>
-            </div>
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-600/25"
+            >
+              Add Stock to Ledger
+            </button>
           </form>
         </div>
       )}
+
+      {/* Purchase Bill PDF Scanner Modal */}
+      {pdfModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setPdfModalOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-slate-200/80 bg-white p-5 shadow-2xl sm:rounded-3xl"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">Purchase Bill PDF Scanner</h3>
+                <p className="text-xs text-slate-500">
+                  Extracts items, HSN &amp; qty only — strictly ignores purchase prices.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPdfModalOpen(false)}
+                className="rounded-xl p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleScanBill} className="space-y-3">
+              <input
+                type="file"
+                accept="application/pdf"
+                onChange={(e) => setBillFile(e.target.files?.[0] || null)}
+                className="w-full rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-xs"
+              />
+              <textarea
+                rows={3}
+                value={billText}
+                onChange={(e) => setBillText(e.target.value)}
+                placeholder="Or paste purchase bill text here to test..."
+                className="w-full rounded-xl border border-slate-200 p-3 text-xs focus:border-indigo-500 focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={scanning || (!billFile && !billText.trim())}
+                className="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 py-2.5 text-xs font-bold text-white disabled:opacity-40"
+              >
+                {scanning ? 'Scanning with AI...' : 'Scan Purchase Bill'}
+              </button>
+            </form>
+
+            {scannedItems.length > 0 && (
+              <div className="mt-4 space-y-2 border-t border-slate-100 pt-3">
+                <p className="text-xs font-bold text-emerald-700">
+                  Extracted {scannedItems.length} items from {supplierName || 'Supplier'} (Zero prices):
+                </p>
+                {scannedItems.map((row, idx) => (
+                  <div key={idx} className="rounded-xl bg-slate-50 px-3 py-2 text-xs">
+                    <strong>{row.brand}</strong> {row.item_name} — {row.qty} {row.base_uom}
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={handleImportScanned}
+                  className="w-full rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
+                >
+                  Import &amp; Open Missing MRP Grid
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
+  );
+}
+
+export default function StockPage() {
+  return (
+    <Suspense fallback={<p className="text-xs text-slate-500">Loading stock grid...</p>}>
+      <StockPageContent />
+    </Suspense>
   );
 }

@@ -1,0 +1,522 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  Search,
+  Plus,
+  Minus,
+  ArrowRight,
+  Lock,
+  ShieldAlert,
+  AlertTriangle,
+} from 'lucide-react';
+import { getSupabaseBrowser } from '@/lib/supabase';
+import { apiFetch } from '@/lib/api';
+import { previewLinePricing } from '@/lib/pricing';
+import { formatINR } from '@/lib/format';
+import { useStaff } from '@/components/AuthGate';
+import { useToast } from '@/components/ui/ToastContext';
+import { ClientItem, Party, PartyPricingRule } from '@/lib/types';
+import { MaterialSwatch } from '@/components/ui/MaterialSwatch';
+import { QuickPartyDrawer } from '@/components/modals/QuickPartyDrawer';
+import { DualPdfShareModal, ShareSheetPayload } from '@/components/orders/DualPdfShareModal';
+
+export default function NewOrderPage() {
+  const { staff, client, refreshShellCounts } = useStaff();
+  const { showToast } = useToast();
+
+  const [idempotencyKey, setIdempotencyKey] = useState(() =>
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : 'pending'
+  );
+  const [parties, setParties] = useState<Party[]>([]);
+  const [items, setItems] = useState<ClientItem[]>([]);
+  const [rules, setRules] = useState<PartyPricingRule[]>([]);
+
+  const [partyId, setPartyId] = useState('');
+  const [partyCommissions, setPartyCommissions] = useState<Record<string, number>>({});
+  const [searchQuery, setSearchQuery] = useState('');
+  const [cart, setCart] = useState<Record<string, number>>({});
+  const [issueMode, setIssueMode] = useState<'challan' | 'invoice' | 'both'>('challan');
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [dupWarning, setDupWarning] = useState(false);
+  const [dupConfirmed, setDupConfirmed] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [sharePayload, setSharePayload] = useState<ShareSheetPayload | null>(null);
+
+  const loadMasterData = useCallback(async () => {
+    const supabase = getSupabaseBrowser();
+    if (!supabase) return;
+    const [{ data: p }, { data: ci }] = await Promise.all([
+      supabase
+        .from('parties')
+        .select('*')
+        .eq('client_id', staff.client_id)
+        .eq('is_active', true)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('client_items')
+        .select('*, item_batches(*)')
+        .eq('client_id', staff.client_id)
+        .eq('is_active', true)
+        .order('item_name', { ascending: true }),
+    ]);
+    setParties((p || []) as Party[]);
+    setItems((ci || []) as ClientItem[]);
+  }, [staff.client_id]);
+
+  useEffect(() => {
+    loadMasterData();
+  }, [loadMasterData]);
+
+  useEffect(() => {
+    const loadRules = async () => {
+      if (!partyId) {
+        setRules([]);
+        return;
+      }
+      const supabase = getSupabaseBrowser();
+      if (!supabase) return;
+      const { data } = await supabase
+        .from('party_pricing_rules')
+        .select('*')
+        .eq('client_id', staff.client_id)
+        .eq('party_id', partyId);
+      setRules((data || []) as PartyPricingRule[]);
+    };
+    loadRules();
+  }, [partyId, staff.client_id]);
+
+  const selectedParty = useMemo(
+    () => parties.find((p) => p.id === partyId) || null,
+    [parties, partyId]
+  );
+
+  const einvoiceLocked = Boolean(
+    client.einvoice_required && selectedParty?.gstin && selectedParty.gstin.trim().length > 0
+  );
+  const effectiveMode: 'challan' | 'invoice' | 'both' = einvoiceLocked ? 'challan' : issueMode;
+
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((it) => {
+      const slangHit = (it.ai_aliases || []).some((a) => a.toLowerCase().includes(q));
+      return (
+        it.item_name.toLowerCase().includes(q) ||
+        (it.brand || '').toLowerCase().includes(q) ||
+        it.category.toLowerCase().includes(q) ||
+        slangHit
+      );
+    });
+  }, [items, searchQuery]);
+
+  const cartSummary = useMemo(() => {
+    const entries = Object.entries(cart).filter(([, qty]) => qty > 0);
+    let grandTotal = 0;
+    let totalTaxable = 0;
+    let totalUnits = 0;
+
+    for (const [itemId, qty] of entries) {
+      const sku = items.find((i) => i.id === itemId);
+      if (!sku) continue;
+      const calc = previewLinePricing({
+        item_id: sku.id,
+        brand: sku.brand,
+        category: sku.category,
+        mrp: Number(sku.mrp ?? 0),
+        min_selling_price: sku.min_selling_price,
+        gst_rate: Number(sku.gst_rate ?? 18),
+        qty,
+        party_default_discount_pct: Number(selectedParty?.default_discount_pct ?? 0),
+        party_rules: rules,
+        is_interstate: false,
+      });
+      grandTotal += calc.lineTotal;
+      totalTaxable += calc.taxable;
+      totalUnits += qty;
+    }
+
+    const commPct = selectedParty ? partyCommissions[selectedParty.id] || 0 : 0;
+    const commAmount = Math.round(((totalTaxable * commPct) / 100) * 100) / 100;
+
+    return {
+      lineCount: entries.length,
+      totalUnits,
+      grandTotal: Math.round(grandTotal * 100) / 100,
+      commPct,
+      commAmount,
+    };
+  }, [cart, items, selectedParty, rules, partyCommissions]);
+
+  const updateCart = (itemId: string, delta: number) => {
+    setCart((prev) => {
+      const next = Math.max(0, (prev[itemId] || 0) + delta);
+      if (next === 0) {
+        const copy = { ...prev };
+        delete copy[itemId];
+        return copy;
+      }
+      return { ...prev, [itemId]: next };
+    });
+  };
+
+  const handleIssueOrder = async () => {
+    if (!selectedParty || cartSummary.lineCount === 0) return;
+
+    const linePayload = Object.entries(cart)
+      .filter(([, qty]) => qty > 0)
+      .map(([itemId, qty]) => {
+        const sku = items.find((i) => i.id === itemId)!;
+        const batch = sku.item_batches?.[0] || null;
+        return {
+          item_id: sku.id,
+          batch_id: batch?.id || null,
+          shade_code: batch?.batch_shade_code || null,
+          qty,
+          uom: sku.base_uom,
+        };
+      });
+
+    setSubmitting(true);
+    try {
+      if (!dupConfirmed) {
+        const dupRes = await apiFetch<{ hasDuplicateWarning: boolean }>('/orders/check-duplicate', {
+          method: 'POST',
+          body: JSON.stringify({
+            party_id: selectedParty.id,
+            items: linePayload.map((l) => ({ item_id: l.item_id, qty: l.qty })),
+          }),
+        });
+        if (dupRes.hasDuplicateWarning) {
+          setDupWarning(true);
+          setSubmitting(false);
+          return;
+        }
+      }
+
+      const backendDocType = effectiveMode === 'challan' ? 'challan' : 'invoice';
+      const created = await apiFetch<{ ok: boolean; document: { id: string; total_amount: number } }>(
+        '/orders',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            party_id: selectedParty.id,
+            doc_type: backendDocType,
+            idempotency_key: idempotencyKey,
+            items: linePayload,
+            commissions:
+              cartSummary.commPct > 0
+                ? [
+                    {
+                      beneficiary_party_id: selectedParty.id,
+                      beneficiary_role: 'buyer',
+                      calc_mode: 'pct_taxable',
+                      rate_value: cartSummary.commPct,
+                    },
+                  ]
+                : [],
+          }),
+        }
+      );
+
+      const approved = await apiFetch<{
+        ok: boolean;
+        result: { doc_number: string };
+        pdf_url: string | null;
+      }>('/orders/approve', {
+        method: 'POST',
+        body: JSON.stringify({ document_id: created.document.id }),
+      });
+
+      setSharePayload({
+        docNumber: approved.result?.doc_number || 'DOC',
+        partyName: selectedParty.name,
+        totalAmount: cartSummary.grandTotal || created.document.total_amount,
+        issueMode: effectiveMode,
+        pdfUrl: approved.pdf_url,
+        hasHiddenCommission: cartSummary.commAmount > 0,
+      });
+
+      setCart({});
+      setDupWarning(false);
+      setDupConfirmed(false);
+      setIdempotencyKey(crypto.randomUUID());
+      showToast(`Issued ${approved.result?.doc_number || 'Order'}`, 'success');
+      await loadMasterData();
+      await refreshShellCounts();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Order failed', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-5">
+      {dupWarning && !dupConfirmed && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <div className="flex items-center gap-2 font-semibold">
+            <AlertTriangle className="h-4 w-4 text-amber-600" />
+            <span>Same party, item &amp; qty was billed in the last 30 mins.</span>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setDupWarning(false)}
+              className="rounded-lg border border-amber-300 bg-white px-3 py-1 font-semibold text-amber-800"
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              onClick={() => setDupConfirmed(true)}
+              className="rounded-lg bg-amber-600 px-3 py-1 font-semibold text-white"
+            >
+              Keep Anyway
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Step 1 — Select Buyer */}
+      <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="mb-3 flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Step 1</p>
+            <h2 className="text-sm font-bold text-slate-900">Select Buyer</h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+          >
+            <Plus className="h-3.5 w-3.5" /> Walk-In / Architect
+          </button>
+        </div>
+
+        {parties.length === 0 ? (
+          <p className="text-xs text-slate-500">
+            No parties yet — tap <strong>+ Walk-In / Architect</strong> to create your first buyer.
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {parties.map((p) => {
+              const active = partyId === p.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => {
+                    setPartyId(p.id);
+                    setDupWarning(false);
+                    setDupConfirmed(false);
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition ${
+                    active
+                      ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm'
+                      : 'border-slate-200 bg-slate-50/70 text-slate-700 hover:border-slate-300 hover:bg-white'
+                  }`}
+                >
+                  <span>{p.name}</span>
+                  {p.default_discount_pct > 0 && (
+                    <span
+                      className={`tabular-nums rounded-full px-1.5 py-0.5 text-[10px] ${
+                        active ? 'bg-white/20 text-white' : 'bg-emerald-50 text-emerald-700'
+                      }`}
+                    >
+                      {p.default_discount_pct}% off
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Step 2 — Material Picker */}
+      <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Step 2</p>
+            <h2 className="text-sm font-bold text-slate-900">Material Picker</h2>
+          </div>
+          <div className="relative flex-1 sm:max-w-sm">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder='Search brand, SKU, or slang (e.g. "balti")...'
+              className="w-full rounded-full border border-slate-200 bg-slate-50/70 py-2 pl-10 pr-4 text-xs focus:border-indigo-500 focus:bg-white focus:outline-none"
+            />
+          </div>
+        </div>
+
+        {filteredItems.length === 0 ? (
+          <p className="py-6 text-center text-xs text-slate-500">
+            No matching SKUs. Add stock in the <strong>Stock &amp; MRP Grid</strong> tab.
+          </p>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {filteredItems.map((it) => {
+              const avail = (it.item_batches || []).reduce(
+                (s, b) => s + Number(b.qty_available),
+                0
+              );
+              const qtyInCart = cart[it.id] || 0;
+              const missingMrp = it.mrp === null;
+
+              return (
+                <div
+                  key={it.id}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3.5"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <MaterialSwatch category={it.category} />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-slate-900">{it.item_name}</p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="tabular-nums font-semibold text-slate-700">
+                          {missingMrp ? 'MRP Missing' : `MRP ${formatINR(it.mrp)}`}
+                        </span>
+                        <span className="text-slate-300">•</span>
+                        <span
+                          className={`tabular-nums font-medium ${
+                            avail > 0 ? 'text-emerald-700' : 'text-rose-600'
+                          }`}
+                        >
+                          {avail} {it.base_uom} avail
+                        </span>
+                        {(it.ai_aliases || []).slice(0, 1).map((slang) => (
+                          <span
+                            key={slang}
+                            className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600"
+                          >
+                            &ldquo;{slang}&rdquo;
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="shrink-0">
+                    {missingMrp ? (
+                      <Link
+                        href="/stock?filter=missing_mrp"
+                        className="inline-flex items-center rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800"
+                      >
+                        Set MRP
+                      </Link>
+                    ) : qtyInCart === 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => updateCart(it.id, 1)}
+                        className="rounded-xl border border-slate-200 bg-white px-4 py-1.5 text-xs font-bold text-slate-900 shadow-sm transition hover:border-indigo-500 hover:text-indigo-600"
+                      >
+                        + Add
+                      </button>
+                    ) : (
+                      <div className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50/70 p-1">
+                        <button
+                          type="button"
+                          onClick={() => updateCart(it.id, -1)}
+                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-slate-700 shadow-sm"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="tabular-nums w-8 text-center text-xs font-extrabold text-indigo-900">
+                          {qtyInCart}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => updateCart(it.id, 1)}
+                          className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Step 3 — RazorpayX Midnight Checkout Bar */}
+      <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#0B1221] p-5 text-white shadow-2xl">
+        <div className="pointer-events-none absolute -left-10 -top-10 h-40 w-40 rounded-full bg-indigo-500/20 blur-3xl" />
+
+        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="tabular-nums text-xs text-slate-400">
+              {cartSummary.lineCount} items ({cartSummary.totalUnits} units)
+              {selectedParty
+                ? ` • ${selectedParty.name} (${selectedParty.default_discount_pct}% disc)`
+                : ' • Pick a buyer above'}
+            </p>
+            <p className="tabular-nums mt-1 text-2xl font-extrabold tracking-tight text-white">
+              {formatINR(cartSummary.grandTotal, true)}
+            </p>
+            {cartSummary.commAmount > 0 && (
+              <p className="tabular-nums mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300">
+                <Lock className="h-3 w-3" /> Hidden referral commission:{' '}
+                {formatINR(cartSummary.commAmount)} (off-bill)
+              </p>
+            )}
+            {einvoiceLocked && (
+              <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-300">
+                <ShieldAlert className="h-3.5 w-3.5" /> &gt;₹5 Cr B2B lock active (DC Only)
+              </p>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+            <select
+              value={effectiveMode}
+              onChange={(e) => setIssueMode(e.target.value as 'challan' | 'invoice' | 'both')}
+              className="rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-xs font-semibold text-white focus:outline-none"
+            >
+              <option value="challan" className="text-slate-900">
+                DC Only
+              </option>
+              <option value="invoice" disabled={einvoiceLocked} className="text-slate-900">
+                GST Bill Only {einvoiceLocked ? '(Blocked >₹5Cr)' : ''}
+              </option>
+              <option value="both" disabled={einvoiceLocked} className="text-slate-900">
+                Both (DC + GST Bill)
+              </option>
+            </select>
+
+            <button
+              type="button"
+              disabled={submitting || !selectedParty || cartSummary.lineCount === 0}
+              onClick={handleIssueOrder}
+              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 px-6 py-3 text-sm font-bold text-white shadow-md shadow-indigo-600/30 transition hover:from-indigo-700 hover:to-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {submitting ? 'Issuing...' : 'Issue Order'}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <QuickPartyDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        onCreated={(party, meta) => {
+          setParties((prev) => [party, ...prev]);
+          setPartyId(party.id);
+          if (meta && meta.commissionPct > 0) {
+            setPartyCommissions((prev) => ({ ...prev, [party.id]: meta.commissionPct }));
+          }
+        }}
+      />
+
+      <DualPdfShareModal payload={sharePayload} onClose={() => setSharePayload(null)} />
+    </div>
+  );
+}

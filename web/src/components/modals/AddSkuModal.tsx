@@ -1,0 +1,374 @@
+'use client';
+
+import { useState } from 'react';
+import { X, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
+import { getSupabaseBrowser } from '@/lib/supabase';
+import { apiFetch } from '@/lib/api';
+import { useStaff } from '@/components/AuthGate';
+import { useToast } from '@/components/ui/ToastContext';
+import { MasterCatalogItem } from '@/lib/types';
+
+interface AddSkuModalProps {
+  open: boolean;
+  onClose: () => void;
+  masterCatalog: MasterCatalogItem[];
+  onSaved: () => Promise<void>;
+}
+
+export function AddSkuModal({ open, onClose, masterCatalog, onSaved }: AddSkuModalProps) {
+  const { staff } = useStaff();
+  const { showToast } = useToast();
+
+  // Layer 1 (always visible, 15s)
+  const [category, setCategory] = useState('plywood');
+  const [brand, setBrand] = useState('');
+  const [itemName, setItemName] = useState('');
+  const [openingQty, setOpeningQty] = useState('');
+  const [baseUom, setBaseUom] = useState('sheet');
+  const [mrp, setMrp] = useState('');
+
+  // Layer 2 (collapsed accordion)
+  const [showLayer2, setShowLayer2] = useState(false);
+  const [trackShade, setTrackShade] = useState(false);
+  const [initialShade, setInitialShade] = useState('SHADE-A');
+  const [altUom, setAltUom] = useState('');
+  const [convFactor, setConvFactor] = useState('');
+  const [msp, setMsp] = useState('');
+  const [hsnCode, setHsnCode] = useState('');
+  const [gstRate, setGstRate] = useState('18');
+  const [defaultRack, setDefaultRack] = useState('');
+  const [slangInput, setSlangInput] = useState('');
+  const [slangTags, setSlangTags] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  if (!open) return null;
+
+  const applyTemplate = (m: MasterCatalogItem) => {
+    setCategory(m.category);
+    setBrand(m.brand);
+    setItemName(m.item_name);
+    setBaseUom(m.base_uom);
+    setHsnCode(m.hsn_code || '');
+    setGstRate(String(m.gst_rate ?? 18));
+    setTrackShade(m.category === 'tiles' || m.category === 'laminates');
+  };
+
+  const addSlangTag = () => {
+    const val = slangInput.trim();
+    if (val && !slangTags.includes(val)) {
+      setSlangTags((prev) => [...prev, val]);
+    }
+    setSlangInput('');
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const supabase = getSupabaseBrowser();
+    if (!supabase || !itemName.trim()) return;
+
+    setSaving(true);
+    const { data: created, error } = await supabase
+      .from('client_items')
+      .insert({
+        client_id: staff.client_id,
+        category,
+        brand: brand.trim() || null,
+        item_name: itemName.trim(),
+        base_uom: baseUom.trim() || 'unit',
+        mrp: mrp !== '' ? Number(mrp) : null,
+        track_batch_shade: trackShade,
+        alt_uom: altUom.trim() || null,
+        conversion_factor: convFactor ? Number(convFactor) : null,
+        min_selling_price: msp !== '' ? Number(msp) : null,
+        hsn_code: hsnCode.trim() || null,
+        gst_rate: Number(gstRate) || 18,
+        default_rack: defaultRack.trim() || null,
+        ai_aliases: slangTags,
+      })
+      .select('id')
+      .single();
+
+    if (error || !created) {
+      setSaving(false);
+      showToast(error?.message || 'Could not save SKU', 'error');
+      return;
+    }
+
+    if (Number(openingQty) > 0) {
+      try {
+        await apiFetch('/stock/in', {
+          method: 'POST',
+          body: JSON.stringify({
+            item_id: created.id,
+            batch_shade_code: trackShade ? initialShade.trim() || 'DEFAULT' : 'DEFAULT',
+            rack_location: defaultRack.trim() || undefined,
+            qty: Number(openingQty),
+            note: 'Opening Stock',
+          }),
+        });
+      } catch {
+        // Non-blocking if API not reachable
+      }
+    }
+
+    setSaving(false);
+    showToast(`Added ${itemName.trim()} to inventory`, 'success');
+    setBrand('');
+    setItemName('');
+    setOpeningQty('');
+    setMrp('');
+    setSlangTags([]);
+    await onSaved();
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
+      onClick={onClose}
+    >
+      <div
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-slate-200/80 bg-white p-5 shadow-2xl sm:rounded-3xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-4 flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">Add New SKU</h2>
+            <p className="text-xs text-slate-500">Layer 1 takes &lt;15 seconds • Layer 2 optional</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          {masterCatalog.length > 0 && (
+            <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-3">
+              <label className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-indigo-700">
+                <Sparkles className="h-3.5 w-3.5" /> Quick-Fill from Nagpur Master Catalog
+              </label>
+              <select
+                defaultValue=""
+                onChange={(e) => {
+                  const found = masterCatalog.find((m) => m.id === e.target.value);
+                  if (found) applyTemplate(found);
+                }}
+                className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none"
+              >
+                <option value="">-- Pick a Nagpur SKU template --</option>
+                {masterCatalog.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.brand} — {m.item_name} ({m.base_uom})
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Layer 1 */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">Category</label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm capitalize"
+              >
+                {['tiles', 'plywood', 'laminates', 'doors', 'glue', 'tapes'].map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">Brand</label>
+              <input
+                value={brand}
+                onChange={(e) => setBrand(e.target.value)}
+                placeholder="e.g. CenturyPly"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold text-slate-500">Item Name *</label>
+            <input
+              required
+              value={itemName}
+              onChange={(e) => setItemName(e.target.value)}
+              placeholder="e.g. Sainik 710 Marine 18mm 8x4"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm"
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-2.5">
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">Opening Qty</label>
+              <input
+                type="number"
+                min={0}
+                value={openingQty}
+                onChange={(e) => setOpeningQty(e.target.value)}
+                placeholder="50"
+                className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">Base Unit *</label>
+              <input
+                required
+                value={baseUom}
+                onChange={(e) => setBaseUom(e.target.value)}
+                placeholder="sheet / box"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">MRP (₹)</label>
+              <input
+                type="number"
+                min={0}
+                value={mrp}
+                onChange={(e) => setMrp(e.target.value)}
+                placeholder="2400"
+                className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+
+          {/* Layer 2 Accordion */}
+          <button
+            type="button"
+            onClick={() => setShowLayer2(!showLayer2)}
+            className="flex w-full items-center justify-between rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700"
+          >
+            <span>Layer 2: Shade Lock, Multi-Unit, MSP, Rack &amp; WhatsApp AI Slang</span>
+            {showLayer2 ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </button>
+
+          {showLayer2 && (
+            <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5">
+              <label className="flex items-center justify-between text-xs font-semibold text-slate-700">
+                <span>Enable Shade / Batch Lock (Tiles &amp; Laminates)</span>
+                <input
+                  type="checkbox"
+                  checked={trackShade}
+                  onChange={(e) => setTrackShade(e.target.checked)}
+                  className="h-4 w-4 rounded"
+                />
+              </label>
+              {trackShade && (
+                <input
+                  value={initialShade}
+                  onChange={(e) => setInitialShade(e.target.value)}
+                  placeholder="Opening Shade Code (e.g. Shade A)"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                />
+              )}
+
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  value={altUom}
+                  onChange={(e) => setAltUom(e.target.value)}
+                  placeholder="Alt Unit (e.g. sqft)"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                />
+                <input
+                  type="number"
+                  step="any"
+                  value={convFactor}
+                  onChange={(e) => setConvFactor(e.target.value)}
+                  placeholder="Conv. Factor (e.g. 16)"
+                  className="tabular-nums rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                <input
+                  type="number"
+                  value={msp}
+                  onChange={(e) => setMsp(e.target.value)}
+                  placeholder="MSP Floor ₹"
+                  className="tabular-nums rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                />
+                <input
+                  value={hsnCode}
+                  onChange={(e) => setHsnCode(e.target.value)}
+                  placeholder="HSN Code"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                />
+                <input
+                  value={defaultRack}
+                  onChange={(e) => setDefaultRack(e.target.value)}
+                  placeholder="Rack (B-04)"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                />
+              </div>
+
+              {/* Removable AI Slang Tag Pills */}
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+                  WhatsApp AI Slang Tags (type + press Enter)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    value={slangInput}
+                    onChange={(e) => setSlangInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        addSlangTag();
+                      }
+                    }}
+                    placeholder="e.g. balti, 18mm sainik, white gloss"
+                    className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={addSlangTag}
+                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
+                  >
+                    Add
+                  </button>
+                </div>
+                {slangTags.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {slangTags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700"
+                      >
+                        {tag}
+                        <button
+                          type="button"
+                          onClick={() => setSlangTags((prev) => prev.filter((t) => t !== tag))}
+                          className="text-indigo-400 hover:text-indigo-800"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={saving}
+            className="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-600/25 disabled:opacity-50"
+          >
+            {saving ? 'Saving SKU...' : 'Save SKU'}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}

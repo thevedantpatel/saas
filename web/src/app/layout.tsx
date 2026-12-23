@@ -2,20 +2,31 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Nagpur Interior SaaS',
-  description: 'Mobile-first operations PWA for interior & building material distributors',
+  title: 'TradeFlow — Nagpur Interior Distribution SaaS',
+  description:
+    'Inventory, Shade/Batch Locking, WhatsApp AI Orders, Per-Client MRP Pricing, Delivery Challans & Tally Export',
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#0f172a',
+  themeColor: '#0B1221',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-slate-50 text-slate-900 antialiased">{children}</body>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+          rel="stylesheet"
+        />
+      </head>
+      <body className="min-h-screen bg-[#F6F8FB] font-sans text-slate-900 antialiased">
+        {children}
+      </body>
     </html>
   );
 }

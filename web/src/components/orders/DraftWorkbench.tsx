@@ -1,0 +1,566 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  Sparkles,
+  Plus,
+  Lock,
+  ShieldAlert,
+  MessageSquare,
+} from 'lucide-react';
+import { apiFetch } from '@/lib/api';
+import { previewLinePricing } from '@/lib/pricing';
+import { formatINR, getInitials } from '@/lib/format';
+import { ClientItem, ClientRecord, Party, WhatsAppDraft } from '@/lib/types';
+import { MaterialSwatch } from '@/components/ui/MaterialSwatch';
+import { LivePdfPreviewCard } from '@/components/orders/LivePdfPreviewCard';
+import { ShareSheetPayload } from '@/components/orders/DualPdfShareModal';
+import { useToast } from '@/components/ui/ToastContext';
+
+interface DraftWorkbenchProps {
+  client: ClientRecord;
+  drafts: WhatsAppDraft[];
+  parties: Party[];
+  items: ClientItem[];
+  showPdfPreview: boolean;
+  onOpenQuickParty: (draftId: string) => void;
+  draftPartyMap: Record<string, string>;
+  onSelectParty: (draftId: string, partyId: string) => void;
+  partyCommissionMap: Record<string, number>;
+  onApproved: (payload: ShareSheetPayload) => Promise<void>;
+}
+
+export function DraftWorkbench({
+  client,
+  drafts,
+  parties,
+  items,
+  showPdfPreview,
+  onOpenQuickParty,
+  draftPartyMap,
+  onSelectParty,
+  partyCommissionMap,
+  onApproved,
+}: DraftWorkbenchProps) {
+  const { showToast } = useToast();
+  const [activeDraftId, setActiveDraftId] = useState<string>(drafts[0]?.id || '');
+  const [qtyOverrides, setQtyOverrides] = useState<Record<string, number>>({});
+  const [batchOverrides, setBatchOverrides] = useState<Record<string, string>>({});
+  const [issueMode, setIssueMode] = useState<'challan' | 'invoice' | 'both'>('challan');
+  const [dupWarning, setDupWarning] = useState(false);
+  const [dupDismissed, setDupDismissed] = useState(false);
+  const [approving, setApproving] = useState(false);
+
+  const activeDraft = drafts.find((d) => d.id === activeDraftId) || drafts[0] || null;
+
+  const selectedPartyId = activeDraft ? draftPartyMap[activeDraft.id] || activeDraft.party_id || '' : '';
+  const selectedParty = parties.find((p) => p.id === selectedPartyId) || null;
+  const einvoiceLocked = Boolean(
+    client.einvoice_required && selectedParty?.gstin && selectedParty.gstin.trim().length > 0
+  );
+  const effectiveMode: 'challan' | 'invoice' | 'both' = einvoiceLocked ? 'challan' : issueMode;
+
+  const parsedItems = useMemo(() => {
+    if (!activeDraft) return [];
+    return (activeDraft.parsed_json?.items || []).map((raw, idx) => {
+      const key = `${activeDraft.id}:${idx}`;
+      const sku = items.find((i) => i.id === raw.matched_item_id) || null;
+      const qty = qtyOverrides[key] !== undefined ? qtyOverrides[key] : Number(raw.qty) || 1;
+      const batches = sku?.item_batches || [];
+      const activeBatchId = batchOverrides[key] || batches[0]?.id || '';
+      const activeBatch = batches.find((b) => b.id === activeBatchId) || batches[0] || null;
+      const shadeSplitDanger = Boolean(
+        sku?.track_batch_shade && activeBatch && qty > Number(activeBatch.qty_available)
+      );
+
+      const calc = sku
+        ? previewLinePricing({
+            item_id: sku.id,
+            brand: sku.brand,
+            category: sku.category,
+            mrp: Number(sku.mrp ?? 0),
+            min_selling_price: sku.min_selling_price,
+            gst_rate: Number(sku.gst_rate ?? 18),
+            qty,
+            party_default_discount_pct: Number(selectedParty?.default_discount_pct ?? 0),
+            party_rules: [],
+            is_interstate: false,
+          })
+        : null;
+
+      return {
+        key,
+        raw,
+        sku,
+        qty,
+        batches,
+        activeBatch,
+        shadeSplitDanger,
+        calc,
+      };
+    });
+  }, [activeDraft, items, qtyOverrides, batchOverrides, selectedParty]);
+
+  const totals = useMemo(() => {
+    let taxable = 0;
+    let gst = 0;
+    let grand = 0;
+    for (const row of parsedItems) {
+      if (row.calc) {
+        taxable += row.calc.taxable;
+        gst += row.calc.tax;
+        grand += row.calc.lineTotal;
+      }
+    }
+    const commPct = selectedParty ? partyCommissionMap[selectedParty.id] || 0 : 0;
+    const commAmt = Math.round(((taxable * commPct) / 100) * 100) / 100;
+    return {
+      taxable: Math.round(taxable * 100) / 100,
+      gst: Math.round(gst * 100) / 100,
+      grand: Math.round(grand * 100) / 100,
+      commPct,
+      commAmt,
+    };
+  }, [parsedItems, selectedParty, partyCommissionMap]);
+
+  if (drafts.length === 0) {
+    return (
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-10 text-center shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+          <MessageSquare className="h-6 w-6" />
+        </div>
+        <h3 className="mt-3 text-base font-bold text-slate-900">WhatsApp AI Inbox is Clear</h3>
+        <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">
+          Forward any buyer message or photo to your company WhatsApp SIM to triage it here, or
+          create a direct counter order.
+        </p>
+      </div>
+    );
+  }
+
+  const handleApprove = async () => {
+    if (!activeDraft || !selectedParty) return;
+    const valid = parsedItems.filter((r) => r.sku && r.qty > 0);
+    if (valid.length === 0) {
+      showToast('No matched catalog SKUs in this draft yet', 'warning');
+      return;
+    }
+
+    setApproving(true);
+    try {
+      if (!dupDismissed) {
+        const dup = await apiFetch<{ hasDuplicateWarning: boolean }>('/orders/check-duplicate', {
+          method: 'POST',
+          body: JSON.stringify({
+            party_id: selectedParty.id,
+            items: valid.map((v) => ({ item_id: v.sku!.id, qty: v.qty })),
+          }),
+        });
+        if (dup.hasDuplicateWarning) {
+          setDupWarning(true);
+          setApproving(false);
+          return;
+        }
+      }
+
+      const backendDocType = effectiveMode === 'challan' ? 'challan' : 'invoice';
+      const created = await apiFetch<{ ok: boolean; document: { id: string; total_amount: number } }>(
+        '/orders',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            party_id: selectedParty.id,
+            doc_type: backendDocType,
+            idempotency_key: crypto.randomUUID(),
+            wa_draft_id: activeDraft.id,
+            items: valid.map((v) => ({
+              item_id: v.sku!.id,
+              batch_id: v.activeBatch?.id || null,
+              shade_code: v.activeBatch?.batch_shade_code || null,
+              qty: v.qty,
+              uom: v.sku!.base_uom,
+            })),
+            commissions:
+              totals.commPct > 0
+                ? [
+                    {
+                      beneficiary_party_id: selectedParty.id,
+                      beneficiary_role: 'buyer',
+                      calc_mode: 'pct_taxable',
+                      rate_value: totals.commPct,
+                    },
+                  ]
+                : [],
+          }),
+        }
+      );
+
+      const approved = await apiFetch<{
+        ok: boolean;
+        result: { doc_number: string };
+        pdf_url: string | null;
+      }>('/orders/approve', {
+        method: 'POST',
+        body: JSON.stringify({ document_id: created.document.id }),
+      });
+
+      await onApproved({
+        docNumber: approved.result?.doc_number || 'DC',
+        partyName: selectedParty.name,
+        totalAmount: totals.grand || created.document.total_amount,
+        issueMode: effectiveMode,
+        pdfUrl: approved.pdf_url,
+        hasHiddenCommission: totals.commAmt > 0,
+      });
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Approval failed', 'error');
+    } finally {
+      setApproving(false);
+    }
+  };
+
+  const approveLabel = !selectedParty
+    ? 'Pick Party Above to Approve'
+    : approving
+      ? 'Approving & Deducting...'
+      : effectiveMode === 'both'
+        ? 'Approve & Issue DC + GST Bill'
+        : effectiveMode === 'invoice'
+          ? 'Approve & Issue GST Bill'
+          : 'Approve & Issue DC';
+
+  return (
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      {/* Left Pane: Clickable Draft Cards */}
+      <div className="space-y-2.5 lg:col-span-4">
+        {drafts.map((d, idx) => {
+          const isSelected = activeDraft?.id === d.id;
+          const assignedId = draftPartyMap[d.id] || d.party_id;
+          const assignedParty = parties.find((p) => p.id === assignedId);
+          const draftCode = `DR-${1040 + idx}`;
+
+          return (
+            <button
+              key={d.id}
+              type="button"
+              onClick={() => {
+                setActiveDraftId(d.id);
+                setDupWarning(false);
+                setDupDismissed(false);
+              }}
+              className={`w-full rounded-2xl border p-3.5 text-left transition ${
+                isSelected
+                  ? 'border-indigo-500 bg-white shadow-[0_4px_20px_rgba(79,70,229,0.1)] ring-2 ring-indigo-500/15'
+                  : 'border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:border-slate-300'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#0B1221] text-xs font-bold text-white">
+                    {getInitials(assignedParty?.name || d.sender_phone)}
+                  </div>
+                  <div>
+                    <p className="tabular-nums text-xs font-bold text-slate-900">{draftCode}</p>
+                    <p className="tabular-nums text-[11px] text-slate-400">+{d.sender_phone}</p>
+                  </div>
+                </div>
+                <span className="tabular-nums text-[11px] text-slate-400">
+                  {new Date(d.created_at).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </span>
+              </div>
+
+              <p className="mt-2.5 line-clamp-2 rounded-xl bg-slate-50 px-2.5 py-2 text-xs text-slate-600">
+                &ldquo;{d.raw_text || 'Forwarded photo order'}&rdquo;
+              </p>
+
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                {assignedParty ? (
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                    {assignedParty.name}
+                  </span>
+                ) : (
+                  <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800">
+                    Needs Party Pick
+                  </span>
+                )}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Right Pane: Active Draft Triage Workbench */}
+      {activeDraft && (
+        <div className="space-y-4 lg:col-span-8">
+          <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_4px_20px_rgba(15,23,42,0.05)]">
+            {/* 30-Min Duplicate Warning Banner */}
+            {dupWarning && !dupDismissed && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-5 py-3 text-xs text-amber-900">
+                <div className="flex items-center gap-2 font-semibold">
+                  <AlertTriangle className="h-4 w-4 text-amber-600" />
+                  <span>30-Min Duplicate Warning: Same party + item + qty was just billed.</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDupWarning(false)}
+                    className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-semibold text-amber-800"
+                  >
+                    Discard
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDupDismissed(true)}
+                    className="rounded-lg bg-amber-600 px-2.5 py-1 font-semibold text-white"
+                  >
+                    Keep Anyway
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* WhatsApp Source Header */}
+            <div className="border-b border-slate-100 bg-slate-50/70 px-5 py-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+                  <Sparkles className="h-3 w-3" /> AI Parsed WhatsApp Forward
+                </span>
+                <span className="tabular-nums text-xs text-slate-400">
+                  Staff +{activeDraft.sender_phone}
+                </span>
+              </div>
+              <p className="mt-2 text-sm font-medium text-slate-800">
+                &ldquo;{activeDraft.raw_text || 'Forwarded order photo'}&rdquo;
+              </p>
+            </div>
+
+            {/* Mandatory Party Assignment Strip */}
+            <div className="border-b border-slate-100 px-5 py-4">
+              <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                Mandatory Party Assignment
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <select
+                  value={selectedPartyId}
+                  onChange={(e) => onSelectParty(activeDraft.id, e.target.value)}
+                  className={`flex-1 rounded-2xl border px-3.5 py-2.5 text-sm font-medium transition focus:outline-none ${
+                    !selectedPartyId
+                      ? 'border-amber-400 bg-amber-50/60 text-amber-950 ring-2 ring-amber-400/25'
+                      : 'border-slate-200 bg-white text-slate-900 focus:border-indigo-500'
+                  }`}
+                >
+                  <option value="">-- Pick Buyer Party (Required before Approval) --</option>
+                  {parties.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name} ({p.party_type}){p.default_discount_pct ? ` • ${p.default_discount_pct}% off` : ''}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => onOpenQuickParty(activeDraft.id)}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-100"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Walk-In / Architect
+                </button>
+              </div>
+            </div>
+
+            {/* Inline-Editable Line Items */}
+            <div className="divide-y divide-slate-100 px-5">
+              {parsedItems.map((row) => {
+                const lowConfidence = row.raw.confidence < 0.8;
+                return (
+                  <div
+                    key={row.key}
+                    className={`py-4 ${lowConfidence ? '-mx-5 bg-amber-50/50 px-5' : ''}`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-start gap-3">
+                        <MaterialSwatch category={row.sku?.category || 'laminates'} />
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="truncate text-sm font-bold text-slate-900">
+                              {row.sku?.item_name || row.raw.raw_text}
+                            </p>
+                            {lowConfidence && (
+                              <span className="tabular-nums rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                Check AI ({Math.round(row.raw.confidence * 100)}%)
+                              </span>
+                            )}
+                          </div>
+                          <p className="tabular-nums mt-0.5 text-xs text-slate-500">
+                            {row.sku?.default_rack ? `Rack ${row.sku.default_rack} • ` : ''}
+                            {row.sku?.mrp != null ? `MRP ${formatINR(row.sku.mrp)}` : 'MRP not set'}
+                            {row.calc ? ` → Net ${formatINR(row.calc.unitRate)}` : ''}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-3">
+                        <input
+                          type="number"
+                          min={1}
+                          value={row.qty}
+                          onChange={(e) =>
+                            setQtyOverrides((prev) => ({
+                              ...prev,
+                              [row.key]: Math.max(1, Number(e.target.value) || 1),
+                            }))
+                          }
+                          className="tabular-nums w-20 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-right text-sm font-bold text-slate-900 focus:border-indigo-500 focus:outline-none"
+                        />
+                        <div className="tabular-nums w-24 text-right text-sm font-extrabold text-slate-900">
+                          {row.calc ? formatINR(row.calc.lineTotal) : '—'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 1-tap Lot / Shade pills */}
+                    {row.sku?.track_batch_shade && row.batches.length > 0 && (
+                      <div className="mt-2.5 flex flex-wrap gap-1.5 pl-13">
+                        {row.batches.map((b) => {
+                          const isCurrent = row.activeBatch?.id === b.id;
+                          return (
+                            <button
+                              key={b.id}
+                              type="button"
+                              onClick={() =>
+                                setBatchOverrides((prev) => ({ ...prev, [row.key]: b.id }))
+                              }
+                              className={`tabular-nums rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
+                                isCurrent
+                                  ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
+                                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                              }`}
+                            >
+                              {b.batch_shade_code} • {b.qty_available} avail
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* Crimson Shade-Split Warning */}
+                    {row.shadeSplitDanger && row.activeBatch && (
+                      <div className="mt-2.5 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">
+                        <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+                        <span className="tabular-nums">
+                          Shade-Split Danger: Requested {row.qty}, but {row.activeBatch.batch_shade_code}{' '}
+                          only has {row.activeBatch.qty_available} available. Do not mix shades!
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Checkout & 3-Way Issuance Footer */}
+            <div className="border-t border-slate-200/80 bg-slate-50/70 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                  {selectedParty && selectedParty.default_discount_pct > 0 && (
+                    <span className="tabular-nums rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+                      {selectedParty.default_discount_pct}% MRP Discount
+                    </span>
+                  )}
+                  {totals.commAmt > 0 && (
+                    <span className="tabular-nums inline-flex items-center gap-1 rounded-full bg-[#0B1221] px-2.5 py-1 text-xs font-semibold text-amber-300">
+                      <Lock className="h-3 w-3" /> Private Comm: {formatINR(totals.commAmt)}
+                    </span>
+                  )}
+                </div>
+
+                <div className="tabular-nums text-right">
+                  <p className="text-[11px] text-slate-500">
+                    Taxable {formatINR(totals.taxable)} + GST {formatINR(totals.gst)}
+                  </p>
+                  <p className="text-xl font-extrabold text-slate-900">
+                    {formatINR(totals.grand, true)}
+                  </p>
+                </div>
+              </div>
+
+              {/* 3-Way Document Selector */}
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="inline-flex rounded-2xl border border-slate-200 bg-white p-1">
+                  {(
+                    [
+                      { id: 'challan', label: 'DC Only' },
+                      { id: 'invoice', label: 'GST Bill' },
+                      { id: 'both', label: 'Both (DC + Bill)' },
+                    ] as const
+                  ).map((opt) => {
+                    const disabled = einvoiceLocked && opt.id !== 'challan';
+                    const active = effectiveMode === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={disabled}
+                        onClick={() => setIssueMode(opt.id)}
+                        className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                          active
+                            ? 'bg-[#0B1221] text-white shadow-sm'
+                            : 'text-slate-600 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-35'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={!selectedParty || approving}
+                  onClick={handleApprove}
+                  className="rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 px-5 py-3 text-xs font-bold text-white shadow-md shadow-indigo-600/25 transition hover:from-indigo-700 hover:to-blue-700 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none"
+                >
+                  {approveLabel}
+                </button>
+              </div>
+
+              {einvoiceLocked && (
+                <p className="mt-2.5 flex items-center gap-1.5 text-[11px] font-medium text-amber-800">
+                  <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
+                  Turnover &gt; ₹5 Cr active &amp; buyer has GSTIN — locked to DC Only so Tally
+                  raises IRN invoice.
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Live Customer PDF Preview Card */}
+          {showPdfPreview && (
+            <LivePdfPreviewCard
+              businessName={client.business_name}
+              businessGstin={client.gstin}
+              issueMode={effectiveMode}
+              partyName={selectedParty?.name || null}
+              partyGstin={selectedParty?.gstin}
+              lines={parsedItems
+                .filter((r) => r.sku && r.calc)
+                .map((r) => ({
+                  itemName: r.sku!.item_name,
+                  shadeCode: r.activeBatch?.batch_shade_code || null,
+                  qty: r.qty,
+                  uom: r.sku!.base_uom,
+                  unitRate: r.calc!.unitRate,
+                  lineTotal: r.calc!.lineTotal,
+                }))}
+              taxableTotal={totals.taxable}
+              gstTotal={totals.gst}
+              grandTotal={totals.grand}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

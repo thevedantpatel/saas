@@ -12,6 +12,7 @@ import {
   ShieldAlert,
   LogOut,
   FileSpreadsheet,
+  IndianRupee,
 } from 'lucide-react';
 import { ClientRecord, StaffProfile } from '@/lib/types';
 import { TradeFlowLogo } from '@/components/ui/TradeFlowLogo';
@@ -19,10 +20,12 @@ import { TradeFlowLogo } from '@/components/ui/TradeFlowLogo';
 interface MidnightSidebarProps {
   client: ClientRecord;
   staff: StaffProfile;
+  pricingEnabled: boolean;
   pendingDraftCount: number;
   missingMrpCount: number;
   onOpenCommandPalette: () => void;
   onToggleEinvoice: () => void;
+  onTogglePricing: () => void;
   onExportTally: () => void;
   onSignOut: () => void;
 }
@@ -30,10 +33,12 @@ interface MidnightSidebarProps {
 export function MidnightSidebar({
   client,
   staff,
+  pricingEnabled,
   pendingDraftCount,
   missingMrpCount,
   onOpenCommandPalette,
   onToggleEinvoice,
+  onTogglePricing,
   onExportTally,
   onSignOut,
 }: MidnightSidebarProps) {
@@ -53,13 +58,13 @@ export function MidnightSidebar({
     },
     {
       href: '/new-order',
-      label: 'New Direct Order',
+      label: pricingEnabled ? 'New Direct Order' : 'New Delivery Challan',
       icon: PlusCircle,
       badge: null,
     },
     {
       href: '/stock',
-      label: 'Stock & MRP Grid',
+      label: pricingEnabled ? 'Stock & MRP Grid' : 'Stock & Inventory',
       icon: Boxes,
       badge:
         missingMrpCount > 0 ? (
@@ -76,7 +81,7 @@ export function MidnightSidebar({
     },
     {
       href: '/settings',
-      label: 'Bill & DC Templates',
+      label: 'Settings & Templates',
       icon: FileSpreadsheet,
       badge: null,
     },
@@ -168,6 +173,39 @@ export function MidnightSidebar({
 
       {/* Bottom Compliance & Export Dock */}
       <div className="relative space-y-2.5 border-t border-white/10 p-4">
+        <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
+              <IndianRupee
+                className={`h-3.5 w-3.5 ${
+                  pricingEnabled ? 'text-emerald-400' : 'text-slate-400'
+                }`}
+              />
+              <span>Inventory Pricing</span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={pricingEnabled}
+              onClick={onTogglePricing}
+              className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                pricingEnabled ? 'bg-indigo-500' : 'bg-slate-600'
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+                  pricingEnabled ? 'translate-x-[18px]' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+          <p className="mt-1.5 text-[11px] leading-snug text-slate-400">
+            {pricingEnabled
+              ? 'MRP, rates & GST invoices ON.'
+              : 'OFF — Stock & Quantity-Only DC.'}
+          </p>
+        </div>
+
         <div className="rounded-2xl border border-white/10 bg-white/5 p-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-white">

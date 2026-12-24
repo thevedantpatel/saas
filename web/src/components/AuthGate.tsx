@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiDownloadFile } from '@/lib/api';
 import { ClientItem, ClientRecord, StaffProfile } from '@/lib/types';
-import { Search, Plus, LogOut, FileSpreadsheet, Download, Menu, X, ShieldAlert } from 'lucide-react';
+import { Search, Plus, LogOut, FileSpreadsheet, Download, Menu, X, ShieldAlert, IndianRupee } from 'lucide-react';
 import { MidnightSidebar } from '@/components/layout/MidnightSidebar';
 import { MobileGlassDock } from '@/components/layout/MobileGlassDock';
 import { CommandPalette } from '@/components/layout/CommandPalette';
@@ -23,6 +23,7 @@ interface StaffContextValue {
   pendingDraftCount: number;
   missingMrpCount: number;
   toggleEinvoiceRequired: () => Promise<void>;
+  togglePricingEnabled: () => Promise<void>;
   refreshShellCounts: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -208,6 +209,32 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const togglePricingEnabled = async () => {
+    if (!client) return;
+    const supabase = getSupabaseBrowser();
+    if (!supabase) return;
+    const prevTpl = client.template_settings || {};
+    const nextEnabled = prevTpl.pricing_enabled === false;
+    const nextTpl = { ...prevTpl, pricing_enabled: nextEnabled };
+    setClient({ ...client, template_settings: nextTpl });
+    const { error } = await supabase
+      .from('clients')
+      .update({ template_settings: nextTpl })
+      .eq('id', client.id);
+
+    if (error) {
+      setClient({ ...client, template_settings: prevTpl });
+      showToast('Could not update Inventory Pricing setting', 'error');
+    } else {
+      showToast(
+        nextEnabled
+          ? 'Inventory Pricing ON — MRP, rates & GST invoices active'
+          : 'Inventory Pricing OFF — Stock & Quantity-Only DC mode',
+        nextEnabled ? 'success' : 'warning'
+      );
+    }
+  };
+
   const handleExportTally = async () => {
     try {
       await apiDownloadFile('/exports/tally?format=csv', 'tally-export.csv');
@@ -280,6 +307,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         pendingDraftCount,
         missingMrpCount: effectiveMissingMrpCount,
         toggleEinvoiceRequired,
+        togglePricingEnabled,
         refreshShellCounts: () => refreshShellCounts(staff.client_id),
         refreshProfile: loadProfile,
       }}
@@ -288,10 +316,12 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         <MidnightSidebar
           client={client}
           staff={staff}
+          pricingEnabled={pricingEnabled}
           pendingDraftCount={pendingDraftCount}
           missingMrpCount={effectiveMissingMrpCount}
           onOpenCommandPalette={() => setPaletteOpen(true)}
           onToggleEinvoice={toggleEinvoiceRequired}
+          onTogglePricing={togglePricingEnabled}
           onExportTally={handleExportTally}
           onSignOut={handleSignOut}
         />
@@ -399,9 +429,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                 >
                   <span className="flex items-center gap-3">
                     <FileSpreadsheet className="h-4 w-4 text-indigo-600" />
-                    Bill &amp; DC Templates
+                    Settings &amp; Templates
                   </span>
-                  <span className="text-xs text-slate-400">Logo &amp; Series →</span>
+                  <span className="text-xs text-slate-400">Logo, Pricing &amp; Series →</span>
                 </Link>
 
                 <button
@@ -418,6 +448,39 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                   </span>
                   <span className="text-xs text-slate-400">Download</span>
                 </button>
+
+                <div className="flex min-h-[56px] items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                      <IndianRupee
+                        className={`h-4 w-4 shrink-0 ${
+                          pricingEnabled ? 'text-indigo-600' : 'text-slate-400'
+                        }`}
+                      />
+                      Inventory Pricing
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      {pricingEnabled
+                        ? 'ON — MRP, rates & GST invoices active'
+                        : 'OFF — Stock & Quantity-Only DC mode'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={pricingEnabled}
+                    onClick={togglePricingEnabled}
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                      pricingEnabled ? 'bg-indigo-600' : 'bg-slate-300'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${
+                        pricingEnabled ? 'translate-x-6' : 'translate-x-1'
+                      }`}
+                    />
+                  </button>
+                </div>
 
                 <div className="flex min-h-[56px] items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-3">
                   <div className="min-w-0">

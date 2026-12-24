@@ -117,38 +117,54 @@ export function generateDocumentPdfBuffer(input: DocumentPdfInput): Promise<Buff
 
     doc.moveDown(0.8);
 
-    const showMrp = input.docType === 'invoice' || cfg.show_mrp_on_dc;
-    const showDisc = input.docType === 'invoice' || cfg.show_discount_on_dc;
+    const pricingEnabled = cfg.pricing_enabled !== false;
+    const showPrices =
+      pricingEnabled && (input.docType === 'invoice' || cfg.show_prices_on_dc !== false);
+    const showMrp = showPrices && (input.docType === 'invoice' || cfg.show_mrp_on_dc);
+    const showDisc = showPrices && (input.docType === 'invoice' || cfg.show_discount_on_dc);
 
     // Table Header
-    const colX = { idx: 40, item: 62, qty: 270, mrp: 335, disc: 390, rate: 432, total: 492 };
+    const colX = showPrices
+      ? { idx: 40, item: 62, qty: 270, mrp: 335, disc: 390, rate: 432, total: 492 }
+      : { idx: 40, item: 62, qty: 455, mrp: 0, disc: 0, rate: 0, total: 0 };
     const headerY = doc.y;
     doc.rect(40, headerY - 4, 515, 18).fill('#f1f5f9');
     doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(8.5);
     doc.text('#', colX.idx, headerY);
     doc.text('Item Description', colX.item, headerY);
-    doc.text('Qty', colX.qty, headerY);
+    doc.text('Qty', colX.qty, headerY, showPrices ? undefined : { width: 95, align: 'right' });
     if (showMrp) doc.text('MRP', colX.mrp, headerY);
     if (showDisc) doc.text('Disc%', colX.disc, headerY);
-    doc.text('Rate', colX.rate, headerY);
-    doc.text('Total', colX.total, headerY);
+    if (showPrices) {
+      doc.text('Rate', colX.rate, headerY);
+      doc.text('Total', colX.total, headerY);
+    }
 
     doc.moveDown(0.8);
     doc.font('Helvetica').fontSize(8.5);
 
+    let totalQty = 0;
     input.items.forEach((item, idx) => {
+      totalQty += Number(item.qty) || 0;
       const y = doc.y;
       const shadePart = cfg.show_shade && item.shadeCode ? ` [Shade: ${item.shadeCode}]` : '';
       const hsnPart = cfg.show_hsn && item.hsnCode ? ` (HSN ${item.hsnCode})` : '';
       const label = `${item.itemName}${shadePart}${hsnPart}`;
 
       doc.text(String(idx + 1), colX.idx, y);
-      doc.text(label, colX.item, y, { width: 200 });
-      doc.text(`${item.qty} ${item.uom}`, colX.qty, y, { width: 60 });
+      doc.text(label, colX.item, y, { width: showPrices ? 200 : 380 });
+      doc.text(
+        `${item.qty} ${item.uom}`,
+        colX.qty,
+        y,
+        showPrices ? { width: 60 } : { width: 95, align: 'right' }
+      );
       if (showMrp) doc.text(item.mrp.toFixed(2), colX.mrp, y, { width: 50 });
       if (showDisc) doc.text(`${item.discountPct}%`, colX.disc, y, { width: 38 });
-      doc.text(item.unitRate.toFixed(2), colX.rate, y, { width: 55 });
-      doc.text(item.lineTotal.toFixed(2), colX.total, y, { width: 63 });
+      if (showPrices) {
+        doc.text(item.unitRate.toFixed(2), colX.rate, y, { width: 55 });
+        doc.text(item.lineTotal.toFixed(2), colX.total, y, { width: 63 });
+      }
       doc.moveDown(0.7);
     });
 
@@ -156,21 +172,29 @@ export function generateDocumentPdfBuffer(input: DocumentPdfInput): Promise<Buff
     doc.moveTo(40, doc.y).lineTo(555, doc.y).strokeColor('#cbd5e1').stroke();
     doc.moveDown(0.6);
 
-    // Totals
+    // Totals (financial summary when prices are shown, quantity summary otherwise)
     const summaryX = 370;
-    doc.fontSize(9).font('Helvetica');
-    doc.text(`Taxable Value: Rs ${input.subtotalTaxable.toFixed(2)}`, summaryX);
-    if (input.totalIgst > 0) {
-      doc.text(`IGST: Rs ${input.totalIgst.toFixed(2)}`, summaryX);
+    if (showPrices) {
+      doc.fontSize(9).font('Helvetica');
+      doc.text(`Taxable Value: Rs ${input.subtotalTaxable.toFixed(2)}`, summaryX);
+      if (input.totalIgst > 0) {
+        doc.text(`IGST: Rs ${input.totalIgst.toFixed(2)}`, summaryX);
+      } else {
+        doc.text(`CGST: Rs ${input.totalCgst.toFixed(2)}`, summaryX);
+        doc.text(`SGST: Rs ${input.totalSgst.toFixed(2)}`, summaryX);
+      }
+      doc.moveDown(0.3);
+      doc
+        .fontSize(11)
+        .font('Helvetica-Bold')
+        .text(`Grand Total: Rs ${input.totalAmount.toFixed(2)}`, summaryX);
     } else {
-      doc.text(`CGST: Rs ${input.totalCgst.toFixed(2)}`, summaryX);
-      doc.text(`SGST: Rs ${input.totalSgst.toFixed(2)}`, summaryX);
+      doc.fontSize(9.5).font('Helvetica-Bold').fillColor('#0f172a');
+      doc.text(`Total Line Items: ${input.items.length}   |   Total Qty: ${totalQty}`, summaryX - 40, doc.y, {
+        width: 225,
+        align: 'right',
+      });
     }
-    doc.moveDown(0.3);
-    doc
-      .fontSize(11)
-      .font('Helvetica-Bold')
-      .text(`Grand Total: Rs ${input.totalAmount.toFixed(2)}`, summaryX);
 
     // Bank details & Terms
     doc.moveDown(1.2);

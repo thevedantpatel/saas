@@ -1,3 +1,13 @@
+export interface ClientTemplateSettings {
+  pricing_enabled?: boolean;
+  show_prices_on_dc?: boolean;
+  show_mrp_on_dc?: boolean;
+  show_discount_on_dc?: boolean;
+  show_hsn?: boolean;
+  show_shade?: boolean;
+  [key: string]: unknown;
+}
+
 export interface ClientRecord {
   id: string;
   business_name: string;
@@ -5,6 +15,7 @@ export interface ClientRecord {
   city: string;
   state: string;
   einvoice_required: boolean;
+  template_settings?: ClientTemplateSettings | null;
 }
 
 export interface StaffProfile {

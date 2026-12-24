@@ -35,7 +35,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 };
 
 export default function NewOrderPage() {
-  const { staff, client, refreshShellCounts } = useStaff();
+  const { staff, client, pricingEnabled, showPricesOnDc, refreshShellCounts } = useStaff();
   const { showToast } = useToast();
 
   const [idempotencyKey, setIdempotencyKey] = useState(() =>
@@ -114,7 +114,8 @@ export default function NewOrderPage() {
   const einvoiceLocked = Boolean(
     client.einvoice_required && selectedParty?.gstin && selectedParty.gstin.trim().length > 0
   );
-  const effectiveMode: 'challan' | 'invoice' | 'both' = einvoiceLocked ? 'challan' : issueMode;
+  const dcOnlyLocked = !pricingEnabled || einvoiceLocked;
+  const effectiveMode: 'challan' | 'invoice' | 'both' = dcOnlyLocked ? 'challan' : issueMode;
 
   const availableCategories = useMemo(
     () => Array.from(new Set(items.map((i) => i.category.toLowerCase()))),
@@ -273,10 +274,11 @@ export default function NewOrderPage() {
         setSharePayload({
           docNumber: approved.result?.doc_number || 'DOC',
           partyName: selectedParty.name,
-          totalAmount: cartSummary.grandTotal || created.document.total_amount,
+          totalAmount: pricingEnabled ? cartSummary.grandTotal || created.document.total_amount : 0,
           issueMode: effectiveMode,
           pdfUrl: approved.pdf_url,
-          hasHiddenCommission: cartSummary.commAmount > 0,
+          hasHiddenCommission: pricingEnabled && cartSummary.commAmount > 0,
+          hidePrice: !pricingEnabled || (effectiveMode === 'challan' && !showPricesOnDc),
         });
         showToast(`Issued ${approved.result?.doc_number || 'Order'}`, 'success');
       } else {
@@ -454,7 +456,7 @@ export default function NewOrderPage() {
                   batches[0]?.id ||
                   '';
                 const qtyInCart = cart[it.id] || 0;
-                const missingMrp = it.mrp === null;
+                const missingMrp = pricingEnabled && it.mrp === null;
 
                 return (
                   <div key={it.id} className="py-3">
@@ -466,9 +468,11 @@ export default function NewOrderPage() {
                             {it.item_name}
                           </p>
                           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
-                            <span className="tabular-nums font-semibold text-slate-700">
-                              {missingMrp ? 'MRP Missing' : `MRP ${formatINR(it.mrp)}`}
-                            </span>
+                            {pricingEnabled && (
+                              <span className="tabular-nums font-semibold text-slate-700">
+                                {missingMrp ? 'MRP Missing' : `MRP ${formatINR(it.mrp)}`}
+                              </span>
+                            )}
                             <span
                               className={`tabular-nums rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
                                 avail > 0
@@ -590,7 +594,9 @@ export default function NewOrderPage() {
               {selectedParty ? ` • ${selectedParty.name}` : ' • Pick a buyer'}
             </p>
             <p className="tabular-nums text-lg font-extrabold tracking-tight text-white">
-              {formatINR(cartSummary.grandTotal, true)}
+              {pricingEnabled
+                ? formatINR(cartSummary.grandTotal, true)
+                : `${cartSummary.totalUnits} ${cartSummary.totalUnits === 1 ? 'unit' : 'units'} • DC`}
             </p>
           </div>
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 px-3.5 py-2.5 text-xs font-bold text-white shadow-md shadow-indigo-600/30">
@@ -622,7 +628,9 @@ export default function NewOrderPage() {
                   {cartSummary.lineCount} {cartSummary.lineCount === 1 ? 'item' : 'items'} (
                   {cartSummary.totalUnits} {cartSummary.totalUnits === 1 ? 'unit' : 'units'})
                   {selectedParty
-                    ? ` • ${selectedParty.name} (${selectedParty.default_discount_pct}% disc)`
+                    ? pricingEnabled
+                      ? ` • ${selectedParty.name} (${selectedParty.default_discount_pct}% disc)`
+                      : ` • ${selectedParty.name}`
                     : ' • Pick a buyer above'}
                 </p>
               </div>
@@ -637,16 +645,18 @@ export default function NewOrderPage() {
             </div>
 
             <p className="tabular-nums text-2xl font-extrabold tracking-tight text-white">
-              {formatINR(cartSummary.grandTotal, true)}
+              {pricingEnabled
+                ? formatINR(cartSummary.grandTotal, true)
+                : `${cartSummary.totalUnits} ${cartSummary.totalUnits === 1 ? 'unit' : 'units'} (DC Only)`}
             </p>
 
-            {cartSummary.commAmount > 0 && (
+            {pricingEnabled && cartSummary.commAmount > 0 && (
               <p className="tabular-nums mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300">
                 <Lock className="h-3 w-3" /> Hidden referral commission:{' '}
                 {formatINR(cartSummary.commAmount)} (off-bill)
               </p>
             )}
-            {einvoiceLocked && (
+            {pricingEnabled && einvoiceLocked && (
               <p className="mt-1.5 flex items-center gap-1 text-[11px] text-amber-300">
                 <ShieldAlert className="h-3.5 w-3.5" /> &gt;₹5 Cr B2B lock active (DC Only)
               </p>
@@ -687,21 +697,23 @@ export default function NewOrderPage() {
             )}
 
             <div className="mt-4 space-y-2.5">
-              <select
-                value={effectiveMode}
-                onChange={(e) => setIssueMode(e.target.value as 'challan' | 'invoice' | 'both')}
-                className="w-full rounded-xl border border-white/15 bg-white/10 px-3.5 py-3 text-xs font-semibold text-white focus:outline-none"
-              >
-                <option value="challan" className="text-slate-900">
-                  DC Only
-                </option>
-                <option value="invoice" disabled={einvoiceLocked} className="text-slate-900">
-                  GST Bill Only {einvoiceLocked ? '(Blocked >₹5Cr)' : ''}
-                </option>
-                <option value="both" disabled={einvoiceLocked} className="text-slate-900">
-                  Both (DC + GST Bill)
-                </option>
-              </select>
+              {pricingEnabled && (
+                <select
+                  value={effectiveMode}
+                  onChange={(e) => setIssueMode(e.target.value as 'challan' | 'invoice' | 'both')}
+                  className="w-full rounded-xl border border-white/15 bg-white/10 px-3.5 py-3 text-xs font-semibold text-white focus:outline-none"
+                >
+                  <option value="challan" className="text-slate-900">
+                    DC Only
+                  </option>
+                  <option value="invoice" disabled={dcOnlyLocked} className="text-slate-900">
+                    GST Bill Only {einvoiceLocked ? '(Blocked >₹5Cr)' : ''}
+                  </option>
+                  <option value="both" disabled={dcOnlyLocked} className="text-slate-900">
+                    Both (DC + GST Bill)
+                  </option>
+                </select>
+              )}
 
               <div className="grid grid-cols-2 gap-2.5">
                 <button
@@ -724,7 +736,7 @@ export default function NewOrderPage() {
                   }}
                   className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 py-3 text-sm font-bold text-white shadow-md shadow-indigo-600/30 transition disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  {submitting ? 'Issuing...' : 'Issue Order'}
+                  {submitting ? 'Issuing...' : pricingEnabled ? 'Issue Order' : 'Issue Challan'}
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
@@ -780,19 +792,23 @@ export default function NewOrderPage() {
                 {cartSummary.lineCount} {cartSummary.lineCount === 1 ? 'item' : 'items'} (
                 {cartSummary.totalUnits} {cartSummary.totalUnits === 1 ? 'unit' : 'units'})
                 {selectedParty
-                  ? ` • ${selectedParty.name} (${selectedParty.default_discount_pct}% disc)`
+                  ? pricingEnabled
+                    ? ` • ${selectedParty.name} (${selectedParty.default_discount_pct}% disc)`
+                    : ` • ${selectedParty.name}`
                   : ' • Pick a buyer above'}
               </p>
               <p className="tabular-nums mt-1 text-2xl font-extrabold tracking-tight text-white">
-                {formatINR(cartSummary.grandTotal, true)}
+                {pricingEnabled
+                  ? formatINR(cartSummary.grandTotal, true)
+                  : `${cartSummary.totalUnits} ${cartSummary.totalUnits === 1 ? 'unit' : 'units'} • Quantity-Only DC`}
               </p>
-              {cartSummary.commAmount > 0 && (
+              {pricingEnabled && cartSummary.commAmount > 0 && (
                 <p className="tabular-nums mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300">
                   <Lock className="h-3 w-3" /> Hidden referral commission:{' '}
                   {formatINR(cartSummary.commAmount)} (off-bill)
                 </p>
               )}
-              {einvoiceLocked && (
+              {pricingEnabled && einvoiceLocked && (
                 <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-300">
                   <ShieldAlert className="h-3.5 w-3.5" /> &gt;₹5 Cr B2B lock active (DC Only)
                 </p>
@@ -800,21 +816,23 @@ export default function NewOrderPage() {
             </div>
 
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-              <select
-                value={effectiveMode}
-                onChange={(e) => setIssueMode(e.target.value as 'challan' | 'invoice' | 'both')}
-                className="rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-xs font-semibold text-white focus:outline-none"
-              >
-                <option value="challan" className="text-slate-900">
-                  DC Only
-                </option>
-                <option value="invoice" disabled={einvoiceLocked} className="text-slate-900">
-                  GST Bill Only {einvoiceLocked ? '(Blocked >₹5Cr)' : ''}
-                </option>
-                <option value="both" disabled={einvoiceLocked} className="text-slate-900">
-                  Both (DC + GST Bill)
-                </option>
-              </select>
+              {pricingEnabled && (
+                <select
+                  value={effectiveMode}
+                  onChange={(e) => setIssueMode(e.target.value as 'challan' | 'invoice' | 'both')}
+                  className="rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-xs font-semibold text-white focus:outline-none"
+                >
+                  <option value="challan" className="text-slate-900">
+                    DC Only
+                  </option>
+                  <option value="invoice" disabled={dcOnlyLocked} className="text-slate-900">
+                    GST Bill Only {einvoiceLocked ? '(Blocked >₹5Cr)' : ''}
+                  </option>
+                  <option value="both" disabled={dcOnlyLocked} className="text-slate-900">
+                    Both (DC + GST Bill)
+                  </option>
+                </select>
+              )}
 
               <button
                 type="button"
@@ -831,7 +849,7 @@ export default function NewOrderPage() {
                 onClick={() => handleSubmitOrder(true)}
                 className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 px-6 py-3 text-sm font-bold text-white shadow-md shadow-indigo-600/30 transition hover:from-indigo-700 hover:to-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {submitting ? 'Issuing...' : 'Issue Order'}
+                {submitting ? 'Issuing...' : pricingEnabled ? 'Issue Order' : 'Issue Challan'}
                 <ArrowRight className="h-4 w-4" />
               </button>
             </div>

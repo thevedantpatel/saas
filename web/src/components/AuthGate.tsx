@@ -18,6 +18,8 @@ import { NotificationBell } from '@/components/layout/NotificationBell';
 interface StaffContextValue {
   staff: StaffProfile;
   client: ClientRecord;
+  pricingEnabled: boolean;
+  showPricesOnDc: boolean;
   pendingDraftCount: number;
   missingMrpCount: number;
   toggleEinvoiceRequired: () => Promise<void>;
@@ -130,7 +132,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     const { data: profile } = await supabase
       .from('staff_users')
       .select(
-        'id, client_id, name, phone_number, role, clients(id, business_name, gstin, city, state, einvoice_required)'
+        'id, client_id, name, phone_number, role, clients(id, business_name, gstin, city, state, einvoice_required, template_settings)'
       )
       .eq('auth_user_id', uid)
       .eq('is_active', true)
@@ -147,6 +149,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           city: 'Nagpur',
           state: 'Maharashtra',
           einvoice_required: false,
+          template_settings: null,
         }
       );
       await refreshShellCounts(profile.client_id);
@@ -247,15 +250,35 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const meta = PAGE_META[pathname] || PAGE_META['/orders'];
+  const pricingEnabled = client.template_settings?.pricing_enabled !== false;
+  const showPricesOnDc = pricingEnabled && client.template_settings?.show_prices_on_dc !== false;
+  const effectiveMissingMrpCount = pricingEnabled ? missingMrpCount : 0;
+
+  const baseMeta = PAGE_META[pathname] || PAGE_META['/orders'];
+  const meta =
+    !pricingEnabled && pathname === '/stock'
+      ? {
+          title: 'Stock & Batch Inventory',
+          shortTitle: 'Stock',
+          subtitle: 'Shade/batch inventory, slang aliases & price-free bill scanning',
+        }
+      : !pricingEnabled && (pathname === '/new-order' || pathname === '/orders/new')
+        ? {
+            title: 'New Delivery Challan',
+            shortTitle: 'New Challan',
+            subtitle: 'Fast counter dispatch in Stock & Challan-only mode',
+          }
+        : baseMeta;
 
   return (
     <StaffCtx.Provider
       value={{
         staff,
         client,
+        pricingEnabled,
+        showPricesOnDc,
         pendingDraftCount,
-        missingMrpCount,
+        missingMrpCount: effectiveMissingMrpCount,
         toggleEinvoiceRequired,
         refreshShellCounts: () => refreshShellCounts(staff.client_id),
         refreshProfile: loadProfile,
@@ -266,7 +289,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           client={client}
           staff={staff}
           pendingDraftCount={pendingDraftCount}
-          missingMrpCount={missingMrpCount}
+          missingMrpCount={effectiveMissingMrpCount}
           onOpenCommandPalette={() => setPaletteOpen(true)}
           onToggleEinvoice={toggleEinvoiceRequired}
           onExportTally={handleExportTally}
@@ -304,7 +327,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                 <NotificationBell
                   clientId={client.id}
                   pendingDraftCount={pendingDraftCount}
-                  missingMrpCount={missingMrpCount}
+                  missingMrpCount={effectiveMissingMrpCount}
                   onLiveEvent={() => refreshShellCounts(staff.client_id)}
                 />
 
@@ -333,7 +356,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
         <MobileGlassDock
           pendingDraftCount={pendingDraftCount}
-          missingMrpCount={missingMrpCount}
+          missingMrpCount={effectiveMissingMrpCount}
         />
 
         {/* Mobile Shop Menu Bottom Sheet (replaces crowded header icons) */}

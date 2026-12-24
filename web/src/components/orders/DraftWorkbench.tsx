@@ -75,10 +75,13 @@ export function DraftWorkbench({
 
   const selectedPartyId = activeDraft ? draftPartyMap[activeDraft.id] || activeDraft.party_id || '' : '';
   const selectedParty = parties.find((p) => p.id === selectedPartyId) || null;
+  const pricingEnabled = client.template_settings?.pricing_enabled !== false;
+  const showPricesOnDc = pricingEnabled && client.template_settings?.show_prices_on_dc !== false;
   const einvoiceLocked = Boolean(
     client.einvoice_required && selectedParty?.gstin && selectedParty.gstin.trim().length > 0
   );
-  const effectiveMode: 'challan' | 'invoice' | 'both' = einvoiceLocked ? 'challan' : issueMode;
+  const dcOnlyLocked = !pricingEnabled || einvoiceLocked;
+  const effectiveMode: 'challan' | 'invoice' | 'both' = dcOnlyLocked ? 'challan' : issueMode;
 
   useEffect(() => {
     const loadRules = async () => {
@@ -517,12 +520,15 @@ export function DraftWorkbench({
                             <option value="">-- Map to Catalog SKU (teaches AI!) --</option>
                             {items.map((it) => (
                               <option key={it.id} value={it.id}>
-                                {it.item_name} ({it.mrp != null ? formatINR(it.mrp) : 'No MRP'})
+                                {it.item_name}
+                                {pricingEnabled
+                                  ? ` (${it.mrp != null ? formatINR(it.mrp) : 'No MRP'})`
+                                  : ` (${it.base_uom})`}
                               </option>
                             ))}
                           </select>
 
-                          {row.sku && (
+                          {pricingEnabled && row.sku && (
                             <p className="tabular-nums mt-1 text-xs text-slate-500">
                               {row.sku.mrp != null ? `MRP ${formatINR(row.sku.mrp)}` : 'MRP not set'}
                               {row.calc ? ` → Net ${formatINR(row.calc.unitRate)}` : ''}
@@ -545,9 +551,15 @@ export function DraftWorkbench({
                           }
                           className="tabular-nums w-20 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-right text-sm font-bold text-slate-900 focus:border-indigo-500 focus:outline-none"
                         />
-                        <div className="tabular-nums w-24 text-right text-sm font-extrabold text-slate-900">
-                          {row.calc ? formatINR(row.calc.lineTotal) : '—'}
-                        </div>
+                        {pricingEnabled ? (
+                          <div className="tabular-nums w-24 text-right text-sm font-extrabold text-slate-900">
+                            {row.calc ? formatINR(row.calc.lineTotal) : '—'}
+                          </div>
+                        ) : (
+                          <span className="w-16 text-right text-xs font-semibold text-slate-500">
+                            {row.sku?.base_uom || row.raw.uom}
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -593,26 +605,41 @@ export function DraftWorkbench({
             <div className="border-t border-slate-200/80 bg-slate-50/70 p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  {selectedParty && selectedParty.default_discount_pct > 0 && (
+                  {pricingEnabled && selectedParty && selectedParty.default_discount_pct > 0 && (
                     <span className="tabular-nums rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
                       {selectedParty.default_discount_pct}% MRP Discount
                     </span>
                   )}
-                  {totals.commAmt > 0 && (
+                  {pricingEnabled && totals.commAmt > 0 && (
                     <span className="tabular-nums inline-flex items-center gap-1 rounded-full bg-[#0B1221] px-2.5 py-1 text-xs font-semibold text-amber-300">
                       <Lock className="h-3 w-3" /> Private Comm: {formatINR(totals.commAmt)}
                     </span>
                   )}
+                  {!pricingEnabled && (
+                    <span className="rounded-full bg-slate-200/80 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                      Stock &amp; Challan-Only Mode
+                    </span>
+                  )}
                 </div>
 
-                <div className="tabular-nums text-right">
-                  <p className="text-[11px] text-slate-500">
-                    Taxable {formatINR(totals.taxable)} + GST {formatINR(totals.gst)}
-                  </p>
-                  <p className="text-xl font-extrabold text-slate-900">
-                    {formatINR(totals.grand, true)}
-                  </p>
-                </div>
+                {pricingEnabled ? (
+                  <div className="tabular-nums text-right">
+                    <p className="text-[11px] text-slate-500">
+                      Taxable {formatINR(totals.taxable)} + GST {formatINR(totals.gst)}
+                    </p>
+                    <p className="text-xl font-extrabold text-slate-900">
+                      {formatINR(totals.grand, true)}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="tabular-nums text-right">
+                    <p className="text-[11px] text-slate-500">Quantity-Only Dispatch</p>
+                    <p className="text-base font-extrabold text-slate-900">
+                      {parsedItems.filter((r) => r.sku).length} items •{' '}
+                      {parsedItems.reduce((sum, r) => sum + (r.sku ? r.qty : 0), 0)} qty
+                    </p>
+                  </div>
+                )}
               </div>
 
               <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -620,11 +647,15 @@ export function DraftWorkbench({
                   {(
                     [
                       { id: 'challan', label: 'DC Only' },
-                      { id: 'invoice', label: 'GST Bill' },
-                      { id: 'both', label: 'Both (DC + Bill)' },
+                      ...(pricingEnabled
+                        ? ([
+                            { id: 'invoice', label: 'GST Bill' },
+                            { id: 'both', label: 'Both (DC + Bill)' },
+                          ] as const)
+                        : []),
                     ] as const
                   ).map((opt) => {
-                    const disabled = einvoiceLocked && opt.id !== 'challan';
+                    const disabled = dcOnlyLocked && opt.id !== 'challan';
                     const active = effectiveMode === opt.id;
                     return (
                       <button
@@ -654,7 +685,7 @@ export function DraftWorkbench({
                 </button>
               </div>
 
-              {einvoiceLocked && (
+              {einvoiceLocked && pricingEnabled && (
                 <p className="mt-2.5 flex items-center gap-1.5 text-[11px] font-medium text-amber-800">
                   <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
                   Turnover &gt; ₹5 Cr active &amp; buyer has GSTIN — locked to DC Only so Tally
@@ -671,6 +702,7 @@ export function DraftWorkbench({
               issueMode={effectiveMode}
               partyName={selectedParty?.name || null}
               partyGstin={selectedParty?.gstin}
+              showPrices={pricingEnabled && (effectiveMode !== 'challan' || showPricesOnDc)}
               lines={parsedItems
                 .filter((r) => r.sku && r.calc)
                 .map((r) => ({

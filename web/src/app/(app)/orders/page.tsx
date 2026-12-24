@@ -26,7 +26,8 @@ import { QuickPartyDrawer } from '@/components/modals/QuickPartyDrawer';
 import { PasteWhatsAppModal } from '@/components/modals/PasteWhatsAppModal';
 
 export default function OrdersPage() {
-  const { staff, client, missingMrpCount, refreshShellCounts } = useStaff();
+  const { staff, client, pricingEnabled, showPricesOnDc, missingMrpCount, refreshShellCounts } =
+    useStaff();
   const { showToast } = useToast();
 
   const [view, setView] = useState<'drafts' | 'saved_drafts' | 'dispatched'>('drafts');
@@ -120,6 +121,7 @@ export default function OrdersPage() {
         totalAmount: Number(doc.total_amount),
         issueMode: doc.doc_type === 'invoice' ? 'invoice' : 'challan',
         pdfUrl: approved.pdf_url,
+        hidePrice: !pricingEnabled || (doc.doc_type === 'challan' && !showPricesOnDc),
       });
       showToast(`Approved ${approved.result?.doc_number || 'Draft'}`, 'success');
       await loadData();
@@ -148,6 +150,7 @@ export default function OrdersPage() {
 
   const handleOpenShare = async (doc: DocumentRow) => {
     const party = Array.isArray(doc.parties) ? doc.parties[0] : doc.parties;
+    const hidePrice = !pricingEnabled || (doc.doc_type === 'challan' && !showPricesOnDc);
     try {
       const res = await apiFetch<{ pdf_url: string; doc_number: string }>(`/orders/${doc.id}/pdf`);
       setSharePayload({
@@ -156,6 +159,7 @@ export default function OrdersPage() {
         totalAmount: Number(doc.total_amount),
         issueMode: doc.doc_type === 'invoice' ? 'invoice' : 'challan',
         pdfUrl: res.pdf_url,
+        hidePrice,
       });
     } catch {
       setSharePayload({
@@ -164,6 +168,7 @@ export default function OrdersPage() {
         totalAmount: Number(doc.total_amount),
         issueMode: doc.doc_type === 'invoice' ? 'invoice' : 'challan',
         pdfUrl: null,
+        hidePrice,
       });
     }
   };
@@ -187,55 +192,81 @@ export default function OrdersPage() {
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-4">
           <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 sm:text-xs">
-            <span>Dispatched Value</span>
+            <span>{pricingEnabled ? 'Dispatched Value' : 'Dispatched Challans'}</span>
             <IndianRupee className="h-3.5 w-3.5 text-indigo-600 sm:h-4 sm:w-4" />
           </div>
           <p className="tabular-nums mt-1.5 text-xl font-extrabold text-slate-900 sm:mt-2 sm:text-2xl">
-            {formatINR(dispatchedValue)}
+            {pricingEnabled ? formatINR(dispatchedValue) : docs.length}
           </p>
           <p className="tabular-nums mt-0.5 text-[10px] text-slate-500 sm:mt-1 sm:text-[11px]">
-            {docs.length} bills issued
+            {pricingEnabled ? `${docs.length} bills issued` : 'Quantity-only DCs'}
           </p>
         </div>
 
-        <Link
-          href="/stock?filter=missing_mrp"
-          className={`rounded-2xl border p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition sm:p-4 ${
-            missingMrpCount > 0
-              ? 'border-amber-200 bg-amber-50/60 hover:bg-amber-50'
-              : 'border-slate-200/80 bg-white hover:border-slate-300'
-          }`}
-        >
-          <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 sm:text-xs">
-            <span>Missing MRPs</span>
-            <AlertTriangle
-              className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
-                missingMrpCount > 0 ? 'text-amber-600' : 'text-slate-400'
-              }`}
-            />
-          </div>
-          <p className="tabular-nums mt-1.5 text-xl font-extrabold text-slate-900 sm:mt-2 sm:text-2xl">
-            {missingMrpCount}
-          </p>
-          <p className="mt-0.5 text-[10px] font-medium text-amber-800 sm:mt-1 sm:text-[11px]">
-            {missingMrpCount > 0 ? 'Tap to fill in MRP Grid →' : 'All SKUs priced'}
-          </p>
-        </Link>
+        {pricingEnabled ? (
+          <Link
+            href="/stock?filter=missing_mrp"
+            className={`rounded-2xl border p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition sm:p-4 ${
+              missingMrpCount > 0
+                ? 'border-amber-200 bg-amber-50/60 hover:bg-amber-50'
+                : 'border-slate-200/80 bg-white hover:border-slate-300'
+            }`}
+          >
+            <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 sm:text-xs">
+              <span>Missing MRPs</span>
+              <AlertTriangle
+                className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
+                  missingMrpCount > 0 ? 'text-amber-600' : 'text-slate-400'
+                }`}
+              />
+            </div>
+            <p className="tabular-nums mt-1.5 text-xl font-extrabold text-slate-900 sm:mt-2 sm:text-2xl">
+              {missingMrpCount}
+            </p>
+            <p className="mt-0.5 text-[10px] font-medium text-amber-800 sm:mt-1 sm:text-[11px]">
+              {missingMrpCount > 0 ? 'Tap to fill in MRP Grid →' : 'All SKUs priced'}
+            </p>
+          </Link>
+        ) : (
+          <Link
+            href="/stock"
+            className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition hover:border-slate-300 sm:p-4"
+          >
+            <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 sm:text-xs">
+              <span>Active SKUs</span>
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 sm:h-4 sm:w-4" />
+            </div>
+            <p className="tabular-nums mt-1.5 text-xl font-extrabold text-slate-900 sm:mt-2 sm:text-2xl">
+              {items.length}
+            </p>
+            <p className="mt-0.5 text-[10px] font-medium text-slate-500 sm:mt-1 sm:text-[11px]">
+              Pricing turned off →
+            </p>
+          </Link>
+        )}
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-4">
           <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 sm:text-xs">
-            <span>Billing Guard</span>
+            <span>{pricingEnabled ? 'Billing Guard' : 'Dispatch Mode'}</span>
             <ShieldCheck
               className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
-                client.einvoice_required ? 'text-amber-600' : 'text-emerald-600'
+                !pricingEnabled || client.einvoice_required ? 'text-amber-600' : 'text-emerald-600'
               }`}
             />
           </div>
           <p className="mt-1.5 text-sm font-extrabold text-slate-900 sm:mt-2">
-            {client.einvoice_required ? 'Challan-Only B2B' : 'DC + GST Ready'}
+            {!pricingEnabled
+              ? 'Stock & DC Only'
+              : client.einvoice_required
+                ? 'Challan-Only B2B'
+                : 'DC + GST Ready'}
           </p>
           <p className="mt-0.5 text-[10px] text-slate-500 sm:mt-1 sm:text-[11px]">
-            {client.einvoice_required ? 'Turnover > ₹5 Cr' : 'Turnover < ₹5 Cr'}
+            {!pricingEnabled
+              ? 'Enable pricing in Settings'
+              : client.einvoice_required
+                ? 'Turnover > ₹5 Cr'
+                : 'Turnover < ₹5 Cr'}
           </p>
         </div>
       </section>
@@ -370,9 +401,11 @@ export default function OrdersPage() {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="tabular-nums mr-1 text-base font-extrabold text-slate-900">
-                      {formatINR(doc.total_amount, true)}
-                    </span>
+                    {pricingEnabled && (
+                      <span className="tabular-nums mr-1 text-base font-extrabold text-slate-900">
+                        {formatINR(doc.total_amount, true)}
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleDiscardDraft(doc)}
@@ -438,9 +471,11 @@ export default function OrdersPage() {
                   </div>
 
                   <div className="flex items-center gap-2.5">
-                    <span className="tabular-nums text-base font-extrabold text-slate-900">
-                      {formatINR(doc.total_amount, true)}
-                    </span>
+                    {pricingEnabled && Number(doc.total_amount) > 0 && (
+                      <span className="tabular-nums text-base font-extrabold text-slate-900">
+                        {formatINR(doc.total_amount, true)}
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => handleOpenShare(doc)}

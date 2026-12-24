@@ -11,6 +11,7 @@ export interface ShareSheetPayload {
   issueMode: 'challan' | 'invoice' | 'both';
   pdfUrl: string | null;
   hasHiddenCommission?: boolean;
+  hidePrice?: boolean;
 }
 
 interface DualPdfShareModalProps {
@@ -30,11 +31,13 @@ export function DualPdfShareModal({ payload, onClose }: DualPdfShareModalProps) 
 
   if (!payload) return null;
 
+  const showAmount = !payload.hidePrice && payload.totalAmount > 0;
+
   const shareDocument = async (label: string) => {
-    const text = `${label} (${payload.docNumber}) for ${payload.partyName} — ${formatINR(
-      payload.totalAmount,
-      true
-    )}${payload.pdfUrl ? `\nPDF: ${payload.pdfUrl}` : ''}`;
+    const amountPart = showAmount ? ` — ${formatINR(payload.totalAmount, true)}` : '';
+    const text = `${label} (${payload.docNumber}) for ${payload.partyName}${amountPart}${
+      payload.pdfUrl ? `\nPDF: ${payload.pdfUrl}` : ''
+    }`;
 
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
@@ -69,7 +72,8 @@ export function DualPdfShareModal({ payload, onClose }: DualPdfShareModalProps) 
             <div>
               <h2 className="text-base font-bold text-slate-900">Order Approved &amp; Dispatched</h2>
               <p className="tabular-nums text-xs text-slate-500">
-                {payload.docNumber} • {payload.partyName} • {formatINR(payload.totalAmount, true)}
+                {payload.docNumber} • {payload.partyName}
+                {showAmount ? ` • ${formatINR(payload.totalAmount, true)}` : ''}
               </p>
             </div>
           </div>

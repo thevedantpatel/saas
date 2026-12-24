@@ -13,6 +13,8 @@ interface TemplateSettingsState {
   bank_details: string;
   dc_terms: string;
   invoice_terms: string;
+  pricing_enabled: boolean;
+  show_prices_on_dc: boolean;
   show_mrp_on_dc: boolean;
   show_discount_on_dc: boolean;
   show_hsn: boolean;
@@ -51,6 +53,8 @@ export default function SettingsTemplatePage() {
     dc_terms:
       'Goods dispatched in good condition. Please verify tile shade/batch before installation.',
     invoice_terms: 'E. & O.E.',
+    pricing_enabled: true,
+    show_prices_on_dc: true,
     show_mrp_on_dc: false,
     show_discount_on_dc: false,
     show_hsn: true,
@@ -165,13 +169,77 @@ export default function SettingsTemplatePage() {
     Math.max(1, nextRetNumber)
   ).padStart(4, '0')}`;
 
-  const showMrp = previewType === 'invoice' || settings.show_mrp_on_dc;
-  const showDisc = previewType === 'invoice' || settings.show_discount_on_dc;
+  const effectivePreviewType = settings.pricing_enabled ? previewType : 'challan';
+  const showPricesInPreview =
+    settings.pricing_enabled &&
+    (effectivePreviewType === 'invoice' || settings.show_prices_on_dc);
+  const showMrp =
+    showPricesInPreview && (effectivePreviewType === 'invoice' || settings.show_mrp_on_dc);
+  const showDisc =
+    showPricesInPreview && (effectivePreviewType === 'invoice' || settings.show_discount_on_dc);
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       {/* Left: Template & Series Editor */}
       <form onSubmit={handleSave} className="space-y-4 lg:col-span-7">
+        {/* Pricing & Challan Mode */}
+        <section className="space-y-3 rounded-3xl border border-indigo-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">
+              Inventory Pricing &amp; Challan Mode
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500">
+              Don&apos;t want to maintain prices in inventory (e.g. billing is handled in Tally)?
+              Turn off pricing to run in clean Stock &amp; Quantity-Only Challan mode.
+            </p>
+          </div>
+
+          <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition hover:border-indigo-300">
+            <div>
+              <p className="text-xs font-bold text-slate-900">
+                Enable Inventory Pricing &amp; GST Billing
+              </p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
+                {settings.pricing_enabled
+                  ? 'MRP, party discounts, rates, GST invoices & Missing MRP alerts are active.'
+                  : 'Stock & Challan-only mode: MRP, rates, totals & Tax Invoices are hidden everywhere. Existing prices stay safely stored if you re-enable later.'}
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={settings.pricing_enabled}
+              onChange={(e) => {
+                const enabled = e.target.checked;
+                setSettings({ ...settings, pricing_enabled: enabled });
+                if (!enabled) setPreviewType('challan');
+              }}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-indigo-600"
+            />
+          </label>
+
+          {settings.pricing_enabled && (
+            <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition hover:border-indigo-300">
+              <div>
+                <p className="text-xs font-bold text-slate-900">
+                  Show Rates &amp; Totals on Delivery Challan PDF
+                </p>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
+                  Turn off to print quantity-only Delivery Challans for drivers, carpenters, or
+                  site supervisors while keeping full prices on GST Tax Invoices.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={settings.show_prices_on_dc}
+                onChange={(e) =>
+                  setSettings({ ...settings, show_prices_on_dc: e.target.checked })
+                }
+                className="mt-0.5 h-4 w-4 shrink-0 rounded accent-indigo-600"
+              />
+            </label>
+          )}
+        </section>
+
         {/* Document Numbering & Tally Series Continuity */}
         <section className="space-y-3 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
           <div className="flex items-start justify-between gap-2">
@@ -187,7 +255,11 @@ export default function SettingsTemplatePage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div
+            className={`grid grid-cols-1 gap-3 ${
+              settings.pricing_enabled ? 'sm:grid-cols-3' : 'sm:grid-cols-2'
+            }`}
+          >
             {/* DC Series */}
             <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3">
               <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
@@ -222,38 +294,40 @@ export default function SettingsTemplatePage() {
             </div>
 
             {/* GST Invoice Series */}
-            <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-3">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-indigo-700">
-                GST Bill / Invoice
-              </p>
-              <div className="mt-2 grid grid-cols-2 gap-1.5">
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-500">Prefix</label>
-                  <input
-                    maxLength={5}
-                    value={settings.inv_prefix}
-                    onChange={(e) =>
-                      setSettings({ ...settings, inv_prefix: e.target.value.toUpperCase() })
-                    }
-                    className="mt-0.5 w-full rounded-lg border border-indigo-200 bg-white px-2 py-1.5 text-xs font-bold uppercase"
-                  />
+            {settings.pricing_enabled && (
+              <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-3">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-indigo-700">
+                  GST Bill / Invoice
+                </p>
+                <div className="mt-2 grid grid-cols-2 gap-1.5">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-500">Prefix</label>
+                    <input
+                      maxLength={5}
+                      value={settings.inv_prefix}
+                      onChange={(e) =>
+                        setSettings({ ...settings, inv_prefix: e.target.value.toUpperCase() })
+                      }
+                      className="mt-0.5 w-full rounded-lg border border-indigo-200 bg-white px-2 py-1.5 text-xs font-bold uppercase"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-500">Next #</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={nextInvNumber}
+                      onChange={(e) => setNextInvNumber(Math.max(1, Number(e.target.value) || 1))}
+                      className="tabular-nums mt-0.5 w-full rounded-lg border border-indigo-200 bg-white px-2 py-1.5 text-xs font-bold"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-500">Next #</label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={nextInvNumber}
-                    onChange={(e) => setNextInvNumber(Math.max(1, Number(e.target.value) || 1))}
-                    className="tabular-nums mt-0.5 w-full rounded-lg border border-indigo-200 bg-white px-2 py-1.5 text-xs font-bold"
-                  />
-                </div>
+                <p className="tabular-nums mt-2 text-[11px] font-semibold text-indigo-700">
+                  Next: {previewInvNumber}{' '}
+                  <span className="text-[10px] text-slate-400">({previewInvNumber.length}/16)</span>
+                </p>
               </div>
-              <p className="tabular-nums mt-2 text-[11px] font-semibold text-indigo-700">
-                Next: {previewInvNumber}{' '}
-                <span className="text-[10px] text-slate-400">({previewInvNumber.length}/16)</span>
-              </p>
-            </div>
+            )}
 
             {/* Return Series */}
             <div className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3">
@@ -434,8 +508,12 @@ export default function SettingsTemplatePage() {
 
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {[
-              { key: 'show_mrp_on_dc', label: 'Show MRP column on Delivery Challan' },
-              { key: 'show_discount_on_dc', label: 'Show Discount % on Delivery Challan' },
+              ...(settings.pricing_enabled && settings.show_prices_on_dc
+                ? [
+                    { key: 'show_mrp_on_dc', label: 'Show MRP column on Delivery Challan' },
+                    { key: 'show_discount_on_dc', label: 'Show Discount % on Delivery Challan' },
+                  ]
+                : []),
               { key: 'show_hsn', label: 'Show HSN codes on line items' },
               { key: 'show_shade', label: 'Show Tile Shade / Batch lot codes' },
             ].map(({ key, label }) => (
@@ -497,20 +575,22 @@ export default function SettingsTemplatePage() {
               type="button"
               onClick={() => setPreviewType('challan')}
               className={`whitespace-nowrap rounded-full px-3 py-1 ${
-                previewType === 'challan' ? 'bg-[#0B1221] text-white' : 'text-slate-600'
+                effectivePreviewType === 'challan' ? 'bg-[#0B1221] text-white' : 'text-slate-600'
               }`}
             >
               Challan
             </button>
-            <button
-              type="button"
-              onClick={() => setPreviewType('invoice')}
-              className={`whitespace-nowrap rounded-full px-3 py-1 ${
-                previewType === 'invoice' ? 'bg-[#0B1221] text-white' : 'text-slate-600'
-              }`}
-            >
-              GST Invoice
-            </button>
+            {settings.pricing_enabled && (
+              <button
+                type="button"
+                onClick={() => setPreviewType('invoice')}
+                className={`whitespace-nowrap rounded-full px-3 py-1 ${
+                  effectivePreviewType === 'invoice' ? 'bg-[#0B1221] text-white' : 'text-slate-600'
+                }`}
+              >
+                GST Invoice
+              </button>
+            )}
           </div>
         </div>
 
@@ -537,7 +617,7 @@ export default function SettingsTemplatePage() {
                 className="rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase text-white"
                 style={{ backgroundColor: settings.accent_color }}
               >
-                {previewType === 'invoice' ? 'TAX INVOICE' : 'CHALLAN'}
+                {effectivePreviewType === 'invoice' ? 'TAX INVOICE' : 'CHALLAN'}
               </span>
             </div>
 
@@ -547,7 +627,7 @@ export default function SettingsTemplatePage() {
                 className="tabular-nums text-[11px] font-semibold"
                 style={{ color: settings.accent_color }}
               >
-                Doc: {previewType === 'invoice' ? previewInvNumber : previewDcNumber}
+                Doc: {effectivePreviewType === 'invoice' ? previewInvNumber : previewDcNumber}
               </p>
             </div>
 
@@ -563,7 +643,13 @@ export default function SettingsTemplatePage() {
                     {showDisc ? ' • 10% off' : ''}
                   </p>
                 </div>
-                <span className="tabular-nums font-bold text-slate-900">{formatINR(43200)}</span>
+                {showPricesInPreview ? (
+                  <span className="tabular-nums font-bold text-slate-900">{formatINR(43200)}</span>
+                ) : (
+                  <span className="tabular-nums rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                    20 sheet
+                  </span>
+                )}
               </div>
               <div className="flex items-center justify-between">
                 <div>
@@ -575,9 +661,22 @@ export default function SettingsTemplatePage() {
                     10 box {showMrp ? `• MRP ${formatINR(1850)}` : ''}
                   </p>
                 </div>
-                <span className="tabular-nums font-bold text-slate-900">{formatINR(18500)}</span>
+                {showPricesInPreview ? (
+                  <span className="tabular-nums font-bold text-slate-900">{formatINR(18500)}</span>
+                ) : (
+                  <span className="tabular-nums rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                    10 box
+                  </span>
+                )}
               </div>
             </div>
+
+            {!showPricesInPreview && (
+              <div className="mt-2.5 flex items-center justify-between rounded-xl bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-600">
+                <span>Quantity-only Challan (prices hidden)</span>
+                <span className="tabular-nums font-bold text-slate-900">2 items • 30 qty</span>
+              </div>
+            )}
 
             <div className="mt-3 flex items-end justify-between gap-3">
               <div className="space-y-1 text-[10px] text-slate-500">
@@ -588,7 +687,7 @@ export default function SettingsTemplatePage() {
                 )}
                 <p className="max-w-[210px] leading-snug">
                   <strong className="text-slate-700">Terms:</strong>{' '}
-                  {previewType === 'challan' ? settings.dc_terms : settings.invoice_terms}
+                  {effectivePreviewType === 'challan' ? settings.dc_terms : settings.invoice_terms}
                 </p>
               </div>
 
@@ -608,7 +707,9 @@ export default function SettingsTemplatePage() {
 
             <div className="mt-4 inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">
               <ShieldCheck className="h-3 w-3" />
-              Internal referral commissions always hidden from PDF
+              {showPricesInPreview
+                ? 'Internal referral commissions always hidden from PDF'
+                : 'Prices & totals hidden — clean quantity-only dispatch slip'}
             </div>
           </div>
         </div>

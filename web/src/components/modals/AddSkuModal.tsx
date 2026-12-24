@@ -33,7 +33,7 @@ export function AddSkuModal({
   existingCategories = [],
   onSaved,
 }: AddSkuModalProps) {
-  const { staff } = useStaff();
+  const { staff, pricingEnabled } = useStaff();
   const { showToast } = useToast();
 
   // Layer 1 (Category first -> filters Master Catalog templates)
@@ -357,7 +357,7 @@ export function AddSkuModal({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className={`grid gap-2.5 ${pricingEnabled ? 'grid-cols-2' : 'grid-cols-1'}`}>
             <div>
               <label className="mb-1 block text-[11px] font-semibold text-slate-500">
                 Opening Qty
@@ -371,17 +371,21 @@ export function AddSkuModal({
                 className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm"
               />
             </div>
-            <div>
-              <label className="mb-1 block text-[11px] font-semibold text-slate-500">MRP (₹)</label>
-              <input
-                type="number"
-                min={0}
-                value={mrp}
-                onChange={(e) => setMrp(e.target.value)}
-                placeholder="2400"
-                className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm"
-              />
-            </div>
+            {pricingEnabled && (
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                  MRP (₹)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={mrp}
+                  onChange={(e) => setMrp(e.target.value)}
+                  placeholder="2400"
+                  className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm"
+                />
+              </div>
+            )}
           </div>
 
           {/* Advanced Options Accordion */}
@@ -390,7 +394,11 @@ export function AddSkuModal({
             onClick={() => setShowLayer2(!showLayer2)}
             className="flex min-h-[44px] w-full items-center justify-between rounded-2xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-xs font-semibold text-slate-700"
           >
-            <span>More Options: Shade Lock, GST %, Units &amp; AI Slang</span>
+            <span>
+              {pricingEnabled
+                ? 'More Options: Shade Lock, GST %, Units & AI Slang'
+                : 'More Options: Shade Lock, HSN, Units & AI Slang'}
+            </span>
             {showLayer2 ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
 
@@ -431,32 +439,36 @@ export function AddSkuModal({
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  type="number"
-                  value={msp}
-                  onChange={(e) => setMsp(e.target.value)}
-                  placeholder="MSP Floor ₹"
-                  className="tabular-nums rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
-                />
+              <div className={`grid gap-2 ${pricingEnabled ? 'grid-cols-3' : 'grid-cols-1'}`}>
+                {pricingEnabled && (
+                  <input
+                    type="number"
+                    value={msp}
+                    onChange={(e) => setMsp(e.target.value)}
+                    placeholder="MSP Floor ₹"
+                    className="tabular-nums rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                  />
+                )}
                 <input
                   value={hsnCode}
                   onChange={(e) => setHsnCode(e.target.value)}
                   placeholder="HSN Code"
                   className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
                 />
-                <select
-                  value={gstRate}
-                  onChange={(e) => setGstRate(e.target.value)}
-                  aria-label="GST Rate"
-                  className="rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-800"
-                >
-                  <option value="0">0% GST</option>
-                  <option value="5">5% GST</option>
-                  <option value="12">12% GST</option>
-                  <option value="18">18% GST</option>
-                  <option value="28">28% GST</option>
-                </select>
+                {pricingEnabled && (
+                  <select
+                    value={gstRate}
+                    onChange={(e) => setGstRate(e.target.value)}
+                    aria-label="GST Rate"
+                    className="rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-medium text-slate-800"
+                  >
+                    <option value="0">0% GST</option>
+                    <option value="5">5% GST</option>
+                    <option value="12">12% GST</option>
+                    <option value="18">18% GST</option>
+                    <option value="28">28% GST</option>
+                  </select>
+                )}
               </div>
 
               <div>

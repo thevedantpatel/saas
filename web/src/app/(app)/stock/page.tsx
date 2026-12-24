@@ -24,7 +24,7 @@ interface ParsedBillItem {
 
 function StockPageContent() {
   const searchParams = useSearchParams();
-  const { staff, refreshShellCounts } = useStaff();
+  const { staff, pricingEnabled, refreshShellCounts } = useStaff();
   const { showToast } = useToast();
 
   const [items, setItems] = useState<ClientItem[]>([]);
@@ -53,6 +53,12 @@ function StockPageContent() {
       if (nextFilter === null) setFilter('all');
     }
   }, [searchParams]);
+
+  useEffect(() => {
+    if (!pricingEnabled && filter === 'missing_mrp') {
+      setFilter('all');
+    }
+  }, [pricingEnabled, filter]);
 
   // Close open modals on Escape
   useEffect(() => {
@@ -95,7 +101,10 @@ function StockPageContent() {
     loadData();
   }, [loadData]);
 
-  const missingMrpCount = useMemo(() => items.filter((i) => i.mrp === null).length, [items]);
+  const missingMrpCount = useMemo(
+    () => (pricingEnabled ? items.filter((i) => i.mrp === null).length : 0),
+    [items, pricingEnabled]
+  );
   const lowStockCount = useMemo(
     () =>
       items.filter((i) => {
@@ -109,7 +118,7 @@ function StockPageContent() {
     const q = query.trim().toLowerCase();
     return items.filter((it) => {
       const avail = (it.item_batches || []).reduce((s, b) => s + Number(b.qty_available), 0);
-      if (filter === 'missing_mrp' && it.mrp !== null) return false;
+      if (pricingEnabled && filter === 'missing_mrp' && it.mrp !== null) return false;
       if (filter === 'low_stock' && avail > Math.max(5, Number(it.min_stock_alert || 0))) return false;
       if (!['all', 'missing_mrp', 'low_stock'].includes(filter) && it.category.toLowerCase() !== filter) {
         return false;
@@ -265,9 +274,11 @@ function StockPageContent() {
     );
   }, [items]);
 
-  const pills = [
+  const pills: Array<{ id: string; label: string; amber?: boolean }> = [
     { id: 'all', label: `All (${items.length})` },
-    { id: 'missing_mrp', label: `Missing MRP (${missingMrpCount})`, amber: missingMrpCount > 0 },
+    ...(pricingEnabled
+      ? [{ id: 'missing_mrp', label: `Missing MRP (${missingMrpCount})`, amber: missingMrpCount > 0 }]
+      : []),
     { id: 'low_stock', label: `Low Stock (${lowStockCount})` },
     { id: 'tiles', label: 'Tiles & Flooring' },
     { id: 'plywood', label: 'Boards & Ply' },
@@ -356,7 +367,7 @@ function StockPageContent() {
                 (s, b) => s + Number(b.qty_damaged),
                 0
               );
-              const isMissingMrp = it.mrp === null;
+              const isMissingMrp = pricingEnabled && it.mrp === null;
 
               return (
                 <div
@@ -383,7 +394,8 @@ function StockPageContent() {
                       </div>
                       <p className="tabular-nums mt-0.5 text-xs text-slate-500">
                         {it.brand || 'Generic'}
-                        {it.hsn_code ? ` • HSN ${it.hsn_code}` : ''} • GST {it.gst_rate}%
+                        {it.hsn_code ? ` • HSN ${it.hsn_code}` : ''}
+                        {pricingEnabled ? ` • GST ${it.gst_rate}%` : ''}
                         {it.alt_uom && it.conversion_factor
                           ? ` • 1 ${it.base_uom} = ${it.conversion_factor} ${it.alt_uom}`
                           : ''}
@@ -422,66 +434,67 @@ function StockPageContent() {
                       )}
                     </div>
 
-                    {isMissingMrp || editingMrpId === it.id ? (
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          ref={(el) => {
-                            mrpRefs.current[it.id] = el;
-                          }}
-                          autoFocus={editingMrpId === it.id}
-                          type="number"
-                          min={1}
-                          step="any"
-                          value={inlineMrp[it.id] ?? (it.mrp != null ? String(it.mrp) : '')}
-                          onChange={(e) =>
-                            setInlineMrp((prev) => ({ ...prev, [it.id]: e.target.value }))
-                          }
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              handleSaveInlineMrp(it.id);
-                            } else if (e.key === 'Escape') {
-                              setEditingMrpId(null);
+                    {pricingEnabled &&
+                      (isMissingMrp || editingMrpId === it.id ? (
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            ref={(el) => {
+                              mrpRefs.current[it.id] = el;
+                            }}
+                            autoFocus={editingMrpId === it.id}
+                            type="number"
+                            min={1}
+                            step="any"
+                            value={inlineMrp[it.id] ?? (it.mrp != null ? String(it.mrp) : '')}
+                            onChange={(e) =>
+                              setInlineMrp((prev) => ({ ...prev, [it.id]: e.target.value }))
                             }
-                          }}
-                          placeholder="MRP ₹"
-                          className="tabular-nums w-24 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-right text-xs font-bold text-amber-950 placeholder:text-amber-600/70 focus:border-amber-500 focus:bg-white focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleSaveInlineMrp(it.id)}
-                          className="rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700"
-                        >
-                          Save
-                        </button>
-                        {editingMrpId === it.id && (
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleSaveInlineMrp(it.id);
+                              } else if (e.key === 'Escape') {
+                                setEditingMrpId(null);
+                              }
+                            }}
+                            placeholder="MRP ₹"
+                            className="tabular-nums w-24 rounded-xl border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-right text-xs font-bold text-amber-950 placeholder:text-amber-600/70 focus:border-amber-500 focus:bg-white focus:outline-none"
+                          />
                           <button
                             type="button"
-                            onClick={() => setEditingMrpId(null)}
-                            className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-                            title="Cancel"
+                            onClick={() => handleSaveInlineMrp(it.id)}
+                            className="rounded-xl bg-amber-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-amber-700"
                           >
-                            <X className="h-3.5 w-3.5" />
+                            Save
                           </button>
-                        )}
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingMrpId(it.id);
-                          setInlineMrp((prev) => ({
-                            ...prev,
-                            [it.id]: it.mrp != null ? String(it.mrp) : '',
-                          }));
-                        }}
-                        title="Click to edit MRP"
-                        className="tabular-nums min-w-[78px] rounded-xl px-2 py-1 text-right transition hover:bg-indigo-50"
-                      >
-                        <p className="text-sm font-extrabold text-slate-900">{formatINR(it.mrp)}</p>
-                        <p className="text-[10px] text-slate-400">per {it.base_uom} • edit</p>
-                      </button>
-                    )}
+                          {editingMrpId === it.id && (
+                            <button
+                              type="button"
+                              onClick={() => setEditingMrpId(null)}
+                              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                              title="Cancel"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingMrpId(it.id);
+                            setInlineMrp((prev) => ({
+                              ...prev,
+                              [it.id]: it.mrp != null ? String(it.mrp) : '',
+                            }));
+                          }}
+                          title="Click to edit MRP"
+                          className="tabular-nums min-w-[78px] rounded-xl px-2 py-1 text-right transition hover:bg-indigo-50"
+                        >
+                          <p className="text-sm font-extrabold text-slate-900">{formatINR(it.mrp)}</p>
+                          <p className="text-[10px] text-slate-400">per {it.base_uom} • edit</p>
+                        </button>
+                      ))}
 
                     <button
                       type="button"

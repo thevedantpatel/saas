@@ -16,6 +16,8 @@ export interface TemplateSettings {
   bank_details?: string;
   dc_terms?: string;
   invoice_terms?: string;
+  pricing_enabled?: boolean;
+  show_prices_on_dc?: boolean;
   show_mrp_on_dc?: boolean;
   show_discount_on_dc?: boolean;
   show_hsn?: boolean;
@@ -35,6 +37,8 @@ export const DEFAULT_TEMPLATE_SETTINGS: Required<TemplateSettings> = {
   dc_terms:
     'Goods dispatched in good condition. Please verify tile shade/batch before installation.',
   invoice_terms: 'Subject to Nagpur jurisdiction. E. & O.E.',
+  pricing_enabled: true,
+  show_prices_on_dc: true,
   show_mrp_on_dc: false,
   show_discount_on_dc: false,
   show_hsn: true,
@@ -63,6 +67,8 @@ const updateTemplateSchema = z.object({
   bank_details: z.string().max(400).optional(),
   dc_terms: z.string().max(500).optional(),
   invoice_terms: z.string().max(500).optional(),
+  pricing_enabled: z.boolean().optional(),
+  show_prices_on_dc: z.boolean().optional(),
   show_mrp_on_dc: z.boolean().optional(),
   show_discount_on_dc: z.boolean().optional(),
   show_hsn: z.boolean().optional(),

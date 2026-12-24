@@ -9,6 +9,7 @@ interface LivePdfPreviewCardProps {
   issueMode: 'challan' | 'invoice' | 'both';
   partyName: string | null;
   partyGstin?: string | null;
+  showPrices?: boolean;
   lines: Array<{
     itemName: string;
     shadeCode?: string | null;
@@ -28,6 +29,7 @@ export function LivePdfPreviewCard({
   issueMode,
   partyName,
   partyGstin,
+  showPrices = true,
   lines,
   taxableTotal,
   gstTotal,
@@ -39,6 +41,7 @@ export function LivePdfPreviewCard({
       : issueMode === 'invoice'
         ? 'GST TAX INVOICE'
         : 'DELIVERY CHALLAN';
+  const totalQty = lines.reduce((sum, l) => sum + Number(l.qty || 0), 0);
 
   return (
     <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_4px_20px_rgba(15,23,42,0.06)]">
@@ -59,7 +62,9 @@ export function LivePdfPreviewCard({
           </div>
           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
             <ShieldCheck className="h-3.5 w-3.5" />
-            Internal referral commissions hidden from PDF
+            {showPrices
+              ? 'Internal referral commissions hidden from PDF'
+              : 'Quantity-only Challan (prices hidden)'}
           </span>
         </div>
 
@@ -73,42 +78,57 @@ export function LivePdfPreviewCard({
 
         <div className="mt-3 divide-y divide-slate-100 text-xs">
           {lines.length === 0 ? (
-            <p className="py-4 text-center text-slate-400">Add or match line items to preview bill</p>
+            <p className="py-4 text-center text-slate-400">Add or match line items to preview document</p>
           ) : (
             lines.map((l, idx) => (
               <div key={idx} className="flex items-center justify-between py-2">
                 <div className="min-w-0 pr-3">
                   <p className="truncate font-semibold text-slate-800">{l.itemName}</p>
                   <p className="tabular-nums text-[11px] text-slate-500">
-                    {l.qty} {l.uom} × {formatINR(l.unitRate)}
+                    {showPrices ? `${l.qty} ${l.uom} × ${formatINR(l.unitRate)}` : `${l.qty} ${l.uom}`}
                     {l.shadeCode ? ` • Lot ${l.shadeCode}` : ''}
                   </p>
                 </div>
-                <div className="tabular-nums shrink-0 text-right">
-                  <p className="font-bold text-slate-900">{formatINR(l.lineTotal, true)}</p>
-                  <p className="text-[10px] text-slate-400">incl. GST</p>
-                </div>
+                {showPrices ? (
+                  <div className="tabular-nums shrink-0 text-right">
+                    <p className="font-bold text-slate-900">{formatINR(l.lineTotal, true)}</p>
+                    <p className="text-[10px] text-slate-400">incl. GST</p>
+                  </div>
+                ) : (
+                  <span className="tabular-nums shrink-0 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
+                    {l.qty} {l.uom}
+                  </span>
+                )}
               </div>
             ))
           )}
         </div>
 
-        <div className="mt-3 space-y-1 border-t border-slate-200/80 pt-3 text-xs">
-          <div className="flex justify-between text-slate-500">
-            <span>Taxable Value</span>
-            <span className="tabular-nums font-medium text-slate-700">
-              {formatINR(taxableTotal, true)}
+        {showPrices ? (
+          <div className="mt-3 space-y-1 border-t border-slate-200/80 pt-3 text-xs">
+            <div className="flex justify-between text-slate-500">
+              <span>Taxable Value</span>
+              <span className="tabular-nums font-medium text-slate-700">
+                {formatINR(taxableTotal, true)}
+              </span>
+            </div>
+            <div className="flex justify-between text-slate-500">
+              <span>GST (CGST + SGST / IGST)</span>
+              <span className="tabular-nums font-medium text-slate-700">{formatINR(gstTotal, true)}</span>
+            </div>
+            <div className="flex justify-between pt-1.5 text-sm font-extrabold text-slate-900">
+              <span>Grand Total</span>
+              <span className="tabular-nums">{formatINR(grandTotal, true)}</span>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-3 flex justify-between border-t border-slate-200/80 pt-3 text-xs font-bold text-slate-900">
+            <span>Total Dispatched</span>
+            <span className="tabular-nums">
+              {lines.length} {lines.length === 1 ? 'item' : 'items'} • {totalQty} qty
             </span>
           </div>
-          <div className="flex justify-between text-slate-500">
-            <span>GST (CGST + SGST / IGST)</span>
-            <span className="tabular-nums font-medium text-slate-700">{formatINR(gstTotal, true)}</span>
-          </div>
-          <div className="flex justify-between pt-1.5 text-sm font-extrabold text-slate-900">
-            <span>Grand Total</span>
-            <span className="tabular-nums">{formatINR(grandTotal, true)}</span>
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

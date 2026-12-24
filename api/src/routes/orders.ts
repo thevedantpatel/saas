@@ -146,6 +146,18 @@ ordersRouter.post('/', requireStaffAuth, async (req: AuthedRequest, res: Respons
     return;
   }
 
+  const clientTpl = (client.template_settings as Record<string, unknown> | null) || {};
+  const pricingEnabled = clientTpl.pricing_enabled !== false;
+
+  if (!pricingEnabled && body.doc_type === 'invoice') {
+    res.status(422).json({
+      error:
+        'Inventory Pricing is turned off. Issue a Delivery Challan instead, or enable pricing in Settings.',
+      code: 'PRICING_DISABLED',
+    });
+    return;
+  }
+
   // Over-5 Cr E-Invoice Safeguard
   const guard = checkEInvoiceGuard({
     einvoiceRequired: Boolean(client.einvoice_required),
@@ -175,6 +187,28 @@ ordersRouter.post('/', requireStaffAuth, async (req: AuthedRequest, res: Respons
     if (!sku) {
       res.status(400).json({ error: `Item not found: ${line.item_id}` });
       return;
+    }
+
+    if (!pricingEnabled) {
+      totalQty += line.qty;
+      computedLines.push({
+        client_id: clientId,
+        item_id: sku.id,
+        batch_id: line.batch_id || null,
+        shade_code: line.shade_code || null,
+        qty: line.qty,
+        uom: line.uom,
+        mrp: 0,
+        discount_pct: 0,
+        unit_rate: 0,
+        taxable_value: 0,
+        gst_rate: Number(sku.gst_rate ?? 0),
+        cgst_amount: 0,
+        sgst_amount: 0,
+        igst_amount: 0,
+        line_total: 0,
+      });
+      continue;
     }
 
     const pricing = calculateLinePricing({
@@ -390,11 +424,14 @@ ordersRouter.post('/approve', requireStaffAuth, async (req: AuthedRequest, res: 
         .maybeSingle();
 
       if (draft?.sender_phone && signedPdfUrl) {
+        const showAmt =
+          tpl?.pricing_enabled !== false &&
+          (fullDoc.doc_type === 'invoice' || tpl?.show_prices_on_dc !== false) &&
+          Number(fullDoc.total_amount) > 0;
+        const amtSuffix = showAmt ? ` (Rs ${Number(fullDoc.total_amount).toFixed(2)})` : '';
         await sendStaffWhatsAppLink(
           draft.sender_phone,
-          `Approved ${fullDoc.doc_number} for ${partyInfo?.name || 'Party'} (Rs ${Number(
-            fullDoc.total_amount
-          ).toFixed(2)}).\nPDF Link: ${signedPdfUrl}`
+          `Approved ${fullDoc.doc_number} for ${partyInfo?.name || 'Party'}${amtSuffix}.\nPDF Link: ${signedPdfUrl}`
         );
       }
     }

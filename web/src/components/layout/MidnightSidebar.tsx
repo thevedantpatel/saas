@@ -7,6 +7,7 @@ import {
   PlusCircle,
   History,
   Boxes,
+  RotateCcw,
   Settings,
   Search,
   LogOut,
@@ -71,6 +72,12 @@ export function MidnightSidebar({
             {missingMrpCount} MRP
           </span>
         ) : null,
+    },
+    {
+      href: '/returns',
+      label: 'Returns',
+      icon: RotateCcw,
+      badge: null,
     },
     {
       href: '/settings',

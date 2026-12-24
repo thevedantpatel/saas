@@ -208,6 +208,13 @@ export default function OrderHistoryPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/returns"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            <RotateCcw className="h-3.5 w-3.5 text-slate-500" />
+            Returns
+          </Link>
           <button
             type="button"
             onClick={handleExportTally}

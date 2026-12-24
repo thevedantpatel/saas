@@ -430,6 +430,18 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
 
               <div className="space-y-2">
                 <Link
+                  href="/returns"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex min-h-[48px] items-center justify-between rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-sm font-semibold text-slate-900"
+                >
+                  <span className="flex items-center gap-3">
+                    <ShieldAlert className="h-4 w-4 text-rose-600" />
+                    Returns &amp; Damage Log
+                  </span>
+                  <span className="text-xs text-slate-400">Good / Damaged →</span>
+                </Link>
+
+                <Link
                   href="/settings"
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex min-h-[48px] items-center justify-between rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-sm font-semibold text-slate-900"

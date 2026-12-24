@@ -174,112 +174,45 @@ export default function OrdersPage() {
   };
 
   return (
-    <div className="space-y-5">
-      {/* Top 4-Card KPI Strip */}
-      <section className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-4">
-          <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 sm:text-xs">
-            <span>Pending AI Drafts</span>
-            <MessageSquare className="h-3.5 w-3.5 text-emerald-600 sm:h-4 sm:w-4" />
-          </div>
-          <p className="tabular-nums mt-1.5 text-xl font-extrabold text-slate-900 sm:mt-2 sm:text-2xl">
-            {drafts.length}
-          </p>
-          <p className="mt-0.5 text-[10px] font-medium text-emerald-700 sm:mt-1 sm:text-[11px]">
+    <div className="space-y-6">
+      {/* Calm Minimal Status Bar (replaces 4 noisy KPI cards) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-xs text-slate-600">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
             WhatsApp Bot Live
-          </p>
+          </span>
+          <span className="tabular-nums text-slate-500">
+            <strong className="font-semibold text-slate-900">{docs.length}</strong> orders dispatched
+            {pricingEnabled && dispatchedValue > 0 ? ` (${formatINR(dispatchedValue)})` : ''}
+          </span>
+          {pricingEnabled && missingMrpCount > 0 && (
+            <Link
+              href="/stock?filter=missing_mrp"
+              className="inline-flex items-center gap-1 font-medium text-amber-700 hover:underline"
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {missingMrpCount} missing MRP →
+            </Link>
+          )}
         </div>
+        <Link
+          href="/history"
+          className="font-semibold text-indigo-600 transition hover:text-indigo-700"
+        >
+          View Order History →
+        </Link>
+      </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-4">
-          <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 sm:text-xs">
-            <span>{pricingEnabled ? 'Dispatched Value' : 'Dispatched Challans'}</span>
-            <IndianRupee className="h-3.5 w-3.5 text-indigo-600 sm:h-4 sm:w-4" />
-          </div>
-          <p className="tabular-nums mt-1.5 text-xl font-extrabold text-slate-900 sm:mt-2 sm:text-2xl">
-            {pricingEnabled ? formatINR(dispatchedValue) : docs.length}
-          </p>
-          <p className="tabular-nums mt-0.5 text-[10px] text-slate-500 sm:mt-1 sm:text-[11px]">
-            {pricingEnabled ? `${docs.length} bills issued` : 'Quantity-only DCs'}
-          </p>
-        </div>
-
-        {pricingEnabled ? (
-          <Link
-            href="/stock?filter=missing_mrp"
-            className={`rounded-2xl border p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition sm:p-4 ${
-              missingMrpCount > 0
-                ? 'border-amber-200 bg-amber-50/60 hover:bg-amber-50'
-                : 'border-slate-200/80 bg-white hover:border-slate-300'
-            }`}
-          >
-            <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 sm:text-xs">
-              <span>Missing MRPs</span>
-              <AlertTriangle
-                className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
-                  missingMrpCount > 0 ? 'text-amber-600' : 'text-slate-400'
-                }`}
-              />
-            </div>
-            <p className="tabular-nums mt-1.5 text-xl font-extrabold text-slate-900 sm:mt-2 sm:text-2xl">
-              {missingMrpCount}
-            </p>
-            <p className="mt-0.5 text-[10px] font-medium text-amber-800 sm:mt-1 sm:text-[11px]">
-              {missingMrpCount > 0 ? 'Tap to fill in MRP Grid →' : 'All SKUs priced'}
-            </p>
-          </Link>
-        ) : (
-          <Link
-            href="/stock"
-            className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition hover:border-slate-300 sm:p-4"
-          >
-            <div className="flex items-center justify-between text-[11px] font-medium text-slate-600 sm:text-xs">
-              <span>Active SKUs</span>
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 sm:h-4 sm:w-4" />
-            </div>
-            <p className="tabular-nums mt-1.5 text-xl font-extrabold text-slate-900 sm:mt-2 sm:text-2xl">
-              {items.length}
-            </p>
-            <p className="mt-0.5 text-[10px] font-medium text-slate-500 sm:mt-1 sm:text-[11px]">
-              Pricing turned off →
-            </p>
-          </Link>
-        )}
-
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-4">
-          <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 sm:text-xs">
-            <span>{pricingEnabled ? 'Billing Guard' : 'Dispatch Mode'}</span>
-            <ShieldCheck
-              className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
-                !pricingEnabled || client.einvoice_required ? 'text-amber-600' : 'text-emerald-600'
-              }`}
-            />
-          </div>
-          <p className="mt-1.5 text-sm font-extrabold text-slate-900 sm:mt-2">
-            {!pricingEnabled
-              ? 'Stock & DC Only'
-              : client.einvoice_required
-                ? 'Challan-Only B2B'
-                : 'DC + GST Ready'}
-          </p>
-          <p className="mt-0.5 text-[10px] text-slate-500 sm:mt-1 sm:text-[11px]">
-            {!pricingEnabled
-              ? 'Enable pricing in Settings'
-              : client.einvoice_required
-                ? 'Turnover > ₹5 Cr'
-                : 'Turnover < ₹5 Cr'}
-          </p>
-        </div>
-      </section>
-
-      {/* Segmented Pill Switcher + Paste AI Order + Live PDF Preview Toggle */}
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
-        <div className="grid w-full grid-cols-3 rounded-full border border-slate-200/80 bg-white p-1 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:inline-flex sm:w-auto">
+      {/* Clean Tab Switcher + Paste AI Order */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="grid w-full grid-cols-3 rounded-xl border border-slate-200/80 bg-white p-1 sm:inline-flex sm:w-auto">
           <button
             type="button"
             onClick={() => setView('drafts')}
-            className={`tabular-nums rounded-full px-2 py-2 text-center text-xs font-semibold transition sm:px-3.5 sm:py-1.5 ${
+            className={`tabular-nums rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition sm:px-4 sm:py-1.5 ${
               view === 'drafts'
-                ? 'bg-[#0B1221] text-white shadow-sm'
+                ? 'bg-indigo-50 text-indigo-700'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -289,9 +222,9 @@ export default function OrdersPage() {
           <button
             type="button"
             onClick={() => setView('saved_drafts')}
-            className={`tabular-nums rounded-full px-2 py-2 text-center text-xs font-semibold transition sm:px-3.5 sm:py-1.5 ${
+            className={`tabular-nums rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition sm:px-4 sm:py-1.5 ${
               view === 'saved_drafts'
-                ? 'bg-[#0B1221] text-white shadow-sm'
+                ? 'bg-indigo-50 text-indigo-700'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -301,9 +234,9 @@ export default function OrdersPage() {
           <button
             type="button"
             onClick={() => setView('dispatched')}
-            className={`tabular-nums rounded-full px-2 py-2 text-center text-xs font-semibold transition sm:px-3.5 sm:py-1.5 ${
+            className={`tabular-nums rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition sm:px-4 sm:py-1.5 ${
               view === 'dispatched'
-                ? 'bg-[#0B1221] text-white shadow-sm'
+                ? 'bg-indigo-50 text-indigo-700'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >

@@ -299,18 +299,19 @@ export default function NewOrderPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-4 sm:space-y-5">
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+      <div className="space-y-5 lg:col-span-8">
       {/* Step 1 — Select Buyer */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] sm:p-5">
+      <section className="rounded-2xl border border-slate-200/80 bg-white p-5">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Step 1</p>
-            <h2 className="text-sm font-bold text-slate-900">Select Buyer</h2>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Step 1</p>
+            <h2 className="text-sm font-semibold text-slate-900">Select Buyer</h2>
           </div>
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
-            className="inline-flex h-9 items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+            className="inline-flex h-9 items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
           >
             <Plus className="h-3.5 w-3.5" /> Walk-In / Architect
           </button>
@@ -581,35 +582,35 @@ export default function NewOrderPage() {
         )}
       </section>
 
-      {/* Step 3A — Compact Mobile Checkout Bar (leaves full screen for picking materials) */}
-      <div className="sticky bottom-[84px] z-20 sm:hidden">
+      {/* Step 3A — Compact Mobile/Tablet Checkout Bar (leaves full screen for picking materials) */}
+      <div className="sticky bottom-[80px] z-20 lg:hidden">
         <button
           type="button"
           onClick={() => setCheckoutSheetOpen(true)}
-          className="flex w-full items-center justify-between gap-3 rounded-2xl border border-white/15 bg-[#0B1221] px-4 py-3 text-left text-white shadow-2xl shadow-slate-900/30 active:scale-[0.99]"
+          className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-left text-slate-900 shadow-lg shadow-slate-900/10 active:scale-[0.99]"
         >
           <div className="min-w-0">
-            <p className="tabular-nums truncate text-[11px] font-medium text-slate-400">
+            <p className="tabular-nums truncate text-[11px] font-medium text-slate-500">
               {cartSummary.lineCount} {cartSummary.lineCount === 1 ? 'item' : 'items'}
-              {selectedParty ? ` • ${selectedParty.name}` : ' • Pick a buyer'}
+              {selectedParty ? ` · ${selectedParty.name}` : ' · Pick a buyer'}
             </p>
-            <p className="tabular-nums text-lg font-extrabold tracking-tight text-white">
+            <p className="tabular-nums text-base font-bold tracking-tight text-slate-900">
               {pricingEnabled
                 ? formatINR(cartSummary.grandTotal, true)
-                : `${cartSummary.totalUnits} ${cartSummary.totalUnits === 1 ? 'unit' : 'units'} • DC`}
+                : `${cartSummary.totalUnits} ${cartSummary.totalUnits === 1 ? 'unit' : 'units'} · A5 DC`}
             </p>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 px-3.5 py-2.5 text-xs font-bold text-white shadow-md shadow-indigo-600/30">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2.5 text-xs font-semibold text-white">
             Review &amp; Issue
             <ChevronUp className="h-4 w-4" />
           </span>
         </button>
       </div>
 
-      {/* Mobile Slide-Up Checkout Sheet */}
+      {/* Mobile/Tablet Slide-Up Checkout Sheet */}
       {(checkoutSheetOpen || dupWarning) && (
         <div
-          className="fixed inset-0 z-50 flex items-end bg-slate-950/55 backdrop-blur-sm sm:hidden"
+          className="fixed inset-0 z-50 flex items-end bg-slate-900/35 backdrop-blur-sm lg:hidden"
           onClick={() => {
             if (!dupWarning) setCheckoutSheetOpen(false);
           }}
@@ -745,117 +746,138 @@ export default function NewOrderPage() {
         </div>
       )}
 
-      {/* Step 3B — Desktop Sticky RazorpayX Midnight Checkout Bar */}
-      <div className="sticky bottom-4 z-10 hidden space-y-2.5 sm:block">
-        {dupWarning && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 shadow-lg">
-            <div className="flex items-center gap-2 font-semibold">
-              <AlertTriangle className="h-4 w-4 text-amber-600" />
-              <span>Same party, item &amp; qty was billed in the last 30 mins.</span>
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setDupWarning(false);
-                  setDupPendingApprove(null);
-                }}
-                className="rounded-lg border border-amber-300 bg-white px-3 py-1 font-semibold text-amber-800"
-              >
-                Discard
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const approve = dupPendingApprove ?? true;
-                  setDupWarning(false);
-                  setDupPendingApprove(null);
-                  handleSubmitOrder(approve, true);
-                }}
-                className="rounded-lg bg-amber-600 px-3 py-1 font-semibold text-white"
-              >
-                Keep &amp; Issue
-              </button>
-            </div>
-          </div>
-        )}
-
-        <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#0B1221] p-5 text-white shadow-2xl">
-          <div className="pointer-events-none absolute -left-10 -top-10 hidden h-40 w-40 rounded-full bg-indigo-500/20 blur-3xl md:block" />
-
-          <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-300">
-                Step 3 • Checkout
-              </p>
-              <p className="tabular-nums mt-0.5 text-xs text-slate-400">
-                {cartSummary.lineCount} {cartSummary.lineCount === 1 ? 'item' : 'items'} (
-                {cartSummary.totalUnits} {cartSummary.totalUnits === 1 ? 'unit' : 'units'})
-                {selectedParty
-                  ? pricingEnabled
-                    ? ` • ${selectedParty.name} (${selectedParty.default_discount_pct}% disc)`
-                    : ` • ${selectedParty.name}`
-                  : ' • Pick a buyer above'}
-              </p>
-              <p className="tabular-nums mt-1 text-2xl font-extrabold tracking-tight text-white">
-                {pricingEnabled
-                  ? formatINR(cartSummary.grandTotal, true)
-                  : `${cartSummary.totalUnits} ${cartSummary.totalUnits === 1 ? 'unit' : 'units'} • Quantity-Only DC`}
-              </p>
-              {pricingEnabled && cartSummary.commAmount > 0 && (
-                <p className="tabular-nums mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300">
-                  <Lock className="h-3 w-3" /> Hidden referral commission:{' '}
-                  {formatINR(cartSummary.commAmount)} (off-bill)
-                </p>
-              )}
-              {pricingEnabled && einvoiceLocked && (
-                <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-300">
-                  <ShieldAlert className="h-3.5 w-3.5" /> &gt;₹5 Cr B2B lock active (DC Only)
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-              {pricingEnabled && (
-                <select
-                  value={effectiveMode}
-                  onChange={(e) => setIssueMode(e.target.value as 'challan' | 'invoice' | 'both')}
-                  className="rounded-xl border border-white/15 bg-white/10 px-3 py-2.5 text-xs font-semibold text-white focus:outline-none"
-                >
-                  <option value="challan" className="text-slate-900">
-                    DC Only
-                  </option>
-                  <option value="invoice" disabled={dcOnlyLocked} className="text-slate-900">
-                    GST Bill Only {einvoiceLocked ? '(Blocked >₹5Cr)' : ''}
-                  </option>
-                  <option value="both" disabled={dcOnlyLocked} className="text-slate-900">
-                    Both (DC + GST Bill)
-                  </option>
-                </select>
-              )}
-
-              <button
-                type="button"
-                disabled={submitting || !selectedParty || cartSummary.lineCount === 0}
-                onClick={() => handleSubmitOrder(false)}
-                className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 text-xs font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                Save Draft
-              </button>
-
-              <button
-                type="button"
-                disabled={submitting || !selectedParty || cartSummary.lineCount === 0}
-                onClick={() => handleSubmitOrder(true)}
-                className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 px-6 py-3 text-sm font-bold text-white shadow-md shadow-indigo-600/30 transition hover:from-indigo-700 hover:to-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                {submitting ? 'Issuing...' : pricingEnabled ? 'Issue Order' : 'Issue Challan'}
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        </section>
       </div>
+
+      {/* Step 3B — Desktop Sticky Calm White Order Slip (Right Column) */}
+      <aside className="hidden lg:sticky lg:top-24 lg:col-span-4 lg:block">
+        <div className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Order Summary
+            </p>
+            <p className="mt-1 text-sm font-semibold text-slate-900">
+              {selectedParty ? selectedParty.name : 'No buyer selected yet'}
+            </p>
+            <p className="tabular-nums text-xs text-slate-500">
+              {cartSummary.lineCount} {cartSummary.lineCount === 1 ? 'item' : 'items'} ·{' '}
+              {cartSummary.totalUnits} {cartSummary.totalUnits === 1 ? 'unit' : 'units'}
+              {selectedParty && pricingEnabled && selectedParty.default_discount_pct > 0
+                ? ` · ${selectedParty.default_discount_pct}% disc`
+                : ''}
+            </p>
+          </div>
+
+          {/* Selected items mini-list */}
+          {Object.keys(cart).length > 0 ? (
+            <div className="max-h-56 divide-y divide-slate-100 overflow-y-auto border-y border-slate-100 py-1">
+              {Object.entries(cart).map(([id, qty]) => {
+                const it = items.find((x) => x.id === id);
+                if (!it || qty <= 0) return null;
+                return (
+                  <div key={id} className="flex items-center justify-between gap-2 py-2 text-xs">
+                    <span className="truncate font-medium text-slate-700">{it.item_name}</span>
+                    <span className="tabular-nums shrink-0 font-semibold text-slate-900">
+                      {qty} {it.base_uom}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-3 py-6 text-center text-xs text-slate-400">
+              Add materials from the list to build your order
+            </div>
+          )}
+
+          <div>
+            <p className="tabular-nums text-xl font-bold tracking-tight text-slate-900">
+              {pricingEnabled
+                ? formatINR(cartSummary.grandTotal, true)
+                : `${cartSummary.totalUnits} ${cartSummary.totalUnits === 1 ? 'unit' : 'units'} · A5 Challan`}
+            </p>
+            {pricingEnabled && cartSummary.commAmount > 0 && (
+              <p className="tabular-nums mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-amber-700">
+                <Lock className="h-3 w-3" /> Off-bill commission: {formatINR(cartSummary.commAmount)}
+              </p>
+            )}
+            {pricingEnabled && einvoiceLocked && (
+              <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-700">
+                <ShieldAlert className="h-3.5 w-3.5" /> &gt;₹5 Cr B2B lock active (DC Only)
+              </p>
+            )}
+          </div>
+
+          {dupWarning && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+              <div className="flex items-start gap-2 font-semibold">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                <span>Same party, item &amp; qty was billed in the last 30 mins.</span>
+              </div>
+              <div className="mt-2.5 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDupWarning(false);
+                    setDupPendingApprove(null);
+                  }}
+                  className="flex-1 rounded-lg border border-amber-300 bg-white py-1.5 font-semibold text-amber-800"
+                >
+                  Discard
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const approve = dupPendingApprove ?? true;
+                    setDupWarning(false);
+                    setDupPendingApprove(null);
+                    handleSubmitOrder(approve, true);
+                  }}
+                  className="flex-1 rounded-lg bg-amber-600 py-1.5 font-semibold text-white"
+                >
+                  Keep &amp; Issue
+                </button>
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-2.5 pt-1">
+            {pricingEnabled && (
+              <select
+                value={effectiveMode}
+                onChange={(e) => setIssueMode(e.target.value as 'challan' | 'invoice' | 'both')}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-xs font-semibold text-slate-800 focus:border-indigo-500 focus:bg-white focus:outline-none"
+              >
+                <option value="challan">DC Only (A5)</option>
+                <option value="invoice" disabled={dcOnlyLocked}>
+                  GST Bill Only {einvoiceLocked ? '(Blocked >₹5Cr)' : ''}
+                </option>
+                <option value="both" disabled={dcOnlyLocked}>
+                  Both (DC + GST Bill)
+                </option>
+              </select>
+            )}
+
+            <button
+              type="button"
+              disabled={submitting || !selectedParty || cartSummary.lineCount === 0}
+              onClick={() => handleSubmitOrder(true)}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {submitting ? 'Issuing...' : pricingEnabled ? 'Issue & Print Order' : 'Issue & Print DC (A5)'}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              disabled={submitting || !selectedParty || cartSummary.lineCount === 0}
+              onClick={() => handleSubmitOrder(false)}
+              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Save as Draft
+            </button>
+          </div>
+        </div>
+      </aside>
 
       <QuickPartyDrawer
         open={drawerOpen}

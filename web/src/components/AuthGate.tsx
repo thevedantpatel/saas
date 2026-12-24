@@ -38,34 +38,39 @@ export function useStaff(): StaffContextValue {
 
 const PAGE_META: Record<string, { title: string; shortTitle: string; subtitle: string }> = {
   '/orders': {
-    title: 'Order Command & WhatsApp AI Inbox',
+    title: 'WhatsApp Inbox',
     shortTitle: 'Inbox',
-    subtitle: 'Nagpur Godown • Triage drafts, lock tile shades & issue PDFs',
+    subtitle: 'Incoming orders ready for quick approval',
   },
   '/new-order': {
-    title: 'New Direct Order',
+    title: 'New Order',
     shortTitle: 'New Order',
-    subtitle: 'Fast 3-step counter billing with live MRP waterfall',
+    subtitle: 'Pick buyer and materials to issue & print',
   },
   '/orders/new': {
-    title: 'New Direct Order',
+    title: 'New Order',
     shortTitle: 'New Order',
-    subtitle: 'Fast 3-step counter billing with live MRP waterfall',
+    subtitle: 'Pick buyer and materials to issue & print',
+  },
+  '/history': {
+    title: 'Order History',
+    shortTitle: 'History',
+    subtitle: 'Past Delivery Challans, GST Bills & Returns',
   },
   '/stock': {
-    title: 'Stock & Inline Quick MRP Grid',
+    title: 'Stock & Inventory',
     shortTitle: 'Stock',
-    subtitle: 'Shade/batch inventory, slang aliases & price-free bill scanning',
+    subtitle: 'Manage SKUs, batches, MRPs & slang aliases',
   },
   '/returns': {
-    title: 'Returns & Damage Log',
+    title: 'Returns & Damage',
     shortTitle: 'Returns',
     subtitle: 'Route returned material to Good Stock or Damaged ledger',
   },
   '/settings': {
-    title: 'Bill & DC Template Studio',
-    shortTitle: 'Templates',
-    subtitle: 'Customize logo, stamp, terms & columns on customer PDFs',
+    title: 'Settings & Templates',
+    shortTitle: 'Settings',
+    subtitle: 'A5 Delivery Challan layout, GST bill branding & shop preferences',
   },
 };
 
@@ -312,7 +317,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         refreshProfile: loadProfile,
       }}
     >
-      <div className="min-h-[100dvh] bg-[#F6F8FB]">
+      <div className="min-h-[100dvh] bg-[#F9FAFB]">
         <MidnightSidebar
           client={client}
           staff={staff}
@@ -326,18 +331,18 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           onSignOut={handleSignOut}
         />
 
-        <div className="md:pl-64">
-          <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
-            <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="md:pl-60">
+          <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
+            <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-8">
               <div className="flex min-w-0 items-center gap-2.5">
                 <div className="md:hidden">
                   <TradeFlowLogo variant="icon" theme="light" size={28} />
                 </div>
                 <div className="min-w-0">
-                  <h1 className="truncate text-sm font-bold tracking-tight text-slate-900 sm:hidden">
+                  <h1 className="truncate text-sm font-semibold tracking-tight text-slate-900 sm:hidden">
                     {meta.shortTitle}
                   </h1>
-                  <h1 className="hidden truncate text-base font-bold tracking-tight text-slate-900 sm:block">
+                  <h1 className="hidden truncate text-base font-semibold tracking-tight text-slate-900 sm:block">
                     {meta.title}
                   </h1>
                   <p className="hidden truncate text-xs text-slate-500 sm:block">{meta.subtitle}</p>
@@ -348,7 +353,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => setPaletteOpen(true)}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 md:hidden"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 md:hidden"
                   aria-label="Search SKUs"
                 >
                   <Search className="h-4 w-4" />
@@ -364,24 +369,26 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(true)}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 md:hidden"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 md:hidden"
                   aria-label="Shop menu"
                 >
                   <Menu className="h-4 w-4" />
                 </button>
 
-                <Link
-                  href="/new-order"
-                  className="hidden items-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-indigo-600/25 transition hover:from-indigo-700 hover:to-blue-700 md:inline-flex"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  New Order
-                </Link>
+                {pathname !== '/new-order' && pathname !== '/orders/new' && (
+                  <Link
+                    href="/new-order"
+                    className="hidden items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700 md:inline-flex"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    New Order
+                  </Link>
+                )}
               </div>
             </div>
           </header>
 
-          <main className="mx-auto max-w-7xl px-4 pb-28 pt-4 sm:px-6 sm:pt-5 md:pb-10">{children}</main>
+          <main className="mx-auto max-w-6xl px-4 pb-28 pt-5 sm:px-8 sm:pt-7 md:pb-12">{children}</main>
         </div>
 
         <MobileGlassDock

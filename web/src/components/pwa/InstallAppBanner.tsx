@@ -125,8 +125,8 @@ export function InstallAppBanner() {
     }
   };
 
-  const hasMobileDock = ['/orders', '/new-order', '/stock', '/returns', '/settings'].some((p) =>
-    pathname.startsWith(p)
+  const hasMobileDock = ['/orders', '/new-order', '/history', '/stock', '/returns', '/settings'].some(
+    (p) => pathname.startsWith(p)
   );
 
   const isNativeReady = Boolean(deferredPrompt);

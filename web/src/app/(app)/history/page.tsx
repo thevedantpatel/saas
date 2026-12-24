@@ -1,0 +1,416 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  Search,
+  Printer,
+  Download,
+  RotateCcw,
+  FileText,
+  Plus,
+  FileSpreadsheet,
+} from 'lucide-react';
+import { getSupabaseBrowser } from '@/lib/supabase';
+import { apiFetch } from '@/lib/api';
+import { formatINR } from '@/lib/format';
+import { useStaff } from '@/components/AuthGate';
+import { useToast } from '@/components/ui/ToastContext';
+import { ReturnItemsModal } from '@/components/modals/ReturnItemsModal';
+import { DocumentRow } from '@/lib/types';
+
+type HistoryDoc = DocumentRow;
+
+type DateRange = 'all' | 'today' | 'week';
+type TypeFilter = 'all' | 'challan' | 'invoice' | 'return';
+
+export default function OrderHistoryPage() {
+  const { staff, pricingEnabled } = useStaff();
+  const { showToast } = useToast();
+
+  const [docs, setDocs] = useState<HistoryDoc[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState('');
+  const [dateRange, setDateRange] = useState<DateRange>('all');
+  const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  const [busyDocId, setBusyDocId] = useState<string | null>(null);
+  const [returnDocId, setReturnDocId] = useState<string | null>(null);
+
+  const loadHistory = useCallback(async () => {
+    const supabase = getSupabaseBrowser();
+    if (!supabase) return;
+    const { data } = await supabase
+      .from('documents')
+      .select('*, parties(name, gstin, phone), document_items(*, client_items(item_name))')
+      .eq('client_id', staff.client_id)
+      .eq('status', 'approved')
+      .order('created_at', { ascending: false })
+      .limit(150);
+
+    setDocs((data || []) as HistoryDoc[]);
+    setLoading(false);
+  }, [staff.client_id]);
+
+  useEffect(() => {
+    loadHistory();
+  }, [loadHistory]);
+
+  const getPartyName = (doc: HistoryDoc) => {
+    const p = Array.isArray(doc.parties) ? doc.parties[0] : doc.parties;
+    return p?.name || 'Walk-in';
+  };
+
+  const getItemSummary = (doc: HistoryDoc) => {
+    const rows = doc.document_items || [];
+    if (rows.length === 0) return 'No items';
+    const first = rows[0];
+    const ci = Array.isArray(first.client_items) ? first.client_items[0] : first.client_items;
+    const firstLabel = `${first.qty} ${first.uom} ${ci?.item_name || 'Item'}`;
+    if (rows.length === 1) return firstLabel;
+    return `${firstLabel} +${rows.length - 1} more`;
+  };
+
+  const filteredDocs = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startOfWeek = startOfToday - 6 * 24 * 60 * 60 * 1000;
+
+    return docs.filter((doc) => {
+      if (typeFilter !== 'all' && doc.doc_type !== typeFilter) return false;
+
+      const ts = new Date(doc.created_at).getTime();
+      if (dateRange === 'today' && ts < startOfToday) return false;
+      if (dateRange === 'week' && ts < startOfWeek) return false;
+
+      if (!q) return true;
+      const party = getPartyName(doc).toLowerCase();
+      const num = (doc.doc_number || '').toLowerCase();
+      const summary = getItemSummary(doc).toLowerCase();
+      return party.includes(q) || num.includes(q) || summary.includes(q);
+    });
+  }, [docs, query, dateRange, typeFilter]);
+
+  const totalValue = useMemo(
+    () =>
+      filteredDocs
+        .filter((d) => d.doc_type !== 'return')
+        .reduce((sum, d) => sum + Number(d.total_amount || 0), 0),
+    [filteredDocs]
+  );
+
+  const getFreshPdfUrl = async (doc: HistoryDoc): Promise<string | null> => {
+    const res = await apiFetch<{ pdf_url: string | null }>(`/orders/${doc.id}/pdf`);
+    return res.pdf_url;
+  };
+
+  const handlePrint = async (doc: HistoryDoc) => {
+    setBusyDocId(doc.id);
+    try {
+      const url = await getFreshPdfUrl(doc);
+      if (!url) {
+        showToast('PDF not available for this order yet', 'warning');
+        return;
+      }
+      const r = await fetch(url);
+      if (!r.ok) throw new Error('Fetch failed');
+      const blob = await r.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const iframe = document.createElement('iframe');
+      iframe.style.position = 'fixed';
+      iframe.style.width = '1px';
+      iframe.style.height = '1px';
+      iframe.style.border = '0';
+      iframe.style.opacity = '0';
+      iframe.src = blobUrl;
+      iframe.onload = () => {
+        try {
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+        } catch {
+          window.open(url, '_blank', 'noopener');
+        }
+        setTimeout(() => {
+          URL.revokeObjectURL(blobUrl);
+          iframe.remove();
+        }, 60_000);
+      };
+      document.body.appendChild(iframe);
+    } catch {
+      showToast('Could not open print dialog — try Download PDF', 'error');
+    } finally {
+      setBusyDocId(null);
+    }
+  };
+
+  const handleDownload = async (doc: HistoryDoc) => {
+    setBusyDocId(doc.id);
+    try {
+      const url = await getFreshPdfUrl(doc);
+      if (!url) {
+        showToast('PDF not available for this order yet', 'warning');
+        return;
+      }
+      const r = await fetch(url);
+      if (!r.ok) throw new Error('Fetch failed');
+      const blob = await r.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `${(doc.doc_number || 'TradeFlow-Doc').replace(/[^A-Za-z0-9_-]+/g, '-')}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 30_000);
+    } catch {
+      showToast('Could not download PDF', 'error');
+    } finally {
+      setBusyDocId(null);
+    }
+  };
+
+  const handleExportTally = async () => {
+    try {
+      const base = process.env.NEXT_PUBLIC_API_URL || '';
+      const supabase = getSupabaseBrowser();
+      const { data } = (await supabase?.auth.getSession()) || { data: { session: null } };
+      const res = await fetch(`${base}/exports/tally-csv`, {
+        headers: data.session?.access_token
+          ? { Authorization: `Bearer ${data.session.access_token}` }
+          : {},
+      });
+      if (!res.ok) throw new Error('Export failed');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `tradeflow-tally-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Tally CSV downloaded', 'success');
+    } catch {
+      showToast('Could not export Tally CSV', 'error');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Top Search & Filters */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative flex-1 sm:max-w-md">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search party, DC / bill number, or item..."
+            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleExportTally}
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 text-slate-500" />
+            Export CSV
+          </button>
+          <Link
+            href="/new-order"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white transition hover:bg-indigo-700"
+          >
+            <Plus className="h-4 w-4" />
+            New Order
+          </Link>
+        </div>
+      </div>
+
+      {/* Filter Bar + Subtle Summary */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 no-scrollbar sm:mx-0 sm:overflow-visible sm:px-0 sm:pb-0">
+          {(
+            [
+              { id: 'all', label: 'All Time' },
+              { id: 'today', label: 'Today' },
+              { id: 'week', label: 'Last 7 Days' },
+            ] as const
+          ).map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              onClick={() => setDateRange(d.id)}
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                dateRange === d.id
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {d.label}
+            </button>
+          ))}
+
+          <span className="mx-1 h-4 w-px bg-slate-200" />
+
+          {(
+            [
+              { id: 'all', label: 'All Types' },
+              { id: 'challan', label: 'Challans (A5)' },
+              ...(pricingEnabled ? [{ id: 'invoice' as const, label: 'GST Bills' }] : []),
+              { id: 'return', label: 'Returns' },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTypeFilter(t.id)}
+              className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                typeFilter === t.id
+                  ? 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-200'
+                  : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <p className="tabular-nums text-xs text-slate-500">
+          {filteredDocs.length} {filteredDocs.length === 1 ? 'order' : 'orders'}
+          {pricingEnabled && totalValue > 0 ? ` · ${formatINR(totalValue)}` : ''}
+        </p>
+      </div>
+
+      {/* Clean Order History List */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
+        {loading ? (
+          <div className="divide-y divide-slate-100">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="flex items-center justify-between gap-4 px-5 py-4">
+                <div className="space-y-2">
+                  <div className="h-4 w-44 animate-pulse rounded bg-slate-100" />
+                  <div className="h-3 w-64 animate-pulse rounded bg-slate-100" />
+                </div>
+                <div className="h-8 w-24 animate-pulse rounded-lg bg-slate-100" />
+              </div>
+            ))}
+          </div>
+        ) : filteredDocs.length === 0 ? (
+          <div className="px-6 py-16 text-center">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400">
+              <FileText className="h-5 w-5" />
+            </div>
+            <p className="mt-3 text-sm font-semibold text-slate-900">No orders found</p>
+            <p className="mt-1 text-xs text-slate-500">
+              {query || dateRange !== 'all' || typeFilter !== 'all'
+                ? 'Try clearing your search or date filter.'
+                : 'Approved Delivery Challans and GST Bills will appear here automatically.'}
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {filteredDocs.map((doc) => {
+              const isBusy = busyDocId === doc.id;
+              const dateLabel = new Date(doc.created_at).toLocaleDateString('en-IN', {
+                day: '2-digit',
+                month: 'short',
+                year: 'numeric',
+              });
+              const typeLabel =
+                doc.doc_type === 'invoice'
+                  ? 'GST Bill'
+                  : doc.doc_type === 'return'
+                    ? 'Return'
+                    : 'DC (A5)';
+
+              return (
+                <div
+                  key={doc.id}
+                  className="flex flex-col gap-3 px-5 py-4 transition hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="tabular-nums text-sm font-semibold text-slate-900">
+                        {doc.doc_number || 'DOC'}
+                      </span>
+                      <span className="text-slate-300">·</span>
+                      <span className="truncate text-sm font-medium text-slate-800">
+                        {getPartyName(doc)}
+                      </span>
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                          doc.doc_type === 'return'
+                            ? 'bg-rose-50 text-rose-700'
+                            : doc.doc_type === 'invoice'
+                              ? 'bg-indigo-50 text-indigo-700'
+                              : 'bg-slate-100 text-slate-600'
+                        }`}
+                      >
+                        {typeLabel}
+                      </span>
+                    </div>
+                    <p className="mt-1 truncate text-xs text-slate-500">
+                      {dateLabel} · {getItemSummary(doc)}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
+                    {pricingEnabled && Number(doc.total_amount || 0) > 0 && (
+                      <span className="tabular-nums text-sm font-semibold text-slate-900">
+                        {formatINR(doc.total_amount)}
+                      </span>
+                    )}
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handlePrint(doc)}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-40"
+                        title="Print PDF"
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                        <span>Print</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleDownload(doc)}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 disabled:opacity-40"
+                        title="Download PDF"
+                        aria-label="Download PDF"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                      </button>
+
+                      {doc.doc_type !== 'return' && (
+                        <button
+                          type="button"
+                          onClick={() => setReturnDocId(doc.id)}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                          title="Record Return"
+                          aria-label="Record Return"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <ReturnItemsModal
+        open={Boolean(returnDocId)}
+        onClose={() => setReturnDocId(null)}
+        completedDocs={docs.filter((d) => d.doc_type !== 'return')}
+        initialDocId={returnDocId || ''}
+        onProcessed={loadHistory}
+      />
+    </div>
+  );
+}

@@ -44,6 +44,53 @@ whatsappRouter.get('/', (req: Request, res: Response) => {
   res.sendStatus(403);
 });
 
+// One-click WABA -> App webhook subscription helper (protected by META_WA_VERIFY_TOKEN)
+whatsappRouter.get('/subscribe-waba', async (req: Request, res: Response) => {
+  const verifyToken = String(req.query['token'] || '');
+  const wabaId = String(req.query['waba_id'] || '').replace(/\D/g, '');
+  const accessToken = process.env.META_WA_ACCESS_TOKEN;
+
+  if (!verifyToken || verifyToken !== process.env.META_WA_VERIFY_TOKEN) {
+    res.status(403).json({ ok: false, error: 'Invalid verify token' });
+    return;
+  }
+  if (!wabaId) {
+    res.status(400).json({ ok: false, error: 'Missing waba_id query parameter' });
+    return;
+  }
+  if (!accessToken) {
+    res.status(503).json({ ok: false, error: 'META_WA_ACCESS_TOKEN is not set in Railway' });
+    return;
+  }
+
+  try {
+    const subRes = await fetch(`https://graph.facebook.com/v21.0/${wabaId}/subscribed_apps`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    const subJson = await subRes.json().catch(() => ({}));
+
+    const checkRes = await fetch(`https://graph.facebook.com/v21.0/${wabaId}/subscribed_apps`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    const checkJson = await checkRes.json().catch(() => ({}));
+
+    console.log(`[WA Subscribe] WABA ${wabaId} subscribe=${subRes.status}`, subJson);
+    res.status(subRes.ok ? 200 : 502).json({
+      ok: subRes.ok,
+      waba_id: wabaId,
+      subscribe_response: subJson,
+      subscribed_apps: checkJson,
+    });
+  } catch (err) {
+    res.status(500).json({
+      ok: false,
+      error: err instanceof Error ? err.message : 'Subscription request failed',
+    });
+  }
+});
+
 function normalizeDigits(phone: string): string {
   return String(phone || '').replace(/\D/g, '');
 }
@@ -79,9 +126,15 @@ whatsappRouter.post('/', async (req: Request, res: Response) => {
 
   try {
     const entry = req.body?.entry?.[0];
-    const change = entry?.changes?.[0]?.value;
+    const changeObj = entry?.changes?.[0];
+    const change = changeObj?.value;
     const message = change?.messages?.[0];
-    if (!message) return;
+    if (!message) {
+      console.log(
+        `[WA Webhook] Non-message event (field=${changeObj?.field || 'unknown'}, statuses=${change?.statuses?.length || 0})`
+      );
+      return;
+    }
 
     // MVP strictly supports text + photo captions only (no voice notes)
     if (message.type === 'audio') return;

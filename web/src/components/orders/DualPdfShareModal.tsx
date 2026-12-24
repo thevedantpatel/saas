@@ -101,27 +101,17 @@ export function DualPdfShareModal({ payload, onClose }: DualPdfShareModalProps) 
     return () => window.removeEventListener('keydown', onKey);
   }, [payload, onClose]);
 
-  // Auto-download + auto-open print dialog when order is approved
+  // Auto-download PDF on approval; print dialog opens only when user clicks Print
   useEffect(() => {
     if (!payload?.pdfUrl) return;
     if (autoHandledUrlRef.current === payload.pdfUrl) return;
     autoHandledUrlRef.current = payload.pdfUrl;
 
-    const autoPrint = client.template_settings?.auto_print_on_approve !== false;
     const timer = window.setTimeout(() => {
       downloadPdfDocument(payload.pdfUrl!, payload.docNumber);
-      if (autoPrint) {
-        printPdfDocument(payload.pdfUrl!);
-      }
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [
-    payload?.pdfUrl,
-    payload?.docNumber,
-    client.template_settings?.auto_print_on_approve,
-    downloadPdfDocument,
-    printPdfDocument,
-  ]);
+  }, [payload?.pdfUrl, payload?.docNumber, downloadPdfDocument]);
 
   if (!payload) return null;
 

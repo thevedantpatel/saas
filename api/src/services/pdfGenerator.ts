@@ -208,7 +208,9 @@ function renderA5GodownChallan(
     drawRowBorders(y, rowH);
     const item = input.items[i];
     if (item) {
-      const shadePart = cfg.show_shade && item.shadeCode ? ` [${item.shadeCode}]` : '';
+      const hasRealShade =
+        Boolean(item.shadeCode) && item.shadeCode!.trim().toUpperCase() !== 'DEFAULT';
+      const shadePart = cfg.show_shade && hasRealShade ? ` [${item.shadeCode}]` : '';
       const hsnPart = cfg.show_hsn && item.hsnCode ? ` (HSN ${item.hsnCode})` : '';
       const desc = `${item.itemName}${shadePart}${hsnPart}`.toUpperCase();
       const qtyText = `${item.qty} ${item.uom.toUpperCase()}`;
@@ -266,14 +268,15 @@ function renderA5GodownChallan(
     .fillColor(textMuted)
     .font('Helvetica')
     .fontSize(7.5)
-    .text(declaration, marginX + 2, footerY, { width: 345 });
+    .text(declaration, marginX + 2, footerY, { width: 340 });
   doc
     .fillColor(textDark)
-    .font('Helvetica')
-    .fontSize(8)
-    .text('For, ', marginX + 350, footerY, { continued: true, width: boxW - 352, align: 'right' })
     .font('Helvetica-Bold')
-    .text(input.businessName.toUpperCase());
+    .fontSize(8)
+    .text(`For, ${input.businessName.toUpperCase()}`, marginX + 345, footerY, {
+      width: boxW - 347,
+      align: 'right',
+    });
 
   // 7. Bottom 2-Column Receiver Signature & Note Box
   const sigBoxY = footerY + 13;

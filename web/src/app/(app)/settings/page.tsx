@@ -11,6 +11,9 @@ interface TemplateSettingsState {
   shop_address: string;
   shop_phone: string;
   bank_details: string;
+  dc_title: string;
+  dc_godown_location: string;
+  dc_receiver_declaration: string;
   dc_terms: string;
   invoice_terms: string;
   pricing_enabled: boolean;
@@ -19,6 +22,7 @@ interface TemplateSettingsState {
   show_discount_on_dc: boolean;
   show_hsn: boolean;
   show_shade: boolean;
+  auto_print_on_approve: boolean;
   accent_color: string;
   dc_prefix: string;
   inv_prefix: string;
@@ -50,15 +54,18 @@ export default function SettingsTemplatePage() {
     shop_address: '',
     shop_phone: '',
     bank_details: '',
-    dc_terms:
-      'Goods dispatched in good condition. Please verify tile shade/batch before installation.',
+    dc_title: 'DELIVERY CHALLAN (OUT)',
+    dc_godown_location: 'GODOWN (A)',
+    dc_receiver_declaration: 'We have received the above mentioned goods in good order and condition.',
+    dc_terms: '',
     invoice_terms: 'E. & O.E.',
     pricing_enabled: true,
-    show_prices_on_dc: true,
+    show_prices_on_dc: false,
     show_mrp_on_dc: false,
     show_discount_on_dc: false,
     show_hsn: true,
     show_shade: true,
+    auto_print_on_approve: true,
     accent_color: '#4F46E5',
     dc_prefix: 'DC',
     inv_prefix: 'INV',
@@ -221,11 +228,11 @@ export default function SettingsTemplatePage() {
             <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition hover:border-indigo-300">
               <div>
                 <p className="text-xs font-bold text-slate-900">
-                  Show Rates &amp; Totals on Delivery Challan PDF
+                  Show Rates &amp; Totals on A5 Delivery Challan PDF
                 </p>
                 <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
-                  Turn off to print quantity-only Delivery Challans for drivers, carpenters, or
-                  site supervisors while keeping full prices on GST Tax Invoices.
+                  Keep OFF for classic quantity-only A5 godown challans (zero prices shown to
+                  drivers or site supervisors).
                 </p>
               </div>
               <input
@@ -238,6 +245,26 @@ export default function SettingsTemplatePage() {
               />
             </label>
           )}
+
+          <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition hover:border-indigo-300">
+            <div>
+              <p className="text-xs font-bold text-slate-900">
+                Auto-Print DC / GST Bill Immediately on Order Approval
+              </p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
+                Automatically opens your printer dialog the instant an order is approved so godown
+                slips print in 1 click.
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={settings.auto_print_on_approve}
+              onChange={(e) =>
+                setSettings({ ...settings, auto_print_on_approve: e.target.checked })
+              }
+              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-indigo-600"
+            />
+          </label>
         </section>
 
         {/* Document Numbering & Tally Series Continuity */}
@@ -479,12 +506,52 @@ export default function SettingsTemplatePage() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-[11px] font-semibold text-slate-500">
-                Delivery Challan Terms
+                A5 Challan Heading
+              </label>
+              <input
+                value={settings.dc_title}
+                onChange={(e) => setSettings({ ...settings, dc_title: e.target.value })}
+                placeholder="DELIVERY CHALLAN (OUT)"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-semibold"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                Godown / Dispatch Location (At:)
+              </label>
+              <input
+                value={settings.dc_godown_location}
+                onChange={(e) => setSettings({ ...settings, dc_godown_location: e.target.value })}
+                placeholder="GODOWN (A)"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-semibold"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+              A5 Receiver Declaration Line
+            </label>
+            <input
+              value={settings.dc_receiver_declaration}
+              onChange={(e) =>
+                setSettings({ ...settings, dc_receiver_declaration: e.target.value })
+              }
+              placeholder="We have received the above mentioned goods in good order and condition."
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                A5 Challan Note (Optional)
               </label>
               <textarea
                 rows={2}
                 value={settings.dc_terms}
                 onChange={(e) => setSettings({ ...settings, dc_terms: e.target.value })}
+                placeholder="Leave blank for handwritten note at godown..."
                 className="w-full rounded-xl border border-slate-200 bg-slate-50/50 p-2.5 text-xs"
               />
             </div>
@@ -595,123 +662,255 @@ export default function SettingsTemplatePage() {
         </div>
 
         <div className="sticky top-20 overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_4px_20px_rgba(15,23,42,0.06)]">
-          <div className="h-2 w-full" style={{ backgroundColor: settings.accent_color }} />
-
-          <div className="p-5">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
-              <div className="flex items-start gap-3">
-                {logoUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={logoUrl} alt="Logo" className="h-11 w-11 rounded-lg object-contain" />
-                )}
-                <div>
-                  <h3 className="text-sm font-extrabold text-slate-900">{businessName}</h3>
-                  <p className="text-[11px] text-slate-500">
-                    {settings.shop_address}
-                    {settings.shop_phone ? ` • ${settings.shop_phone}` : ''}
-                  </p>
-                  {gstin && <p className="text-[11px] font-medium text-slate-600">GSTIN: {gstin}</p>}
-                </div>
+          {effectivePreviewType === 'challan' ? (
+            <div className="p-4 text-slate-900">
+              <div className="mb-2 flex items-center justify-between">
+                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-600">
+                  A5 Landscape • Paper-Saving Print
+                </span>
+                <span className="text-[10px] font-semibold text-emerald-700">
+                  {showPricesInPreview ? 'With Rates' : 'Quantity-Only'}
+                </span>
               </div>
-              <span
-                className="rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase text-white"
-                style={{ backgroundColor: settings.accent_color }}
-              >
-                {effectivePreviewType === 'invoice' ? 'TAX INVOICE' : 'CHALLAN'}
-              </span>
-            </div>
 
-            <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs">
-              <p className="font-bold text-slate-900">Party: Sharma Interiors (Nagpur)</p>
-              <p
-                className="tabular-nums text-[11px] font-semibold"
-                style={{ color: settings.accent_color }}
-              >
-                Doc: {effectivePreviewType === 'invoice' ? previewInvNumber : previewDcNumber}
-              </p>
-            </div>
-
-            <div className="mt-3 space-y-2 border-b border-slate-100 pb-3 text-xs">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-semibold text-slate-900">
-                    CenturyPly Sainik 710 18mm
-                    {settings.show_hsn ? ' (HSN 4412)' : ''}
-                  </p>
-                  <p className="tabular-nums text-[11px] text-slate-500">
-                    20 sheet {showMrp ? `• MRP ${formatINR(2400)}` : ''}
-                    {showDisc ? ' • 10% off' : ''}
-                  </p>
-                </div>
-                {showPricesInPreview ? (
-                  <span className="tabular-nums font-bold text-slate-900">{formatINR(43200)}</span>
-                ) : (
-                  <span className="tabular-nums rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
-                    20 sheet
-                  </span>
-                )}
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-semibold text-slate-900">
-                    Kajaria GVT Statuario
-                    {settings.show_shade ? ' [Shade: A2]' : ''}
-                  </p>
-                  <p className="tabular-nums text-[11px] text-slate-500">
-                    10 box {showMrp ? `• MRP ${formatINR(1850)}` : ''}
-                  </p>
-                </div>
-                {showPricesInPreview ? (
-                  <span className="tabular-nums font-bold text-slate-900">{formatINR(18500)}</span>
-                ) : (
-                  <span className="tabular-nums rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
-                    10 box
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {!showPricesInPreview && (
-              <div className="mt-2.5 flex items-center justify-between rounded-xl bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-600">
-                <span>Quantity-only Challan (prices hidden)</span>
-                <span className="tabular-nums font-bold text-slate-900">2 items • 30 qty</span>
-              </div>
-            )}
-
-            <div className="mt-3 flex items-end justify-between gap-3">
-              <div className="space-y-1 text-[10px] text-slate-500">
-                {settings.bank_details && (
-                  <p className="max-w-[200px] leading-snug">
-                    <strong className="text-slate-700">Bank:</strong> {settings.bank_details}
-                  </p>
-                )}
-                <p className="max-w-[210px] leading-snug">
-                  <strong className="text-slate-700">Terms:</strong>{' '}
-                  {effectivePreviewType === 'challan' ? settings.dc_terms : settings.invoice_terms}
+              <div className="rounded-xl border border-slate-300 bg-white p-3.5 text-[10px] leading-snug">
+                <p className="mb-2 text-center text-xs font-extrabold uppercase tracking-wide text-slate-900">
+                  {settings.dc_title || 'DELIVERY CHALLAN (OUT)'}
                 </p>
-              </div>
 
-              <div className="text-right">
-                {signatureUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={signatureUrl}
-                    alt="Sign"
-                    className="ml-auto mb-1 h-9 object-contain"
-                  />
-                )}
-                <p className="text-[10px] font-bold text-slate-900">For {businessName}</p>
-                <p className="text-[9px] text-slate-400">Authorized Signatory</p>
+                {/* Header 2-col box */}
+                <div className="grid grid-cols-12 border border-slate-700">
+                  <div className="col-span-7 border-r border-slate-700 p-2">
+                    <div className="flex items-start gap-2">
+                      {logoUrl && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={logoUrl} alt="Logo" className="h-7 w-7 shrink-0 object-contain" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="font-extrabold uppercase text-slate-900">{businessName}</p>
+                        <p className="mt-0.5 uppercase text-slate-600">
+                          {settings.shop_address || 'NAGPUR, MAHARASHTRA'}
+                        </p>
+                        {settings.shop_phone && (
+                          <p className="mt-0.5 font-semibold text-slate-800">{settings.shop_phone}</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="col-span-5 space-y-0.5 p-2">
+                    <p className="tabular-nums">
+                      Delivery Challan No. <strong className="text-slate-950">{previewDcNumber}</strong>
+                    </p>
+                    <p className="tabular-nums">
+                      Date: <strong>{new Date().toLocaleDateString('en-IN')}</strong>
+                    </p>
+                    {settings.dc_godown_location && (
+                      <p>
+                        At: <strong className="uppercase">{settings.dc_godown_location}</strong>
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Party Row */}
+                <div className="border-x border-b border-slate-700 px-2 py-1.5">
+                  M/s. <strong>EVERSHINE MARKETING 9850212139</strong>
+                </div>
+
+                {/* Vehicle & Mobile Row */}
+                <div className="grid grid-cols-12 border-x border-b border-slate-700">
+                  <div className="col-span-9 border-r border-slate-700 px-2 py-2 text-slate-700">
+                    Vehicle No.
+                  </div>
+                  <div className="col-span-3 px-2 py-1 text-slate-700">Mobile No.</div>
+                </div>
+
+                {/* Items Table */}
+                <table className="mt-2 w-full border-collapse border border-slate-700 text-[9.5px]">
+                  <thead>
+                    <tr className="border-b border-slate-700 font-bold">
+                      <th className="w-10 border-r border-slate-700 px-1.5 py-1 text-left">Sr. No.</th>
+                      <th className="border-r border-slate-700 px-1.5 py-1 text-left">
+                        Job name / Description
+                      </th>
+                      <th className="w-20 px-1.5 py-1 text-left">Quantity</th>
+                      {showPricesInPreview && (
+                        <th className="w-16 border-l border-slate-700 px-1.5 py-1 text-right">
+                          Amount
+                        </th>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="border-b border-slate-700">
+                      <td className="border-r border-slate-700 px-1.5 py-1">1</td>
+                      <td className="border-r border-slate-700 px-1.5 py-1 font-bold uppercase">
+                        18MM HDHMR PLAIN 8X4{settings.show_hsn ? ' (HSN 4411)' : ''}
+                      </td>
+                      <td className="tabular-nums px-1.5 py-1 font-bold">1 PCS</td>
+                      {showPricesInPreview && (
+                        <td className="tabular-nums border-l border-slate-700 px-1.5 py-1 text-right font-bold">
+                          {formatINR(2400)}
+                        </td>
+                      )}
+                    </tr>
+                    <tr className="border-b border-slate-700">
+                      <td className="border-r border-slate-700 px-1.5 py-1">2</td>
+                      <td className="border-r border-slate-700 px-1.5 py-1 font-bold uppercase">
+                        16MM HDHMR BSL GREY 8X4{settings.show_shade ? ' [A2]' : ''}
+                      </td>
+                      <td className="tabular-nums px-1.5 py-1 font-bold">1 PCS</td>
+                      {showPricesInPreview && (
+                        <td className="tabular-nums border-l border-slate-700 px-1.5 py-1 text-right font-bold">
+                          {formatINR(2150)}
+                        </td>
+                      )}
+                    </tr>
+                    <tr className="h-5 border-b border-slate-700">
+                      <td className="border-r border-slate-700" />
+                      <td className="border-r border-slate-700" />
+                      <td />
+                      {showPricesInPreview && <td className="border-l border-slate-700" />}
+                    </tr>
+                    <tr className="h-5">
+                      <td className="border-r border-slate-700" />
+                      <td className="border-r border-slate-700" />
+                      <td />
+                      {showPricesInPreview && <td className="border-l border-slate-700" />}
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* Declaration & For, Business */}
+                <div className="mt-2 flex items-end justify-between gap-2 text-[8.5px]">
+                  <p className="text-slate-600">
+                    {settings.dc_receiver_declaration ||
+                      'We have received the above mentioned goods in good order and condition.'}
+                  </p>
+                  <p className="shrink-0 text-right">
+                    For, <strong className="uppercase">{businessName}</strong>
+                  </p>
+                </div>
+
+                {/* Receiver Signature & Note Box */}
+                <div className="mt-1 grid grid-cols-12 border border-slate-700">
+                  <div className="col-span-5 flex h-12 flex-col justify-end border-r border-slate-700 p-1.5">
+                    {signatureUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={signatureUrl} alt="Sign" className="mb-0.5 h-6 object-contain" />
+                    )}
+                    <span className="text-[9px] text-slate-700">Receiver signature</span>
+                  </div>
+                  <div className="col-span-7 p-1.5">
+                    <p className="text-[9px] font-bold text-slate-900">Note.</p>
+                    {settings.dc_terms && (
+                      <p className="mt-0.5 line-clamp-2 text-[8.5px] text-slate-600">
+                        {settings.dc_terms}
+                      </p>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
+          ) : (
+            <>
+              <div className="h-2 w-full" style={{ backgroundColor: settings.accent_color }} />
 
-            <div className="mt-4 inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">
-              <ShieldCheck className="h-3 w-3" />
-              {showPricesInPreview
-                ? 'Internal referral commissions always hidden from PDF'
-                : 'Prices & totals hidden — clean quantity-only dispatch slip'}
-            </div>
-          </div>
+              <div className="p-5">
+                <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
+                  <div className="flex items-start gap-3">
+                    {logoUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={logoUrl} alt="Logo" className="h-11 w-11 rounded-lg object-contain" />
+                    )}
+                    <div>
+                      <h3 className="text-sm font-extrabold text-slate-900">{businessName}</h3>
+                      <p className="text-[11px] text-slate-500">
+                        {settings.shop_address}
+                        {settings.shop_phone ? ` • ${settings.shop_phone}` : ''}
+                      </p>
+                      {gstin && <p className="text-[11px] font-medium text-slate-600">GSTIN: {gstin}</p>}
+                    </div>
+                  </div>
+                  <span
+                    className="rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase text-white"
+                    style={{ backgroundColor: settings.accent_color }}
+                  >
+                    TAX INVOICE
+                  </span>
+                </div>
+
+                <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs">
+                  <p className="font-bold text-slate-900">Party: Sharma Interiors (Nagpur)</p>
+                  <p
+                    className="tabular-nums text-[11px] font-semibold"
+                    style={{ color: settings.accent_color }}
+                  >
+                    Doc: {previewInvNumber}
+                  </p>
+                </div>
+
+                <div className="mt-3 space-y-2 border-b border-slate-100 pb-3 text-xs">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-semibold text-slate-900">
+                        CenturyPly Sainik 710 18mm
+                        {settings.show_hsn ? ' (HSN 4412)' : ''}
+                      </p>
+                      <p className="tabular-nums text-[11px] text-slate-500">
+                        20 sheet {showMrp ? `• MRP ${formatINR(2400)}` : ''}
+                        {showDisc ? ' • 10% off' : ''}
+                      </p>
+                    </div>
+                    <span className="tabular-nums font-bold text-slate-900">{formatINR(43200)}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-semibold text-slate-900">
+                        Kajaria GVT Statuario
+                        {settings.show_shade ? ' [Shade: A2]' : ''}
+                      </p>
+                      <p className="tabular-nums text-[11px] text-slate-500">
+                        10 box {showMrp ? `• MRP ${formatINR(1850)}` : ''}
+                      </p>
+                    </div>
+                    <span className="tabular-nums font-bold text-slate-900">{formatINR(18500)}</span>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex items-end justify-between gap-3">
+                  <div className="space-y-1 text-[10px] text-slate-500">
+                    {settings.bank_details && (
+                      <p className="max-w-[200px] leading-snug">
+                        <strong className="text-slate-700">Bank:</strong> {settings.bank_details}
+                      </p>
+                    )}
+                    <p className="max-w-[210px] leading-snug">
+                      <strong className="text-slate-700">Terms:</strong> {settings.invoice_terms}
+                    </p>
+                  </div>
+
+                  <div className="text-right">
+                    {signatureUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={signatureUrl}
+                        alt="Sign"
+                        className="ml-auto mb-1 h-9 object-contain"
+                      />
+                    )}
+                    <p className="text-[10px] font-bold text-slate-900">For {businessName}</p>
+                    <p className="text-[9px] text-slate-400">Authorized Signatory</p>
+                  </div>
+                </div>
+
+                <div className="mt-4 inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">
+                  <ShieldCheck className="h-3 w-3" />
+                  Internal referral commissions always hidden from PDF
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

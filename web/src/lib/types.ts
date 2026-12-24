@@ -5,6 +5,10 @@ export interface ClientTemplateSettings {
   show_discount_on_dc?: boolean;
   show_hsn?: boolean;
   show_shade?: boolean;
+  dc_title?: string;
+  dc_godown_location?: string;
+  dc_receiver_declaration?: string;
+  auto_print_on_approve?: boolean;
   [key: string]: unknown;
 }
 

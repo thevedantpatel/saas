@@ -374,6 +374,7 @@ ordersRouter.post('/approve', requireStaffAuth, async (req: AuthedRequest, res: 
       businessGstin: clientInfo?.gstin,
       businessCity: clientInfo?.city,
       partyName: partyInfo?.name || 'Walk-in',
+      partyPhone: partyInfo?.phone || null,
       partyGstin: partyInfo?.gstin,
       partyAddress: partyInfo?.address,
       templateSettings: tpl,

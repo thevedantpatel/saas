@@ -14,6 +14,9 @@ export interface TemplateSettings {
   shop_address?: string;
   shop_phone?: string;
   bank_details?: string;
+  dc_title?: string;
+  dc_godown_location?: string;
+  dc_receiver_declaration?: string;
   dc_terms?: string;
   invoice_terms?: string;
   pricing_enabled?: boolean;
@@ -22,6 +25,7 @@ export interface TemplateSettings {
   show_discount_on_dc?: boolean;
   show_hsn?: boolean;
   show_shade?: boolean;
+  auto_print_on_approve?: boolean;
   accent_color?: string;
   logo_path?: string | null;
   signature_path?: string | null;
@@ -34,15 +38,18 @@ export const DEFAULT_TEMPLATE_SETTINGS: Required<TemplateSettings> = {
   shop_address: 'Ghat Road, Nagpur, Maharashtra',
   shop_phone: '',
   bank_details: '',
-  dc_terms:
-    'Goods dispatched in good condition. Please verify tile shade/batch before installation.',
+  dc_title: 'DELIVERY CHALLAN (OUT)',
+  dc_godown_location: 'GODOWN (A)',
+  dc_receiver_declaration: 'We have received the above mentioned goods in good order and condition.',
+  dc_terms: '',
   invoice_terms: 'Subject to Nagpur jurisdiction. E. & O.E.',
   pricing_enabled: true,
-  show_prices_on_dc: true,
+  show_prices_on_dc: false,
   show_mrp_on_dc: false,
   show_discount_on_dc: false,
   show_hsn: true,
   show_shade: true,
+  auto_print_on_approve: true,
   accent_color: '#4F46E5',
   logo_path: null,
   signature_path: null,
@@ -65,6 +72,9 @@ const updateTemplateSchema = z.object({
   shop_address: z.string().max(300).optional(),
   shop_phone: z.string().max(40).optional(),
   bank_details: z.string().max(400).optional(),
+  dc_title: z.string().max(80).optional(),
+  dc_godown_location: z.string().max(80).optional(),
+  dc_receiver_declaration: z.string().max(240).optional(),
   dc_terms: z.string().max(500).optional(),
   invoice_terms: z.string().max(500).optional(),
   pricing_enabled: z.boolean().optional(),
@@ -73,6 +83,7 @@ const updateTemplateSchema = z.object({
   show_discount_on_dc: z.boolean().optional(),
   show_hsn: z.boolean().optional(),
   show_shade: z.boolean().optional(),
+  auto_print_on_approve: z.boolean().optional(),
   accent_color: z.string().max(20).optional(),
   dc_prefix: z.string().max(8).optional(),
   inv_prefix: z.string().max(8).optional(),

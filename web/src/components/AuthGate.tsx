@@ -291,8 +291,8 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         }
       : !pricingEnabled && (pathname === '/new-order' || pathname === '/orders/new')
         ? {
-            title: 'New Delivery Challan',
-            shortTitle: 'New Challan',
+            title: 'New Order',
+            shortTitle: 'New Order',
             subtitle: 'Fast counter dispatch in Stock & Challan-only mode',
           }
         : baseMeta;

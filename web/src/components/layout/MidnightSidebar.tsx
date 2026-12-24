@@ -58,7 +58,7 @@ export function MidnightSidebar({
     },
     {
       href: '/new-order',
-      label: pricingEnabled ? 'New Direct Order' : 'New Delivery Challan',
+      label: 'New Order',
       icon: PlusCircle,
       badge: null,
     },

@@ -6,7 +6,7 @@ import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
 import { useStaff } from '@/components/AuthGate';
 import { useToast } from '@/components/ui/ToastContext';
-import { MasterCatalogItem } from '@/lib/types';
+import { ClientItem, MasterCatalogItem } from '@/lib/types';
 
 export const CORE_CATEGORIES: Array<{ id: string; label: string }> = [
   { id: 'plywood', label: 'Boards & Plywood (Ply, HDHMR, MDF, WPC)' },
@@ -23,6 +23,7 @@ interface AddSkuModalProps {
   onClose: () => void;
   masterCatalog: MasterCatalogItem[];
   existingCategories?: string[];
+  editingItem?: ClientItem | null;
   onSaved: () => Promise<void>;
 }
 
@@ -31,10 +32,12 @@ export function AddSkuModal({
   onClose,
   masterCatalog,
   existingCategories = [],
+  editingItem = null,
   onSaved,
 }: AddSkuModalProps) {
   const { staff, pricingEnabled } = useStaff();
   const { showToast } = useToast();
+  const isEditing = Boolean(editingItem);
 
   // Layer 1 (Category first -> filters Master Catalog templates)
   const [category, setCategory] = useState('plywood');
@@ -58,6 +61,51 @@ export function AddSkuModal({
   const [slangInput, setSlangInput] = useState('');
   const [slangTags, setSlangTags] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    if (editingItem) {
+      setCategory((editingItem.category || 'plywood').toLowerCase());
+      setIsAddingCategory(false);
+      setCustomCategory('');
+      setBrand(editingItem.brand || '');
+      setItemName(editingItem.item_name || '');
+      setOpeningQty('');
+      setBaseUom(editingItem.base_uom || 'sheet');
+      setMrp(editingItem.mrp != null ? String(editingItem.mrp) : '');
+      setTrackShade(Boolean(editingItem.track_batch_shade));
+      setInitialShade('Shade A');
+      setAltUom(editingItem.alt_uom || '');
+      setConvFactor(
+        editingItem.conversion_factor != null ? String(editingItem.conversion_factor) : ''
+      );
+      setMsp(editingItem.min_selling_price != null ? String(editingItem.min_selling_price) : '');
+      setHsnCode(editingItem.hsn_code || '');
+      setGstRate(String(editingItem.gst_rate ?? 18));
+      setSlangInput('');
+      setSlangTags(Array.isArray(editingItem.ai_aliases) ? editingItem.ai_aliases : []);
+      setShowLayer2(false);
+    } else {
+      setCategory('plywood');
+      setIsAddingCategory(false);
+      setCustomCategory('');
+      setBrand('');
+      setItemName('');
+      setOpeningQty('');
+      setBaseUom('sheet');
+      setMrp('');
+      setTrackShade(false);
+      setInitialShade('Shade A');
+      setAltUom('');
+      setConvFactor('');
+      setMsp('');
+      setHsnCode('');
+      setGstRate('18');
+      setSlangInput('');
+      setSlangTags([]);
+      setShowLayer2(false);
+    }
+  }, [open, editingItem]);
 
   useEffect(() => {
     if (!open) return;
@@ -154,22 +202,44 @@ export function AddSkuModal({
     }
 
     setSaving(true);
+    const payload = {
+      category: finalCategory,
+      brand: brand.trim() || null,
+      item_name: itemName.trim(),
+      base_uom: baseUom.trim() || 'unit',
+      mrp: mrp !== '' ? Number(mrp) : null,
+      track_batch_shade: trackShade,
+      alt_uom: altUom.trim() || null,
+      conversion_factor: convFactor ? Number(convFactor) : null,
+      min_selling_price: msp !== '' ? Number(msp) : null,
+      hsn_code: hsnCode.trim() || null,
+      gst_rate: Number(gstRate) || 18,
+      ai_aliases: slangTags,
+    };
+
+    if (editingItem) {
+      const { error } = await supabase
+        .from('client_items')
+        .update(payload)
+        .eq('id', editingItem.id)
+        .eq('client_id', staff.client_id);
+
+      setSaving(false);
+      if (error) {
+        showToast(error.message || 'Could not update SKU', 'error');
+        return;
+      }
+      showToast(`Updated ${itemName.trim()}`, 'success');
+      await onSaved();
+      onClose();
+      return;
+    }
+
     const { data: created, error } = await supabase
       .from('client_items')
       .insert({
         client_id: staff.client_id,
-        category: finalCategory,
-        brand: brand.trim() || null,
-        item_name: itemName.trim(),
-        base_uom: baseUom.trim() || 'unit',
-        mrp: mrp !== '' ? Number(mrp) : null,
-        track_batch_shade: trackShade,
-        alt_uom: altUom.trim() || null,
-        conversion_factor: convFactor ? Number(convFactor) : null,
-        min_selling_price: msp !== '' ? Number(msp) : null,
-        hsn_code: hsnCode.trim() || null,
-        gst_rate: Number(gstRate) || 18,
-        ai_aliases: slangTags,
+        ...payload,
       })
       .select('id')
       .single();
@@ -214,14 +284,18 @@ export function AddSkuModal({
       onClick={onClose}
     >
       <div
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-slate-200/80 bg-white p-5 shadow-2xl sm:rounded-3xl"
+        className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-slate-200/80 bg-white p-5 pb-[max(24px,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:pb-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Add New SKU</h2>
+            <h2 className="text-base font-bold text-slate-900">
+              {isEditing ? 'Edit SKU' : 'Add New SKU'}
+            </h2>
             <p className="text-xs text-slate-500">
-              Pick category first to filter Master Catalog templates
+              {isEditing
+                ? 'Update name, category, brand, unit, or slang aliases'
+                : 'Pick category first to filter Master Catalog templates'}
             </p>
           </div>
           <button
@@ -294,7 +368,7 @@ export function AddSkuModal({
           </div>
 
           {/* Step 2: Filtered Master Catalog Templates for Selected Category */}
-          {!isAddingCategory && filteredMasterTemplates.length > 0 && (
+          {!isEditing && !isAddingCategory && filteredMasterTemplates.length > 0 && (
             <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-3">
               <label className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-indigo-700">
                 <Sparkles className="h-3.5 w-3.5" />
@@ -357,36 +431,40 @@ export function AddSkuModal({
             />
           </div>
 
-          <div className={`grid gap-2.5 ${pricingEnabled ? 'grid-cols-2' : 'grid-cols-1'}`}>
-            <div>
-              <label className="mb-1 block text-[11px] font-semibold text-slate-500">
-                Opening Qty
-              </label>
-              <input
-                type="number"
-                min={0}
-                value={openingQty}
-                onChange={(e) => setOpeningQty(e.target.value)}
-                placeholder="50"
-                className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm"
-              />
+          {(!isEditing || pricingEnabled) && (
+            <div className={`grid gap-2.5 ${!isEditing && pricingEnabled ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              {!isEditing && (
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                    Opening Qty
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={openingQty}
+                    onChange={(e) => setOpeningQty(e.target.value)}
+                    placeholder="50"
+                    className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm"
+                  />
+                </div>
+              )}
+              {pricingEnabled && (
+                <div>
+                  <label className="mb-1 block text-[11px] font-semibold text-slate-500">
+                    MRP (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={mrp}
+                    onChange={(e) => setMrp(e.target.value)}
+                    placeholder="2400"
+                    className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm"
+                  />
+                </div>
+              )}
             </div>
-            {pricingEnabled && (
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold text-slate-500">
-                  MRP (₹)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={mrp}
-                  onChange={(e) => setMrp(e.target.value)}
-                  placeholder="2400"
-                  className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm"
-                />
-              </div>
-            )}
-          </div>
+          )}
 
           {/* Advanced Options Accordion */}
           <button
@@ -532,7 +610,7 @@ export function AddSkuModal({
               disabled={saving}
               className="flex-1 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-600/25 disabled:opacity-50"
             >
-              {saving ? 'Saving SKU...' : 'Save SKU'}
+              {saving ? 'Saving...' : isEditing ? 'Save Changes' : 'Save SKU'}
             </button>
           </div>
         </form>

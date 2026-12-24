@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Search, FileUp, Plus, X, Lock, Trash2 } from 'lucide-react';
+import { Search, FileUp, Plus, X, Lock, Trash2, Pencil } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
 import { formatINR } from '@/lib/format';
@@ -37,6 +37,7 @@ function StockPageContent() {
 
   // Modals
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<ClientItem | null>(null);
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
   const [stockInItem, setStockInItem] = useState<ClientItem | null>(null);
   const [stockInQty, setStockInQty] = useState('10');
@@ -510,6 +511,16 @@ function StockPageContent() {
 
                     <button
                       type="button"
+                      onClick={() => setEditingItem(it)}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600"
+                      title="Edit SKU"
+                      aria-label={`Edit ${it.item_name}`}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => setConfirmDeleteItem(it)}
                       className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
                       title="Remove SKU"
@@ -525,10 +536,14 @@ function StockPageContent() {
         )}
       </div>
 
-      {/* Add SKU 2-Layer Modal */}
+      {/* Add / Edit SKU Modal */}
       <AddSkuModal
-        open={addModalOpen}
-        onClose={() => setAddModalOpen(false)}
+        open={addModalOpen || Boolean(editingItem)}
+        editingItem={editingItem}
+        onClose={() => {
+          setAddModalOpen(false);
+          setEditingItem(null);
+        }}
         masterCatalog={masterCatalog}
         existingCategories={items.map((i) => i.category)}
         onSaved={loadData}

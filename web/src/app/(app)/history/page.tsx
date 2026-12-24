@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
+import { readFastCache, writeFastCache } from '@/lib/fastCache';
 import { formatINR } from '@/lib/format';
 import { useStaff } from '@/components/AuthGate';
 import { useToast } from '@/components/ui/ToastContext';
@@ -28,8 +29,9 @@ export default function OrderHistoryPage() {
   const { staff, pricingEnabled } = useStaff();
   const { showToast } = useToast();
 
-  const [docs, setDocs] = useState<HistoryDoc[]>([]);
-  const [loading, setLoading] = useState(true);
+  const cachedDocs = readFastCache<HistoryDoc[]>(`history:${staff.client_id}`);
+  const [docs, setDocs] = useState<HistoryDoc[]>(() => cachedDocs || []);
+  const [loading, setLoading] = useState(() => !cachedDocs);
   const [query, setQuery] = useState('');
   const [dateRange, setDateRange] = useState<DateRange>('all');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
@@ -52,9 +54,11 @@ export default function OrderHistoryPage() {
     if (error) {
       showToast(error.message || 'Could not load order history', 'error');
     }
-    setDocs((data || []) as HistoryDoc[]);
+    const nextDocs = (data || []) as HistoryDoc[];
+    setDocs(nextDocs);
+    writeFastCache(`history:${staff.client_id}`, nextDocs);
     setLoading(false);
-  }, [staff.client_id]);
+  }, [staff.client_id, showToast]);
 
   useEffect(() => {
     loadHistory();

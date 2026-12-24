@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Search, FileUp, Plus, X, Lock, Trash2, Pencil } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
+import { readFastCache, writeFastCache } from '@/lib/fastCache';
 import { formatINR } from '@/lib/format';
 import { useStaff } from '@/components/AuthGate';
 import { useToast } from '@/components/ui/ToastContext';
@@ -27,8 +28,12 @@ function StockPageContent() {
   const { staff, pricingEnabled, refreshShellCounts } = useStaff();
   const { showToast } = useToast();
 
-  const [items, setItems] = useState<ClientItem[]>([]);
-  const [masterCatalog, setMasterCatalog] = useState<MasterCatalogItem[]>([]);
+  const [items, setItems] = useState<ClientItem[]>(
+    () => readFastCache<ClientItem[]>(`items:${staff.client_id}`) || []
+  );
+  const [masterCatalog, setMasterCatalog] = useState<MasterCatalogItem[]>(
+    () => readFastCache<MasterCatalogItem[]>('master_catalog') || []
+  );
   const [filter, setFilter] = useState<string>(searchParams.get('filter') || 'all');
   const [query, setQuery] = useState<string>(searchParams.get('q') || '');
   const [inlineMrp, setInlineMrp] = useState<Record<string, string>>({});
@@ -93,9 +98,13 @@ function StockPageContent() {
       supabase.from('master_catalog').select('*').order('brand', { ascending: true }),
     ]);
 
-    setItems((ci || []) as ClientItem[]);
-    setMasterCatalog((mc || []) as MasterCatalogItem[]);
-    await refreshShellCounts();
+    const nextItems = (ci || []) as ClientItem[];
+    const nextCatalog = (mc || []) as MasterCatalogItem[];
+    setItems(nextItems);
+    setMasterCatalog(nextCatalog);
+    writeFastCache(`items:${staff.client_id}`, nextItems);
+    writeFastCache('master_catalog', nextCatalog);
+    void refreshShellCounts();
   }, [staff.client_id, refreshShellCounts]);
 
   useEffect(() => {

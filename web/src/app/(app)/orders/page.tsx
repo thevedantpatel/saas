@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
+import { readFastCache, writeFastCache } from '@/lib/fastCache';
 import { useStaff } from '@/components/AuthGate';
 import { useToast } from '@/components/ui/ToastContext';
 import { ClientItem, DocumentRow, Party, WhatsAppDraft } from '@/lib/types';
@@ -32,11 +33,21 @@ export default function OrdersPage() {
 
   const [view, setView] = useState<'drafts' | 'saved_drafts' | 'dispatched'>('drafts');
   const [showPdfPreview, setShowPdfPreview] = useState(true);
-  const [drafts, setDrafts] = useState<WhatsAppDraft[]>([]);
-  const [savedDraftDocs, setSavedDraftDocs] = useState<DocumentRow[]>([]);
-  const [docs, setDocs] = useState<DocumentRow[]>([]);
-  const [parties, setParties] = useState<Party[]>([]);
-  const [items, setItems] = useState<ClientItem[]>([]);
+  const [drafts, setDrafts] = useState<WhatsAppDraft[]>(
+    () => readFastCache<WhatsAppDraft[]>(`wa_drafts:${staff.client_id}`) || []
+  );
+  const [savedDraftDocs, setSavedDraftDocs] = useState<DocumentRow[]>(
+    () => readFastCache<DocumentRow[]>(`saved_drafts:${staff.client_id}`) || []
+  );
+  const [docs, setDocs] = useState<DocumentRow[]>(
+    () => readFastCache<DocumentRow[]>(`dispatched:${staff.client_id}`) || []
+  );
+  const [parties, setParties] = useState<Party[]>(
+    () => readFastCache<Party[]>(`parties:${staff.client_id}`) || []
+  );
+  const [items, setItems] = useState<ClientItem[]>(
+    () => readFastCache<ClientItem[]>(`items:${staff.client_id}`) || []
+  );
 
   const [draftPartyMap, setDraftPartyMap] = useState<Record<string, string>>({});
   const [partyCommissionMap, setPartyCommissionMap] = useState<Record<string, number>>({});
@@ -85,12 +96,25 @@ export default function OrdersPage() {
         .eq('is_active', true),
     ]);
 
-    setDrafts((wa || []) as WhatsAppDraft[]);
-    setSavedDraftDocs((sd || []) as DocumentRow[]);
-    setDocs((d || []) as DocumentRow[]);
-    setParties((p || []) as Party[]);
-    setItems((ci || []) as ClientItem[]);
-    await refreshShellCounts();
+    const nextDrafts = (wa || []) as WhatsAppDraft[];
+    const nextSaved = (sd || []) as DocumentRow[];
+    const nextDocs = (d || []) as DocumentRow[];
+    const nextParties = (p || []) as Party[];
+    const nextItems = (ci || []) as ClientItem[];
+
+    setDrafts(nextDrafts);
+    setSavedDraftDocs(nextSaved);
+    setDocs(nextDocs);
+    setParties(nextParties);
+    setItems(nextItems);
+
+    writeFastCache(`wa_drafts:${staff.client_id}`, nextDrafts);
+    writeFastCache(`saved_drafts:${staff.client_id}`, nextSaved);
+    writeFastCache(`dispatched:${staff.client_id}`, nextDocs);
+    writeFastCache(`parties:${staff.client_id}`, nextParties);
+    writeFastCache(`items:${staff.client_id}`, nextItems);
+
+    void refreshShellCounts();
   }, [staff.client_id, refreshShellCounts]);
 
   useEffect(() => {

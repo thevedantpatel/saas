@@ -315,6 +315,22 @@ ordersRouter.post('/', requireStaffAuth, async (req: AuthedRequest, res: Respons
   res.status(201).json({ ok: true, document: doc });
 });
 
+const assetCache = new Map<string, { buf: Buffer; expiresAt: number }>();
+
+async function downloadCachedAsset(
+  supabase: NonNullable<ReturnType<typeof getSupabaseAdmin>>,
+  path: unknown
+): Promise<Buffer | null> {
+  if (!path || typeof path !== 'string') return null;
+  const hit = assetCache.get(path);
+  if (hit && Date.now() < hit.expiresAt) return hit.buf;
+  const { data: blob } = await supabase.storage.from('documents').download(path);
+  if (!blob) return null;
+  const buf = Buffer.from(await blob.arrayBuffer());
+  assetCache.set(path, { buf, expiresAt: Date.now() + 5 * 60 * 1000 });
+  return buf;
+}
+
 // POST /orders/approve — Atomic stock deduction + PDF generation + Storage upload + Staff WA link
 ordersRouter.post('/approve', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
   const parsed = approveSchema.safeParse(req.body);
@@ -342,7 +358,7 @@ ordersRouter.post('/approve', requireStaffAuth, async (req: AuthedRequest, res: 
   const { data: fullDoc } = await supabase
     .from('documents')
     .select(
-      '*, clients(business_name, gstin, city, template_settings), parties!documents_party_id_fkey(name, gstin, address), document_items(*, client_items(item_name, hsn_code))'
+      '*, clients(business_name, gstin, city, template_settings), parties!documents_party_id_fkey(name, phone, gstin, address), document_items(*, client_items(item_name, hsn_code))'
     )
     .eq('id', document_id)
     .eq('client_id', clientId)
@@ -355,16 +371,11 @@ ordersRouter.post('/approve', requireStaffAuth, async (req: AuthedRequest, res: 
     const lines = Array.isArray(fullDoc.document_items) ? fullDoc.document_items : [];
     const tpl = (clientInfo?.template_settings as Record<string, unknown> | null) || null;
 
-    let logoBuffer: Buffer | null = null;
-    let signatureBuffer: Buffer | null = null;
-    if (tpl?.logo_path && typeof tpl.logo_path === 'string') {
-      const { data: blob } = await supabase.storage.from('documents').download(tpl.logo_path);
-      if (blob) logoBuffer = Buffer.from(await blob.arrayBuffer());
-    }
-    if (tpl?.signature_path && typeof tpl.signature_path === 'string') {
-      const { data: blob } = await supabase.storage.from('documents').download(tpl.signature_path);
-      if (blob) signatureBuffer = Buffer.from(await blob.arrayBuffer());
-    }
+    // Fetch logo & signature in parallel using 5-minute in-memory cache
+    const [logoBuffer, signatureBuffer] = await Promise.all([
+      downloadCachedAsset(supabase, tpl?.logo_path),
+      downloadCachedAsset(supabase, tpl?.signature_path),
+    ]);
 
     const pdfBuffer = await generateDocumentPdfBuffer({
       docType: fullDoc.doc_type,
@@ -407,34 +418,38 @@ ordersRouter.post('/approve', requireStaffAuth, async (req: AuthedRequest, res: 
       .from('documents')
       .upload(storagePath, pdfBuffer, { contentType: 'application/pdf', upsert: true });
 
-    if (!uploadErr) {
-      await supabase.from('documents').update({ pdf_path: storagePath }).eq('id', document_id);
-      const { data: signed } = await supabase.storage
-        .from('documents')
-        .createSignedUrl(storagePath, 60 * 60 * 24 * 7);
-      signedPdfUrl = signed?.signedUrl || null;
-    }
+    // Parallelize pdf_path DB save, signed URL creation, and WhatsApp draft status update
+    const [, signedRes, draftRes] = await Promise.all([
+      !uploadErr
+        ? supabase.from('documents').update({ pdf_path: storagePath }).eq('id', document_id)
+        : Promise.resolve(null),
+      !uploadErr
+        ? supabase.storage.from('documents').createSignedUrl(storagePath, 60 * 60 * 24 * 7)
+        : Promise.resolve({ data: null }),
+      fullDoc.wa_draft_id
+        ? supabase
+            .from('whatsapp_drafts')
+            .update({ status: 'approved', linked_document_id: document_id })
+            .eq('id', fullDoc.wa_draft_id)
+            .select('sender_phone')
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
 
-    // If linked to a WhatsApp draft, mark approved & reply ONLY to forwarding staff member
-    if (fullDoc.wa_draft_id) {
-      const { data: draft } = await supabase
-        .from('whatsapp_drafts')
-        .update({ status: 'approved', linked_document_id: document_id })
-        .eq('id', fullDoc.wa_draft_id)
-        .select('sender_phone')
-        .maybeSingle();
+    signedPdfUrl = signedRes?.data?.signedUrl || null;
 
-      if (draft?.sender_phone && signedPdfUrl) {
-        const showAmt =
-          tpl?.pricing_enabled !== false &&
-          (fullDoc.doc_type === 'invoice' || tpl?.show_prices_on_dc !== false) &&
-          Number(fullDoc.total_amount) > 0;
-        const amtSuffix = showAmt ? ` (Rs ${Number(fullDoc.total_amount).toFixed(2)})` : '';
-        await sendStaffWhatsAppLink(
-          draft.sender_phone,
-          `Approved ${fullDoc.doc_number} for ${partyInfo?.name || 'Party'}${amtSuffix}.\nPDF Link: ${signedPdfUrl}`
-        );
-      }
+    // Fire-and-forget WhatsApp confirmation so Meta Graph API latency never slows down the counter UI
+    const draftPhone = draftRes?.data?.sender_phone;
+    if (draftPhone && signedPdfUrl) {
+      const showAmt =
+        tpl?.pricing_enabled !== false &&
+        (fullDoc.doc_type === 'invoice' || tpl?.show_prices_on_dc !== false) &&
+        Number(fullDoc.total_amount) > 0;
+      const amtSuffix = showAmt ? ` (Rs ${Number(fullDoc.total_amount).toFixed(2)})` : '';
+      void sendStaffWhatsAppLink(
+        draftPhone,
+        `Approved ${fullDoc.doc_number} for ${partyInfo?.name || 'Party'}${amtSuffix}.\nPDF Link: ${signedPdfUrl}`
+      );
     }
   }
 

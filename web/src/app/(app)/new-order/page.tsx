@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
+import { readFastCache, writeFastCache } from '@/lib/fastCache';
 import { previewLinePricing } from '@/lib/pricing';
 import { formatINR } from '@/lib/format';
 import { useStaff } from '@/components/AuthGate';
@@ -41,10 +42,12 @@ export default function NewOrderPage() {
   const [idempotencyKey, setIdempotencyKey] = useState(() =>
     typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : 'pending'
   );
-  const [parties, setParties] = useState<Party[]>([]);
-  const [items, setItems] = useState<ClientItem[]>([]);
+  const cachedParties = readFastCache<Party[]>(`parties:${staff.client_id}`);
+  const cachedItems = readFastCache<ClientItem[]>(`items:${staff.client_id}`);
+  const [parties, setParties] = useState<Party[]>(() => cachedParties || []);
+  const [items, setItems] = useState<ClientItem[]>(() => cachedItems || []);
   const [rules, setRules] = useState<PartyPricingRule[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const [loaded, setLoaded] = useState(() => Boolean(cachedParties || cachedItems));
 
   const [partyId, setPartyId] = useState('');
   const [partyCommissions, setPartyCommissions] = useState<Record<string, number>>({});
@@ -79,8 +82,12 @@ export default function NewOrderPage() {
         .eq('is_active', true)
         .order('item_name', { ascending: true }),
     ]);
-    setParties((p || []) as Party[]);
-    setItems((ci || []) as ClientItem[]);
+    const nextParties = (p || []) as Party[];
+    const nextItems = (ci || []) as ClientItem[];
+    setParties(nextParties);
+    setItems(nextItems);
+    writeFastCache(`parties:${staff.client_id}`, nextParties);
+    writeFastCache(`items:${staff.client_id}`, nextItems);
     setLoaded(true);
   }, [staff.client_id]);
 
@@ -289,8 +296,8 @@ export default function NewOrderPage() {
       setDupWarning(false);
       setDupPendingApprove(null);
       setIdempotencyKey(crypto.randomUUID());
-      await loadMasterData();
-      await refreshShellCounts();
+      void loadMasterData();
+      void refreshShellCounts();
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Order failed', 'error');
     } finally {

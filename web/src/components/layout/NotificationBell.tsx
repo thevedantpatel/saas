@@ -56,14 +56,32 @@ function saveReadIds(ids: Set<string>) {
   }
 }
 
-async function fireBrowserNotification(title: string, body: string) {
-  if (typeof window === 'undefined' || !('Notification' in window)) return;
-  if (window.Notification.permission !== 'granted') return;
+async function fireBrowserNotification(title: string, body: string): Promise<boolean> {
+  if (typeof window === 'undefined' || !('Notification' in window)) return false;
+  if (window.Notification.permission !== 'granted') return false;
 
-  // Prefer ServiceWorkerRegistration.showNotification — required on Android Chrome & iOS Home Screen PWAs
+  // 1. Instant desktop Notification (never hangs waiting for SW)
+  try {
+    const n = new window.Notification(title, {
+      body,
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+    });
+    n.onclick = () => {
+      window.focus();
+      n.close();
+    };
+    return true;
+  } catch {
+    // Android Chrome & mobile PWAs require ServiceWorkerRegistration.showNotification
+  }
+
+  // 2. Mobile PWA / Android Chrome Service Worker notification (non-blocking)
   if ('serviceWorker' in navigator) {
     try {
-      const reg = await navigator.serviceWorker.ready;
+      const reg =
+        (await navigator.serviceWorker.getRegistration()) ||
+        (await navigator.serviceWorker.register('/sw.js'));
       if (reg && typeof reg.showNotification === 'function') {
         await reg.showNotification(title, {
           body,
@@ -71,22 +89,13 @@ async function fireBrowserNotification(title: string, body: string) {
           badge: '/icon-192.png',
           tag: `tradeflow-${Date.now()}`,
         });
-        return;
+        return true;
       }
     } catch {
-      // Fall through to standard Notification constructor
+      // Ignore if OS blocks SW notifications
     }
   }
-
-  try {
-    new window.Notification(title, {
-      body,
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
-    });
-  } catch {
-    // Ignore if blocked by OS/browser
-  }
+  return false;
 }
 
 function playSoftChime() {
@@ -262,13 +271,11 @@ export function NotificationBell({
     loadSnapshot(false);
   }, [loadSnapshot, pendingDraftCount]);
 
-  // Reliable 8-second background poller (guarantees live alerts even if Realtime publication is off or phone sleeps)
+  // Reliable 8-second poller (runs even in background tabs so OS alerts pop up while in WhatsApp)
   useEffect(() => {
     if (!clientId) return;
     const interval = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        loadSnapshot(true);
-      }
+      loadSnapshot(true);
     }, 8000);
     const onVisible = () => {
       if (document.visibilityState === 'visible') {
@@ -528,6 +535,20 @@ export function NotificationBell({
               >
                 Test Alert
               </button>
+            </div>
+          )}
+
+          {permission === 'denied' && (
+            <div className="border-b border-amber-100 bg-amber-50/70 px-4 py-2 text-[11px] text-amber-900">
+              Notifications are blocked in browser settings. Click the lock/tune icon in your
+              address bar and set <strong>Notifications → Allow</strong>, then reload.
+            </div>
+          )}
+
+          {permission === 'unsupported' && (
+            <div className="border-b border-slate-100 bg-slate-50 px-4 py-2 text-[11px] text-slate-600">
+              In-app live alerts &amp; bell badges are active. On iPhone, add TradeFlow to your Home
+              Screen via Safari to enable pop-up banners.
             </div>
           )}
 

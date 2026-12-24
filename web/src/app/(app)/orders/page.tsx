@@ -183,7 +183,8 @@ export default function OrdersPage() {
             WhatsApp Bot Live
           </span>
           <span className="tabular-nums text-slate-500">
-            <strong className="font-semibold text-slate-900">{docs.length}</strong> orders dispatched
+            <strong className="font-semibold text-slate-900">{docs.length}</strong>{' '}
+            {docs.length === 1 ? 'order' : 'orders'} dispatched
             {pricingEnabled && dispatchedValue > 0 ? ` (${formatINR(dispatchedValue)})` : ''}
           </span>
           {pricingEnabled && missingMrpCount > 0 && (

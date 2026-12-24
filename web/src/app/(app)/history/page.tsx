@@ -39,14 +39,19 @@ export default function OrderHistoryPage() {
   const loadHistory = useCallback(async () => {
     const supabase = getSupabaseBrowser();
     if (!supabase) return;
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('documents')
-      .select('*, parties(name, gstin, phone), document_items(*, client_items(item_name))')
+      .select(
+        '*, parties!documents_party_id_fkey(name, gstin, phone), document_items(*, client_items(item_name))'
+      )
       .eq('client_id', staff.client_id)
       .eq('status', 'approved')
       .order('created_at', { ascending: false })
       .limit(150);
 
+    if (error) {
+      showToast(error.message || 'Could not load order history', 'error');
+    }
     setDocs((data || []) as HistoryDoc[]);
     setLoading(false);
   }, [staff.client_id]);

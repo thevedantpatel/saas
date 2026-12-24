@@ -44,6 +44,21 @@ whatsappRouter.get('/', (req: Request, res: Response) => {
   res.sendStatus(403);
 });
 
+function normalizeDigits(phone: string): string {
+  return String(phone || '').replace(/\D/g, '');
+}
+
+function phonesMatch(a: string, b: string): boolean {
+  const da = normalizeDigits(a);
+  const db = normalizeDigits(b);
+  if (!da || !db) return false;
+  if (da === db) return true;
+  if (da.length >= 10 && db.length >= 10) {
+    return da.slice(-10) === db.slice(-10);
+  }
+  return false;
+}
+
 // Meta Cloud API incoming message webhook
 whatsappRouter.post('/', async (req: Request, res: Response) => {
   const appSecret = process.env.META_APP_SECRET;
@@ -53,6 +68,7 @@ whatsappRouter.post('/', async (req: Request, res: Response) => {
   if (appSecret && typeof sigHeader === 'string' && rawBody) {
     const expected = 'sha256=' + crypto.createHmac('sha256', appSecret).update(rawBody).digest('hex');
     if (sigHeader !== expected) {
+      console.warn('[WA Webhook] Invalid X-Hub-Signature-256 — check META_APP_SECRET in Railway');
       res.sendStatus(401);
       return;
     }
@@ -72,19 +88,40 @@ whatsappRouter.post('/', async (req: Request, res: Response) => {
 
     const senderPhone = String(message.from || '');
     const waMessageId = String(message.id || '');
-    const rawText = String(message.text?.body || message.image?.caption || '');
+    const rawText = String(message.text?.body || message.image?.caption || '').trim();
+
+    console.log(`[WA Webhook] Incoming ${message.type} from ${senderPhone}: "${rawText.slice(0, 80)}"`);
 
     const supabase = getSupabaseAdmin();
     if (!supabase || !senderPhone || !waMessageId) return;
 
-    const { data: staff } = await supabase
+    // Flexible phone lookup (matches 91XXXXXXXXXX, +91XXXXXXXXXX, 10-digit, or spaced formats)
+    let staff: { id: string; client_id: string; phone_number?: string } | null = null;
+    const { data: exactStaff } = await supabase
       .from('staff_users')
-      .select('id, client_id')
+      .select('id, client_id, phone_number')
       .eq('phone_number', senderPhone)
       .eq('is_active', true)
       .maybeSingle();
 
-    if (!staff) return;
+    if (exactStaff) {
+      staff = exactStaff;
+    } else {
+      const { data: activeStaff } = await supabase
+        .from('staff_users')
+        .select('id, client_id, phone_number')
+        .eq('is_active', true);
+      staff = (activeStaff || []).find((s) => phonesMatch(s.phone_number, senderPhone)) || null;
+    }
+
+    if (!staff) {
+      console.warn(`[WA Webhook] No active staff_users match for sender ${senderPhone}`);
+      await sendStaffWhatsAppLink(
+        senderPhone,
+        `Your number (${senderPhone}) is not linked to a TradeFlow staff account yet. Please update your phone number in TradeFlow and try again.`
+      );
+      return;
+    }
 
     const { data: catalog } = await supabase
       .from('client_items')
@@ -103,7 +140,7 @@ whatsappRouter.post('/', async (req: Request, res: Response) => {
       }))
     );
 
-    await supabase.from('whatsapp_drafts').upsert(
+    const { error: upsertErr } = await supabase.from('whatsapp_drafts').upsert(
       {
         client_id: staff.client_id,
         staff_user_id: staff.id,
@@ -115,6 +152,18 @@ whatsappRouter.post('/', async (req: Request, res: Response) => {
         status: 'needs_review',
       },
       { onConflict: 'client_id,wa_message_id', ignoreDuplicates: true }
+    );
+
+    if (upsertErr) {
+      console.error('[WA Webhook] Failed to save draft:', upsertErr.message);
+      return;
+    }
+
+    const itemCount = Array.isArray(parsed.items) ? parsed.items.length : 0;
+    console.log(`[WA Webhook] Saved draft for client ${staff.client_id} (${itemCount} items)`);
+    await sendStaffWhatsAppLink(
+      senderPhone,
+      `Order draft received (${itemCount} ${itemCount === 1 ? 'item' : 'items'}) — open your TradeFlow WhatsApp AI Inbox to review and approve.`
     );
   } catch (err) {
     console.error('WhatsApp webhook processing error:', err);

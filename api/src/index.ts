@@ -53,6 +53,11 @@ app.get('/health', (_req, res) => {
     supabaseConfigured: Boolean(
       process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
     ),
+    whatsappConfigured: Boolean(
+      process.env.META_WA_VERIFY_TOKEN &&
+        process.env.META_WA_ACCESS_TOKEN &&
+        process.env.META_WA_PHONE_NUMBER_ID
+    ),
     llmProvider: process.env.LLM_PROVIDER || 'groq',
     aiKeyConfigured: Boolean(process.env.GROQ_API_KEY || process.env.GEMINI_API_KEY),
     timestamp: new Date().toISOString(),

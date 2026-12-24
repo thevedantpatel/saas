@@ -24,6 +24,7 @@ export function MobileGlassDock({ pendingDraftCount, missingMrpCount }: MobileGl
     >
       <div className="grid h-16 grid-cols-4 items-center px-2">
         <Link
+          prefetch
           href="/orders"
           className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${
             isOrders ? 'font-semibold text-indigo-600' : 'text-slate-500'
@@ -41,6 +42,7 @@ export function MobileGlassDock({ pendingDraftCount, missingMrpCount }: MobileGl
         </Link>
 
         <Link
+          prefetch
           href="/new-order"
           className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${
             isNew ? 'font-semibold text-indigo-600' : 'text-slate-500'
@@ -59,6 +61,7 @@ export function MobileGlassDock({ pendingDraftCount, missingMrpCount }: MobileGl
         </Link>
 
         <Link
+          prefetch
           href="/history"
           className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${
             isHistory ? 'font-semibold text-indigo-600' : 'text-slate-500'
@@ -69,6 +72,7 @@ export function MobileGlassDock({ pendingDraftCount, missingMrpCount }: MobileGl
         </Link>
 
         <Link
+          prefetch
           href="/stock"
           className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${
             isStock ? 'font-semibold text-indigo-600' : 'text-slate-500'

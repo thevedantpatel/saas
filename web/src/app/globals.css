@@ -25,6 +25,10 @@
   textarea {
     touch-action: manipulation;
   }
+
+  button:not(:disabled):active {
+    transform: scale(0.98);
+  }
 }
 
 .tabular-nums {

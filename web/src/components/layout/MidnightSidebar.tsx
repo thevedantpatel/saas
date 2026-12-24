@@ -131,7 +131,8 @@ export function MidnightSidebar({
             <Link
               key={item.href}
               href={item.href}
-              className={`flex items-center justify-between rounded-xl px-3 py-2.5 text-[13px] font-medium transition ${
+              prefetch
+              className={`flex items-center justify-between rounded-xl px-3 py-2.5 text-[13px] font-medium transition active:scale-[0.98] ${
                 active
                   ? 'bg-indigo-50/90 font-semibold text-indigo-700'
                   : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'

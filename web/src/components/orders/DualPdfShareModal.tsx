@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { X, CheckCircle2, Printer, Download, Share2, Lock } from 'lucide-react';
 import { formatINR } from '@/lib/format';
-import { useStaff } from '@/components/AuthGate';
 
 export interface ShareSheetPayload {
   docNumber: string;
@@ -21,77 +20,91 @@ interface DualPdfShareModalProps {
 }
 
 export function DualPdfShareModal({ payload, onClose }: DualPdfShareModalProps) {
-  const { client } = useStaff();
   const [printing, setPrinting] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const autoHandledUrlRef = useRef<string | null>(null);
+  const cachedBlobRef = useRef<{ url: string; blob: Blob } | null>(null);
 
   const safeFilename = (docNum: string) =>
     `${(docNum || 'TradeFlow-Doc').replace(/[^A-Za-z0-9_-]+/g, '-')}.pdf`;
 
-  const downloadPdfDocument = useCallback(async (url: string, docNumber: string) => {
-    setDownloading(true);
-    try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('Download failed');
-      const blob = await res.blob();
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = safeFilename(docNumber);
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(blobUrl), 30_000);
-    } catch {
-      window.open(url, '_blank', 'noopener');
-    } finally {
-      setDownloading(false);
+  const getPdfBlob = useCallback(async (url: string): Promise<Blob> => {
+    if (cachedBlobRef.current?.url === url) {
+      return cachedBlobRef.current.blob;
     }
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('PDF fetch failed');
+    const blob = await res.blob();
+    cachedBlobRef.current = { url, blob };
+    return blob;
   }, []);
 
-  const printPdfDocument = useCallback(async (url: string) => {
-    setPrinting(true);
-    try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('PDF fetch failed');
-      const blob = await res.blob();
-      const blobUrl = URL.createObjectURL(blob);
+  const downloadPdfDocument = useCallback(
+    async (url: string, docNumber: string) => {
+      setDownloading(true);
+      try {
+        const blob = await getPdfBlob(url);
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = safeFilename(docNumber);
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 30_000);
+      } catch {
+        window.open(url, '_blank', 'noopener');
+      } finally {
+        setDownloading(false);
+      }
+    },
+    [getPdfBlob]
+  );
 
-      const iframe = document.createElement('iframe');
-      iframe.style.position = 'fixed';
-      iframe.style.right = '0';
-      iframe.style.bottom = '0';
-      iframe.style.width = '1px';
-      iframe.style.height = '1px';
-      iframe.style.border = '0';
-      iframe.style.opacity = '0';
-      iframe.src = blobUrl;
+  const printPdfDocument = useCallback(
+    async (url: string) => {
+      setPrinting(true);
+      try {
+        const blob = await getPdfBlob(url);
+        const blobUrl = URL.createObjectURL(blob);
 
-      iframe.onload = () => {
-        try {
-          iframe.contentWindow?.focus();
-          iframe.contentWindow?.print();
-        } catch {
-          window.open(url, '_blank', 'noopener');
-        }
+        const iframe = document.createElement('iframe');
+        iframe.style.position = 'fixed';
+        iframe.style.right = '0';
+        iframe.style.bottom = '0';
+        iframe.style.width = '1px';
+        iframe.style.height = '1px';
+        iframe.style.border = '0';
+        iframe.style.opacity = '0';
+        iframe.src = blobUrl;
+
+        iframe.onload = () => {
+          try {
+            iframe.contentWindow?.focus();
+            iframe.contentWindow?.print();
+          } catch {
+            window.open(url, '_blank', 'noopener');
+          }
+          setPrinting(false);
+          setTimeout(() => {
+            URL.revokeObjectURL(blobUrl);
+            iframe.remove();
+          }, 60_000);
+        };
+
+        document.body.appendChild(iframe);
+      } catch {
         setPrinting(false);
-        setTimeout(() => {
-          URL.revokeObjectURL(blobUrl);
-          iframe.remove();
-        }, 60_000);
-      };
-
-      document.body.appendChild(iframe);
-    } catch {
-      setPrinting(false);
-      window.open(url, '_blank', 'noopener');
-    }
-  }, []);
+        window.open(url, '_blank', 'noopener');
+      }
+    },
+    [getPdfBlob]
+  );
 
   useEffect(() => {
     if (!payload) {
       autoHandledUrlRef.current = null;
+      cachedBlobRef.current = null;
       return;
     }
     const onKey = (e: KeyboardEvent) => {
@@ -101,17 +114,25 @@ export function DualPdfShareModal({ payload, onClose }: DualPdfShareModalProps) 
     return () => window.removeEventListener('keydown', onKey);
   }, [payload, onClose]);
 
-  // Auto-download PDF on approval; print dialog opens only when user clicks Print
+  // Preload PDF blob silently in background for 0ms Print/Download; only auto-download on desktop (never hijack mobile screen)
   useEffect(() => {
     if (!payload?.pdfUrl) return;
     if (autoHandledUrlRef.current === payload.pdfUrl) return;
     autoHandledUrlRef.current = payload.pdfUrl;
 
-    const timer = window.setTimeout(() => {
-      downloadPdfDocument(payload.pdfUrl!, payload.docNumber);
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [payload?.pdfUrl, payload?.docNumber, downloadPdfDocument]);
+    const isMobile =
+      typeof navigator !== 'undefined' && /iphone|ipad|ipod|android/i.test(navigator.userAgent);
+
+    getPdfBlob(payload.pdfUrl)
+      .then(() => {
+        if (!isMobile) {
+          downloadPdfDocument(payload.pdfUrl!, payload.docNumber);
+        }
+      })
+      .catch(() => {
+        // Ignore silent preload failure; buttons still work on tap
+      });
+  }, [payload?.pdfUrl, payload?.docNumber, getPdfBlob, downloadPdfDocument]);
 
   if (!payload) return null;
 

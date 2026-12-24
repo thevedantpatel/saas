@@ -45,7 +45,7 @@ function getCurrentFyLabel(): string {
 }
 
 export default function SettingsTemplatePage() {
-  const { client, refreshProfile } = useStaff();
+  const { client, refreshProfile, toggleEinvoiceRequired, togglePricingEnabled } = useStaff();
   const { showToast } = useToast();
 
   const [businessName, setBusinessName] = useState(client.business_name);
@@ -201,28 +201,66 @@ export default function SettingsTemplatePage() {
             </p>
           </div>
 
-          <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition hover:border-indigo-300">
+          <div className="flex items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition hover:border-indigo-300">
             <div>
               <p className="text-xs font-bold text-slate-900">
                 Enable Inventory Pricing &amp; GST Billing
               </p>
               <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
                 {settings.pricing_enabled
-                  ? 'MRP, party discounts, rates, GST invoices & Missing MRP alerts are active.'
-                  : 'Stock & Challan-only mode: MRP, rates, totals & Tax Invoices are hidden everywhere. Existing prices stay safely stored if you re-enable later.'}
+                  ? 'ON — MRP, party discounts, rates & GST invoices are active.'
+                  : 'OFF — Stock & A5 Delivery Challan-only mode. Existing prices stay safely stored.'}
               </p>
             </div>
-            <input
-              type="checkbox"
-              checked={settings.pricing_enabled}
-              onChange={(e) => {
-                const enabled = e.target.checked;
-                setSettings({ ...settings, pricing_enabled: enabled });
-                if (!enabled) setPreviewType('challan');
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.pricing_enabled}
+              onClick={async () => {
+                const next = !settings.pricing_enabled;
+                setSettings((prev) => ({ ...prev, pricing_enabled: next }));
+                if (!next) setPreviewType('challan');
+                await togglePricingEnabled();
               }}
-              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-indigo-600"
-            />
-          </label>
+              className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition ${
+                settings.pricing_enabled ? 'bg-indigo-600' : 'bg-slate-300'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
+                  settings.pricing_enabled ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
+          <div className="flex items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition hover:border-indigo-300">
+            <div>
+              <p className="text-xs font-bold text-slate-900">
+                Turnover &gt; ₹5 Crore (B2B e-Invoice Guard)
+              </p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-slate-500">
+                {client.einvoice_required
+                  ? 'ON — Automatically locks GST-registered B2B orders to Delivery Challan Only (prevents non-IRN invoice fines).'
+                  : 'OFF — Both A5 Delivery Challans and GST Tax Invoices are enabled (<₹5 Cr turnover).'}
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={client.einvoice_required}
+              onClick={toggleEinvoiceRequired}
+              className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition ${
+                client.einvoice_required ? 'bg-amber-500' : 'bg-slate-300'
+              }`}
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition ${
+                  client.einvoice_required ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
 
           {settings.pricing_enabled && (
             <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition hover:border-indigo-300">

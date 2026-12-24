@@ -714,7 +714,7 @@ export default function SettingsTemplatePage() {
 
                 {/* Party Row */}
                 <div className="border-x border-b border-slate-700 px-2 py-1.5">
-                  M/s. <strong>EVERSHINE MARKETING 9850212139</strong>
+                  M/s. <strong>SHARMA INTERIORS (SAMPLE) 98XXX XXXXX</strong>
                 </div>
 
                 {/* Vehicle & Mobile Row */}
@@ -745,24 +745,24 @@ export default function SettingsTemplatePage() {
                     <tr className="border-b border-slate-700">
                       <td className="border-r border-slate-700 px-1.5 py-1">1</td>
                       <td className="border-r border-slate-700 px-1.5 py-1 font-bold uppercase">
-                        18MM HDHMR PLAIN 8X4{settings.show_hsn ? ' (HSN 4411)' : ''}
+                        CENTURYPLY SAINIK 710 18MM{settings.show_hsn ? ' (HSN 4412)' : ''}
                       </td>
-                      <td className="tabular-nums px-1.5 py-1 font-bold">1 PCS</td>
+                      <td className="tabular-nums px-1.5 py-1 font-bold">20 SHEET</td>
                       {showPricesInPreview && (
                         <td className="tabular-nums border-l border-slate-700 px-1.5 py-1 text-right font-bold">
-                          {formatINR(2400)}
+                          {formatINR(43200)}
                         </td>
                       )}
                     </tr>
                     <tr className="border-b border-slate-700">
                       <td className="border-r border-slate-700 px-1.5 py-1">2</td>
                       <td className="border-r border-slate-700 px-1.5 py-1 font-bold uppercase">
-                        16MM HDHMR BSL GREY 8X4{settings.show_shade ? ' [A2]' : ''}
+                        KAJARIA GVT STATUARIO 2X4{settings.show_shade ? ' [A2]' : ''}
                       </td>
-                      <td className="tabular-nums px-1.5 py-1 font-bold">1 PCS</td>
+                      <td className="tabular-nums px-1.5 py-1 font-bold">10 BOX</td>
                       {showPricesInPreview && (
                         <td className="tabular-nums border-l border-slate-700 px-1.5 py-1 text-right font-bold">
-                          {formatINR(2150)}
+                          {formatINR(18500)}
                         </td>
                       )}
                     </tr>

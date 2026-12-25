@@ -851,103 +851,195 @@ export default function SettingsTemplatePage() {
               </div>
             </div>
           ) : (
-            <>
-              <div className="h-2 w-full" style={{ backgroundColor: settings.accent_color }} />
+            <div className="p-4 text-[10px] text-slate-900">
+              <p className="text-center text-xs font-extrabold tracking-wide text-slate-900">
+                TAX INVOICE
+              </p>
 
-              <div className="p-5">
-                <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-4">
-                  <div className="flex items-start gap-3">
+              {/* Top 2-Col Seller + Invoice Meta */}
+              <div className="mt-2 grid grid-cols-12 border border-slate-700">
+                <div className="col-span-7 border-r border-slate-700 p-2">
+                  <div className="flex items-start gap-2">
                     {logoUrl && (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={logoUrl} alt="Logo" className="h-11 w-11 rounded-lg object-contain" />
+                      <img src={logoUrl} alt="Logo" className="h-8 w-8 shrink-0 object-contain" />
                     )}
-                    <div>
-                      <h3 className="text-sm font-extrabold text-slate-900">{businessName}</h3>
-                      <p className="text-[11px] text-slate-500">
-                        {settings.shop_address}
-                        {settings.shop_phone ? ` • ${settings.shop_phone}` : ''}
-                      </p>
-                      {gstin && <p className="text-[11px] font-medium text-slate-600">GSTIN: {gstin}</p>}
+                    <div className="min-w-0 leading-tight">
+                      <p className="truncate text-[10.5px] font-extrabold uppercase">{businessName}</p>
+                      <p className="mt-0.5 text-[9px] text-slate-600">{settings.shop_address}</p>
+                      {gstin && <p className="text-[9px] text-slate-700">GSTIN/UIN: {gstin}</p>}
+                      <p className="text-[9px] text-slate-600">State: Maharashtra (Code: 27)</p>
                     </div>
                   </div>
-                  <span
-                    className="rounded-full px-2.5 py-1 text-[10px] font-extrabold uppercase text-white"
-                    style={{ backgroundColor: settings.accent_color }}
-                  >
-                    TAX INVOICE
-                  </span>
                 </div>
-
-                <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs">
-                  <p className="font-bold text-slate-900">Party: Sharma Interiors (Nagpur)</p>
-                  <p
-                    className="tabular-nums text-[11px] font-semibold"
-                    style={{ color: settings.accent_color }}
-                  >
-                    Doc: {previewInvNumber}
-                  </p>
-                </div>
-
-                <div className="mt-3 space-y-2 border-b border-slate-100 pb-3 text-xs">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-semibold text-slate-900">
-                        CenturyPly Sainik 710 18mm
-                        {settings.show_hsn ? ' (HSN 4412)' : ''}
-                      </p>
-                      <p className="tabular-nums text-[11px] text-slate-500">
-                        20 sheet {showMrp ? `• MRP ${formatINR(2400)}` : ''}
-                        {showDisc ? ' • 10% off' : ''}
-                      </p>
-                    </div>
-                    <span className="tabular-nums font-bold text-slate-900">{formatINR(43200)}</span>
+                <div className="col-span-5 grid grid-cols-2 divide-x divide-slate-700 text-[9px]">
+                  <div className="border-b border-slate-700 p-1.5">
+                    <p className="text-[8px] text-slate-500">Invoice No.</p>
+                    <p className="tabular-nums font-bold">{previewInvNumber}</p>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-semibold text-slate-900">
-                        Kajaria GVT Statuario
-                        {settings.show_shade ? ' [Shade: A2]' : ''}
-                      </p>
-                      <p className="tabular-nums text-[11px] text-slate-500">
-                        10 box {showMrp ? `• MRP ${formatINR(1850)}` : ''}
-                      </p>
-                    </div>
-                    <span className="tabular-nums font-bold text-slate-900">{formatINR(18500)}</span>
+                  <div className="border-b border-slate-700 p-1.5">
+                    <p className="text-[8px] text-slate-500">Dated</p>
+                    <p className="tabular-nums font-bold">25-Dec-2026</p>
                   </div>
-                </div>
-
-                <div className="mt-3 flex items-end justify-between gap-3">
-                  <div className="space-y-1 text-[10px] text-slate-500">
-                    {settings.bank_details && (
-                      <p className="max-w-[200px] leading-snug">
-                        <strong className="text-slate-700">Bank:</strong> {settings.bank_details}
-                      </p>
-                    )}
-                    <p className="max-w-[210px] leading-snug">
-                      <strong className="text-slate-700">Terms:</strong> {settings.invoice_terms}
-                    </p>
+                  <div className="p-1.5">
+                    <p className="text-[8px] text-slate-500">E-Way Bill / Ref.</p>
+                    <p className="font-semibold">—</p>
                   </div>
-
-                  <div className="text-right">
-                    {signatureUrl && (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={signatureUrl}
-                        alt="Sign"
-                        className="ml-auto mb-1 h-9 object-contain"
-                      />
-                    )}
-                    <p className="text-[10px] font-bold text-slate-900">For {businessName}</p>
-                    <p className="text-[9px] text-slate-400">Authorized Signatory</p>
+                  <div className="p-1.5">
+                    <p className="text-[8px] text-slate-500">Terms</p>
+                    <p className="truncate font-semibold">{settings.invoice_terms || 'Net 15 / Cash'}</p>
                   </div>
-                </div>
-
-                <div className="mt-4 inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">
-                  <ShieldCheck className="h-3 w-3" />
-                  Internal referral commissions always hidden from PDF
                 </div>
               </div>
-            </>
+
+              {/* Buyer / Consignee */}
+              <div className="grid grid-cols-12 border-x border-b border-slate-700 text-[9px]">
+                <div className="col-span-7 border-r border-slate-700 p-2 leading-tight">
+                  <p className="text-[8px] text-slate-500">Buyer (Bill To)</p>
+                  <p className="font-bold uppercase">SHARMA INTERIORS (SAMPLE)</p>
+                  <p className="text-slate-600">Dharampeth, Nagpur · State: Maharashtra (27)</p>
+                </div>
+                <div className="col-span-5 p-2 leading-tight">
+                  <p className="text-[8px] text-slate-500">Consignee (Ship To)</p>
+                  <p className="font-bold uppercase">SHARMA INTERIORS</p>
+                  <p className="text-slate-600">GSTIN/UIN: 27AABCS1429B1Z5</p>
+                </div>
+              </div>
+
+              {/* Items Table */}
+              <table className="mt-2 w-full border-collapse border border-slate-700 text-[9px]">
+                <thead>
+                  <tr className="bg-slate-100 text-left font-bold">
+                    <th className="w-7 border border-slate-700 px-1.5 py-1">Sl.</th>
+                    <th className="border border-slate-700 px-1.5 py-1">Description of Goods</th>
+                    <th className="w-14 border border-slate-700 px-1.5 py-1 text-center">HSN</th>
+                    <th className="w-12 border border-slate-700 px-1.5 py-1 text-right">Qty</th>
+                    <th className="w-16 border border-slate-700 px-1.5 py-1 text-right">Rate</th>
+                    <th className="w-20 border border-slate-700 px-1.5 py-1 text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td className="border border-slate-400 px-1.5 py-1">1.</td>
+                    <td className="border border-slate-400 px-1.5 py-1 font-semibold">
+                      CenturyPly Sainik 710 18mm
+                    </td>
+                    <td className="tabular-nums border border-slate-400 px-1.5 py-1 text-center">4412</td>
+                    <td className="tabular-nums border border-slate-400 px-1.5 py-1 text-right">10 sht</td>
+                    <td className="tabular-nums border border-slate-400 px-1.5 py-1 text-right">2,500.00</td>
+                    <td className="tabular-nums border border-slate-400 px-1.5 py-1 text-right font-semibold">
+                      25,000.00
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="border border-slate-400 px-1.5 py-1">2.</td>
+                    <td className="border border-slate-400 px-1.5 py-1 font-semibold">
+                      Kajaria GVT Statuario {settings.show_shade ? '[A2]' : ''}
+                    </td>
+                    <td className="tabular-nums border border-slate-400 px-1.5 py-1 text-center">6907</td>
+                    <td className="tabular-nums border border-slate-400 px-1.5 py-1 text-right">10 box</td>
+                    <td className="tabular-nums border border-slate-400 px-1.5 py-1 text-right">1,500.00</td>
+                    <td className="tabular-nums border border-slate-400 px-1.5 py-1 text-right font-semibold">
+                      15,000.00
+                    </td>
+                  </tr>
+                  <tr>
+                    <td colSpan={5} className="border border-slate-700 px-2 py-0.5 text-right">
+                      Subtotal (Taxable)
+                    </td>
+                    <td className="tabular-nums border border-slate-700 px-1.5 py-0.5 text-right">40,000.00</td>
+                  </tr>
+                  <tr>
+                    <td colSpan={5} className="border border-slate-700 px-2 py-0.5 text-right">
+                      Add: CGST @ 9%
+                    </td>
+                    <td className="tabular-nums border border-slate-700 px-1.5 py-0.5 text-right">3,600.00</td>
+                  </tr>
+                  <tr>
+                    <td colSpan={5} className="border border-slate-700 px-2 py-0.5 text-right">
+                      Add: SGST @ 9%
+                    </td>
+                    <td className="tabular-nums border border-slate-700 px-1.5 py-0.5 text-right">3,600.00</td>
+                  </tr>
+                  <tr className="bg-slate-100 font-extrabold">
+                    <td colSpan={5} className="border border-slate-700 px-2 py-1 text-right">
+                      TOTAL (INR)
+                    </td>
+                    <td className="tabular-nums border border-slate-700 px-1.5 py-1 text-right">47,200.00</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              {/* Amount in Words */}
+              <div className="border-x border-b border-slate-700 px-2 py-1 text-[9px]">
+                <span className="text-slate-500">Amount Chargeable (in words): </span>
+                <strong className="text-slate-900">INR Forty-Seven Thousand Two Hundred Only</strong>
+              </div>
+
+              {/* HSN/SAC Tax Summary */}
+              <div className="mt-2">
+                <p className="mb-1 text-[8.5px] font-bold text-slate-800">Tax Summary (HSN/SAC)</p>
+                <table className="w-full border-collapse border border-slate-700 text-[8.5px]">
+                  <thead>
+                    <tr className="bg-slate-100 font-bold">
+                      <th className="border border-slate-700 px-1.5 py-0.5 text-left">HSN/SAC</th>
+                      <th className="border border-slate-700 px-1.5 py-0.5 text-right">Taxable</th>
+                      <th className="border border-slate-700 px-1.5 py-0.5 text-right">CGST 9%</th>
+                      <th className="border border-slate-700 px-1.5 py-0.5 text-right">SGST 9%</th>
+                      <th className="border border-slate-700 px-1.5 py-0.5 text-right">Total Tax</th>
+                    </tr>
+                  </thead>
+                  <tbody className="tabular-nums">
+                    <tr>
+                      <td className="border border-slate-400 px-1.5 py-0.5">4412</td>
+                      <td className="border border-slate-400 px-1.5 py-0.5 text-right">25,000.00</td>
+                      <td className="border border-slate-400 px-1.5 py-0.5 text-right">2,250.00</td>
+                      <td className="border border-slate-400 px-1.5 py-0.5 text-right">2,250.00</td>
+                      <td className="border border-slate-400 px-1.5 py-0.5 text-right font-semibold">4,500.00</td>
+                    </tr>
+                    <tr>
+                      <td className="border border-slate-400 px-1.5 py-0.5">6907</td>
+                      <td className="border border-slate-400 px-1.5 py-0.5 text-right">15,000.00</td>
+                      <td className="border border-slate-400 px-1.5 py-0.5 text-right">1,350.00</td>
+                      <td className="border border-slate-400 px-1.5 py-0.5 text-right">1,350.00</td>
+                      <td className="border border-slate-400 px-1.5 py-0.5 text-right font-semibold">2,700.00</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Bank Details + Declaration + Authorised Signatory */}
+              <div className="mt-2 grid grid-cols-12 border border-slate-700 text-[8.5px]">
+                <div className="col-span-7 border-r border-slate-700 p-2 leading-snug">
+                  <p className="font-bold text-slate-900">Company&apos;s Bank Details</p>
+                  <p className="text-slate-600">
+                    {settings.bank_details || 'Add Bank Name, A/c No. & IFSC in Settings'}
+                  </p>
+                  <p className="mt-1.5 font-bold text-slate-900">Declaration</p>
+                  <p className="text-slate-600">
+                    We declare that this invoice shows the actual price of the goods described and
+                    that all particulars are true and correct.
+                  </p>
+                </div>
+                <div className="col-span-5 flex flex-col justify-between p-2 text-right">
+                  <p className="font-bold uppercase text-slate-900">for {businessName}</p>
+                  {signatureUrl && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={signatureUrl}
+                      alt="Sign"
+                      className="ml-auto my-1 h-8 object-contain"
+                    />
+                  )}
+                  <p className="text-slate-600">Authorised Signatory</p>
+                </div>
+              </div>
+
+              <div className="mt-3 inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">
+                <ShieldCheck className="h-3 w-3" />
+                Internal referral commissions always hidden from PDF
+              </div>
+            </div>
           )}
         </div>
       </div>

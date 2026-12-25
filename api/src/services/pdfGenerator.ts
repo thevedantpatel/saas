@@ -332,19 +332,520 @@ function drawA4TearLine(doc: PDFKit.PDFDocument): void {
   doc.restore();
 }
 
+function formatIndianMoney(n: number): string {
+  const num = Number(n) || 0;
+  return num.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function formatTallyDate(isoDate: string): string {
+  const m = String(isoDate || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return isoDate;
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const mo = months[Math.max(0, Math.min(11, Number(m[2]) - 1))];
+  return `${m[3]}-${mo}-${m[1]}`;
+}
+
+function numberToIndianWords(amount: number): string {
+  const whole = Math.round(Math.abs(amount));
+  if (whole === 0) return 'INR Zero Only';
+  const ones = [
+    '', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+    'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen',
+    'Seventeen', 'Eighteen', 'Nineteen',
+  ];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+  const twoDigits = (n: number): string => {
+    if (n < 20) return ones[n];
+    const t = Math.floor(n / 10);
+    const o = n % 10;
+    return `${tens[t]}${o ? `-${ones[o]}` : ''}`;
+  };
+  const threeDigits = (n: number): string => {
+    const h = Math.floor(n / 100);
+    const rem = n % 100;
+    return `${h ? `${ones[h]} Hundred${rem ? ' ' : ''}` : ''}${rem ? twoDigits(rem) : ''}`;
+  };
+
+  let n = whole;
+  const parts: string[] = [];
+  const crore = Math.floor(n / 10000000);
+  n %= 10000000;
+  const lakh = Math.floor(n / 100000);
+  n %= 100000;
+  const thousand = Math.floor(n / 1000);
+  n %= 1000;
+  const rest = n;
+
+  if (crore) parts.push(`${threeDigits(crore)} Crore`);
+  if (lakh) parts.push(`${twoDigits(lakh)} Lakh`);
+  if (thousand) parts.push(`${twoDigits(thousand)} Thousand`);
+  if (rest) parts.push(threeDigits(rest));
+
+  return `INR ${parts.join(' ')} Only`;
+}
+
+function renderTallyTaxInvoice(
+  doc: PDFKit.PDFDocument,
+  input: DocumentPdfInput,
+  cfg: Required<TemplateSettings>
+): void {
+  // Authentic Tally-Style A4 Portrait GST Tax Invoice (595.28 x 841.89 pt)
+  const marginX = 32;
+  const pageW = 595.28;
+  const boxW = pageW - marginX * 2; // 531.28 pt
+  const borderColor = '#334155';
+  const mutedBorder = '#94a3b8';
+  const textDark = '#0f172a';
+  const textMuted = '#334155';
+
+  // 1. Centered Tally Heading
+  doc
+    .fillColor(textDark)
+    .font('Helvetica-Bold')
+    .fontSize(13)
+    .text('TAX INVOICE', marginX, 24, { width: boxW, align: 'center', lineBreak: false });
+
+  // 2. Top 2-Column Seller + Invoice Meta Box
+  let y = 44;
+  const topH = 88;
+  const leftW = 290;
+  const rightW = boxW - leftW;
+
+  doc.lineWidth(0.75).strokeColor(borderColor);
+  doc.rect(marginX, y, boxW, topH).stroke();
+  doc.moveTo(marginX + leftW, y).lineTo(marginX + leftW, y + topH).stroke();
+
+  // Left: Seller
+  let sx = marginX + 8;
+  if (input.logoBuffer) {
+    try {
+      doc.image(input.logoBuffer, marginX + 7, y + 8, { fit: [44, 36] });
+      sx = marginX + 56;
+    } catch {
+      // Ignore corrupt logo
+    }
+  }
+  const sw = leftW - (sx - marginX) - 8;
+  const sellerStateCode = input.businessGstin?.match(/^(\d{2})/)?.[1] || '27';
+  doc
+    .fillColor(textDark)
+    .font('Helvetica-Bold')
+    .fontSize(10)
+    .text(input.businessName.toUpperCase(), sx, y + 8, { width: sw });
+  doc
+    .font('Helvetica')
+    .fontSize(8)
+    .fillColor(textMuted)
+    .text(cfg.shop_address || input.businessCity || 'Nagpur, Maharashtra', sx, doc.y + 2, {
+      width: sw,
+    });
+  if (input.businessGstin) {
+    doc.text(`GSTIN/UIN: ${input.businessGstin}`, sx, doc.y + 2, { width: sw });
+  }
+  doc.text(`State: Maharashtra (Code: ${sellerStateCode})`, sx, doc.y + 2, { width: sw });
+  if (cfg.shop_phone) {
+    doc.text(`Ph: ${cfg.shop_phone}`, sx, doc.y + 2, { width: sw });
+  }
+
+  // Right: Invoice Meta (2x2 clean grid like Tally)
+  const rx = marginX + leftW;
+  const midRightX = rx + rightW / 2;
+  const row1H = 44;
+  doc.moveTo(rx, y + row1H).lineTo(marginX + boxW, y + row1H).stroke();
+  doc.moveTo(midRightX, y).lineTo(midRightX, y + topH).stroke();
+
+  const drawMetaCell = (cx: number, cy: number, cw: number, label: string, val: string) => {
+    doc.fillColor(textMuted).font('Helvetica').fontSize(7.5).text(label, cx + 6, cy + 6, { width: cw - 12 });
+    doc.fillColor(textDark).font('Helvetica-Bold').fontSize(8.5).text(val, cx + 6, cy + 19, { width: cw - 12 });
+  };
+  drawMetaCell(rx, y, rightW / 2, 'Invoice No.', input.docNumber);
+  drawMetaCell(midRightX, y, rightW / 2, 'Dated', formatTallyDate(input.docDate));
+  drawMetaCell(rx, y + row1H, rightW / 2, 'E-Way Bill / Ref.', '—');
+  drawMetaCell(midRightX, y + row1H, rightW / 2, 'Terms of Payment', cfg.invoice_terms || 'Net 15 / Cash');
+
+  // 3. Buyer (Bill To) & Consignee (Ship To) 2-Column Box
+  y += topH;
+  const buyerH = 68;
+  doc.rect(marginX, y, boxW, buyerH).stroke();
+  doc.moveTo(marginX + leftW, y).lineTo(marginX + leftW, y + buyerH).stroke();
+
+  const buyerStateCode = input.partyGstin?.match(/^(\d{2})/)?.[1] || '27';
+  doc.fillColor(textMuted).font('Helvetica').fontSize(7.5).text('Buyer (Bill To)', marginX + 8, y + 6);
+  doc
+    .fillColor(textDark)
+    .font('Helvetica-Bold')
+    .fontSize(9)
+    .text(input.partyName.toUpperCase(), marginX + 8, y + 17, { width: leftW - 16 });
+  doc
+    .fillColor(textMuted)
+    .font('Helvetica')
+    .fontSize(8)
+    .text(input.partyAddress || 'Nagpur, Maharashtra', marginX + 8, doc.y + 2, { width: leftW - 16 });
+  doc.text(
+    `State: Maharashtra (Code: ${buyerStateCode})${input.partyPhone ? `  |  Ph: ${input.partyPhone}` : ''}`,
+    marginX + 8,
+    doc.y + 2,
+    { width: leftW - 16 }
+  );
+
+  doc.fillColor(textMuted).font('Helvetica').fontSize(7.5).text('Consignee (Ship To)', rx + 8, y + 6);
+  doc
+    .fillColor(textDark)
+    .font('Helvetica-Bold')
+    .fontSize(9)
+    .text(input.partyName.toUpperCase(), rx + 8, y + 17, { width: rightW - 16 });
+  doc
+    .fillColor(textMuted)
+    .font('Helvetica')
+    .fontSize(8)
+    .text(input.partyAddress || 'Same as Buyer Address', rx + 8, doc.y + 2, { width: rightW - 16 });
+  doc.text(`GSTIN/UIN: ${input.partyGstin || 'Unregistered'}`, rx + 8, doc.y + 2, { width: rightW - 16 });
+
+  // 4. Main Boxed Items Table
+  y += buyerH + 8;
+  const cols = [
+    { label: 'Sl.', w: 28, align: 'left' as const },
+    { label: 'Description of Goods', w: 233, align: 'left' as const },
+    { label: 'HSN/SAC', w: 62, align: 'center' as const },
+    { label: 'Qty', w: 58, align: 'right' as const },
+    { label: 'Rate', w: 70, align: 'right' as const },
+    { label: 'Amount', w: boxW - 451, align: 'right' as const },
+  ];
+
+  const drawCols = (rowY: number, h: number, strokeCol = borderColor) => {
+    doc.strokeColor(strokeCol).rect(marginX, rowY, boxW, h).stroke();
+    let cx = marginX;
+    for (let i = 0; i < cols.length - 1; i++) {
+      cx += cols[i].w;
+      doc.moveTo(cx, rowY).lineTo(cx, rowY + h).stroke();
+    }
+  };
+
+  // Header row
+  const headerH = 22;
+  doc.rect(marginX, y, boxW, headerH).fill('#f1f5f9');
+  drawCols(y, headerH);
+  let cx = marginX;
+  doc.fillColor(textDark).font('Helvetica-Bold').fontSize(8);
+  cols.forEach((col) => {
+    doc.text(col.label, cx + 5, y + 7, { width: col.w - 10, align: col.align, lineBreak: false });
+    cx += col.w;
+  });
+  y += headerH;
+
+  // Item rows (pad to min 5 rows for classic Tally visual balance)
+  const rowH = 20;
+  const totalRows = Math.max(5, input.items.length);
+  for (let i = 0; i < totalRows; i++) {
+    if (y + rowH > 590) {
+      doc.addPage({ size: 'A4', layout: 'portrait', margin: 0 });
+      y = 32;
+      doc.rect(marginX, y, boxW, headerH).fill('#f1f5f9');
+      drawCols(y, headerH);
+      let hcx = marginX;
+      doc.fillColor(textDark).font('Helvetica-Bold').fontSize(8);
+      cols.forEach((col) => {
+        doc.text(col.label, hcx + 5, y + 7, { width: col.w - 10, align: col.align, lineBreak: false });
+        hcx += col.w;
+      });
+      y += headerH;
+    }
+
+    drawCols(y, rowH, mutedBorder);
+    const item = input.items[i];
+    if (item) {
+      const hasRealShade =
+        Boolean(item.shadeCode) && item.shadeCode!.trim().toUpperCase() !== 'DEFAULT';
+      const shadePart = cfg.show_shade && hasRealShade ? ` [${item.shadeCode}]` : '';
+      const discPart = item.discountPct > 0 ? ` (${item.discountPct}% off)` : '';
+      const desc = `${item.itemName}${shadePart}${discPart}`;
+      const taxableAmt = Math.round(item.unitRate * item.qty * 100) / 100;
+
+      let rcx = marginX;
+      doc.fillColor(textDark).font('Helvetica').fontSize(8);
+      doc.text(`${i + 1}.`, rcx + 5, y + 6, { width: cols[0].w - 10, lineBreak: false });
+      rcx += cols[0].w;
+
+      doc.font('Helvetica-Bold').fontSize(8).text(desc, rcx + 5, y + 6, {
+        width: cols[1].w - 10,
+        height: rowH - 5,
+        ellipsis: true,
+      });
+      rcx += cols[1].w;
+
+      doc.font('Helvetica').fontSize(8).text(item.hsnCode || '—', rcx + 4, y + 6, {
+        width: cols[2].w - 8,
+        align: 'center',
+        lineBreak: false,
+      });
+      rcx += cols[2].w;
+
+      doc.text(`${item.qty} ${item.uom}`, rcx + 4, y + 6, {
+        width: cols[3].w - 8,
+        align: 'right',
+        lineBreak: false,
+      });
+      rcx += cols[3].w;
+
+      doc.text(formatIndianMoney(item.unitRate), rcx + 4, y + 6, {
+        width: cols[4].w - 8,
+        align: 'right',
+        lineBreak: false,
+      });
+      rcx += cols[4].w;
+
+      doc.font('Helvetica-Bold').text(formatIndianMoney(taxableAmt), rcx + 4, y + 6, {
+        width: cols[5].w - 8,
+        align: 'right',
+        lineBreak: false,
+      });
+    }
+    y += rowH;
+  }
+
+  // 5. Tally Totals Block (Subtotal, CGST/SGST or IGST, Round Off, TOTAL INR)
+  const rawTotal = input.totalAmount;
+  const roundedTotal = Math.round(rawTotal);
+  const roundOff = Math.round((roundedTotal - rawTotal) * 100) / 100;
+  const isInterstate = input.totalIgst > 0;
+
+  // Derive representative GST % label
+  const distinctRates = Array.from(new Set(input.items.map((it) => Number(it.gstRate) || 18)));
+  const rateLabel = distinctRates.length === 1 ? distinctRates[0] : null;
+
+  const summaryRows: Array<{ label: string; value: string; bold?: boolean; shaded?: boolean }> = [
+    { label: 'Subtotal (Taxable)', value: formatIndianMoney(input.subtotalTaxable) },
+  ];
+  if (isInterstate) {
+    summaryRows.push({
+      label: `Add: IGST${rateLabel !== null ? ` @ ${rateLabel}%` : ''}`,
+      value: formatIndianMoney(input.totalIgst),
+    });
+  } else {
+    summaryRows.push({
+      label: `Add: CGST${rateLabel !== null ? ` @ ${rateLabel / 2}%` : ''}`,
+      value: formatIndianMoney(input.totalCgst),
+    });
+    summaryRows.push({
+      label: `Add: SGST${rateLabel !== null ? ` @ ${rateLabel / 2}%` : ''}`,
+      value: formatIndianMoney(input.totalSgst),
+    });
+  }
+  summaryRows.push({
+    label: roundOff < 0 ? 'Less: Round Off' : 'Add: Round Off',
+    value: formatIndianMoney(Math.abs(roundOff)),
+  });
+  summaryRows.push({
+    label: 'TOTAL (INR)',
+    value: formatIndianMoney(roundedTotal),
+    bold: true,
+    shaded: true,
+  });
+
+  const labelColW = boxW - cols[5].w;
+  for (const sr of summaryRows) {
+    const sh = sr.bold ? 22 : 17;
+    if (sr.shaded) {
+      doc.rect(marginX, y, boxW, sh).fill('#f1f5f9');
+    }
+    doc.strokeColor(borderColor).rect(marginX, y, boxW, sh).stroke();
+    doc.moveTo(marginX + labelColW, y).lineTo(marginX + labelColW, y + sh).stroke();
+    doc
+      .fillColor(textDark)
+      .font(sr.bold ? 'Helvetica-Bold' : 'Helvetica')
+      .fontSize(sr.bold ? 9 : 8)
+      .text(sr.label, marginX + 8, y + (sr.bold ? 6 : 5), {
+        width: labelColW - 16,
+        align: 'right',
+        lineBreak: false,
+      });
+    doc
+      .font(sr.bold ? 'Helvetica-Bold' : 'Helvetica')
+      .fontSize(sr.bold ? 9.5 : 8)
+      .text(sr.value, marginX + labelColW + 4, y + (sr.bold ? 6 : 5), {
+        width: cols[5].w - 8,
+        align: 'right',
+        lineBreak: false,
+      });
+    y += sh;
+  }
+
+  // 6. Amount Chargeable (in words)
+  const wordsH = 26;
+  doc.strokeColor(borderColor).rect(marginX, y, boxW, wordsH).stroke();
+  doc
+    .fillColor(textMuted)
+    .font('Helvetica')
+    .fontSize(7.5)
+    .text('Amount Chargeable (in words):', marginX + 8, y + 4, { lineBreak: false });
+  doc
+    .fillColor(textDark)
+    .font('Helvetica-Bold')
+    .fontSize(8.5)
+    .text(numberToIndianWords(roundedTotal), marginX + 8, y + 14, { width: boxW - 16, lineBreak: false });
+  y += wordsH + 8;
+
+  // 7. Tax Summary (HSN/SAC) Boxed Table
+  const hsnMap = new Map<
+    string,
+    { hsn: string; gstRate: number; taxable: number; cgst: number; sgst: number; igst: number }
+  >();
+  for (const it of input.items) {
+    const code = (it.hsnCode || 'N/A').trim();
+    const rate = Number(it.gstRate) || 18;
+    const key = `${code}|${rate}`;
+    const taxable = Math.round(it.unitRate * it.qty * 100) / 100;
+    const taxAmt = Math.round(((taxable * rate) / 100) * 100) / 100;
+    const curr = hsnMap.get(key) || { hsn: code, gstRate: rate, taxable: 0, cgst: 0, sgst: 0, igst: 0 };
+    curr.taxable += taxable;
+    if (isInterstate) {
+      curr.igst += taxAmt;
+    } else {
+      curr.cgst += taxAmt / 2;
+      curr.sgst += taxAmt / 2;
+    }
+    hsnMap.set(key, curr);
+  }
+  const hsnRows = Array.from(hsnMap.values());
+
+  doc.fillColor(textDark).font('Helvetica-Bold').fontSize(8).text('Tax Summary (HSN/SAC)', marginX, y);
+  y += 12;
+
+  const hCols = isInterstate
+    ? [
+        { label: 'HSN/SAC', w: 110, align: 'left' as const },
+        { label: 'Taxable Value', w: 140, align: 'right' as const },
+        { label: 'IGST Rate', w: 80, align: 'right' as const },
+        { label: 'IGST Amt', w: 100, align: 'right' as const },
+        { label: 'Total Tax', w: boxW - 430, align: 'right' as const },
+      ]
+    : [
+        { label: 'HSN/SAC', w: 86, align: 'left' as const },
+        { label: 'Taxable Value', w: 115, align: 'right' as const },
+        { label: 'CGST', w: 110, align: 'right' as const },
+        { label: 'SGST', w: 110, align: 'right' as const },
+        { label: 'Total Tax', w: boxW - 421, align: 'right' as const },
+      ];
+
+  const drawHsnCols = (ry: number, rh: number) => {
+    doc.strokeColor(borderColor).rect(marginX, ry, boxW, rh).stroke();
+    let x = marginX;
+    for (let i = 0; i < hCols.length - 1; i++) {
+      x += hCols[i].w;
+      doc.moveTo(x, ry).lineTo(x, ry + rh).stroke();
+    }
+  };
+
+  doc.rect(marginX, y, boxW, 18).fill('#f1f5f9');
+  drawHsnCols(y, 18);
+  let hx = marginX;
+  doc.fillColor(textDark).font('Helvetica-Bold').fontSize(7.5);
+  hCols.forEach((c) => {
+    doc.text(c.label, hx + 5, y + 5, { width: c.w - 10, align: c.align, lineBreak: false });
+    hx += c.w;
+  });
+  y += 18;
+
+  for (const hr of hsnRows) {
+    drawHsnCols(y, 17);
+    let rx2 = marginX;
+    doc.fillColor(textDark).font('Helvetica').fontSize(7.5);
+    const totalTax = isInterstate ? hr.igst : hr.cgst + hr.sgst;
+    const vals = isInterstate
+      ? [hr.hsn, formatIndianMoney(hr.taxable), `${hr.gstRate}%`, formatIndianMoney(hr.igst), formatIndianMoney(totalTax)]
+      : [
+          hr.hsn,
+          formatIndianMoney(hr.taxable),
+          `${hr.gstRate / 2}% · ${formatIndianMoney(hr.cgst)}`,
+          `${hr.gstRate / 2}% · ${formatIndianMoney(hr.sgst)}`,
+          formatIndianMoney(totalTax),
+        ];
+    hCols.forEach((c, idx) => {
+      doc.text(vals[idx], rx2 + 5, y + 5, { width: c.w - 10, align: c.align, lineBreak: false });
+      rx2 += c.w;
+    });
+    y += 17;
+  }
+
+  // 8. Bottom 2-Column Bank Details + Declaration (Left) & Authorised Signatory (Right)
+  y = Math.max(y + 10, 680);
+  const footH = 112;
+  const footLeftW = 335;
+  doc.strokeColor(borderColor).rect(marginX, y, boxW, footH).stroke();
+  doc.moveTo(marginX + footLeftW, y).lineTo(marginX + footLeftW, y + footH).stroke();
+
+  doc.fillColor(textDark).font('Helvetica-Bold').fontSize(8).text("Company's Bank Details", marginX + 8, y + 7);
+  doc
+    .fillColor(textMuted)
+    .font('Helvetica')
+    .fontSize(7.5)
+    .text(cfg.bank_details || 'Add Bank Name, A/c No. & IFSC in Business Profile / Settings', marginX + 8, y + 19, {
+      width: footLeftW - 16,
+      height: 36,
+    });
+
+  doc.fillColor(textDark).font('Helvetica-Bold').fontSize(8).text('Declaration', marginX + 8, y + 60);
+  doc
+    .fillColor(textMuted)
+    .font('Helvetica')
+    .fontSize(7.5)
+    .text(
+      'We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.',
+      marginX + 8,
+      y + 72,
+      { width: footLeftW - 16 }
+    );
+
+  // Right: for BUSINESS NAME + Signature + Authorised Signatory
+  const sigX = marginX + footLeftW;
+  const sigW = boxW - footLeftW;
+  doc
+    .fillColor(textDark)
+    .font('Helvetica-Bold')
+    .fontSize(8.5)
+    .text(`for ${input.businessName.toUpperCase()}`, sigX + 8, y + 10, {
+      width: sigW - 16,
+      align: 'right',
+      lineBreak: false,
+    });
+  if (input.signatureBuffer) {
+    try {
+      doc.image(input.signatureBuffer, sigX + sigW - 120, y + 32, { fit: [110, 42] });
+    } catch {
+      // Ignore corrupt signature
+    }
+  }
+  doc
+    .fillColor(textMuted)
+    .font('Helvetica')
+    .fontSize(8)
+    .text('Authorised Signatory', sigX + 8, y + footH - 18, {
+      width: sigW - 16,
+      align: 'right',
+      lineBreak: false,
+    });
+}
+
 /**
  * Generates a branded binary PDF Buffer using PDFKit honoring each distributor's
  * custom logo, signature, shop address/phone, bank details, terms, and DC/Invoice column toggles.
  * Delivery Challans render as a 1-page A4 Portrait tear-sheet (Top: Customer/Delivery Copy,
  * Middle: Dashed Cut/Tear Line, Bottom: Office/Billing Copy) ready for any standard A4 printer.
+ * GST Tax Invoices render in classic Tally-style A4 boxed format with HSN/SAC tax summary & words.
  */
 export function generateDocumentPdfBuffer(input: DocumentPdfInput): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const cfg = { ...DEFAULT_TEMPLATE_SETTINGS, ...(input.templateSettings || {}) };
     const isChallan = input.docType === 'challan';
-    const doc = isChallan
-      ? new PDFDocument({ size: 'A4', layout: 'portrait', margin: 0 })
-      : new PDFDocument({ size: 'A4', margin: 40 });
+    const isInvoice = input.docType === 'invoice';
+    const doc =
+      isChallan || isInvoice
+        ? new PDFDocument({ size: 'A4', layout: 'portrait', margin: 0 })
+        : new PDFDocument({ size: 'A4', margin: 40 });
     const chunks: Buffer[] = [];
 
     doc.on('data', (chunk: Buffer) => chunks.push(chunk));
@@ -378,6 +879,12 @@ export function generateDocumentPdfBuffer(input: DocumentPdfInput): Promise<Buff
           c * chunkSize
         );
       }
+      doc.end();
+      return;
+    }
+
+    if (isInvoice) {
+      renderTallyTaxInvoice(doc, input, cfg);
       doc.end();
       return;
     }

@@ -331,3 +331,66 @@ settingsRouter.put('/profile', requireStaffAuth, async (req: AuthedRequest, res:
 
   res.json({ ok: true });
 });
+
+const commissionRuleSchema = z.object({
+  id: z.string().min(1),
+  scope_type: z.enum(['default', 'category', 'brand', 'item']),
+  category: z.string().nullable().optional(),
+  brand: z.string().nullable().optional(),
+  item_id: z.string().uuid().nullable().optional(),
+  commission_pct: z.number().min(0).max(100),
+});
+
+const partyCommissionsSchema = z.object({
+  party_id: z.string().uuid(),
+  rules: z.array(commissionRuleSchema).max(100),
+});
+
+// PUT /settings/party-commissions — Saves category/brand/SKU-wise hidden commission rules per party
+settingsRouter.put('/party-commissions', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  const parsed = partyCommissionsSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid commission rules payload', details: parsed.error.flatten() });
+    return;
+  }
+
+  const supabase = getSupabaseAdmin()!;
+  const { clientId } = req.staff!;
+  const { party_id, rules } = parsed.data;
+
+  const { data: current } = await supabase
+    .from('clients')
+    .select('template_settings')
+    .eq('id', clientId)
+    .maybeSingle();
+
+  const existingTpl = ((current?.template_settings as Record<string, unknown>) || {}) as Record<
+    string,
+    unknown
+  >;
+  const existingMap =
+    (existingTpl.party_commission_rules as Record<string, unknown> | undefined) || {};
+
+  const nextMap = {
+    ...existingMap,
+    [party_id]: rules,
+  };
+
+  const nextTpl = {
+    ...DEFAULT_TEMPLATE_SETTINGS,
+    ...existingTpl,
+    party_commission_rules: nextMap,
+  };
+
+  const { error } = await supabase
+    .from('clients')
+    .update({ template_settings: nextTpl })
+    .eq('id', clientId);
+
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
+  }
+
+  res.json({ ok: true, party_commission_rules: nextMap });
+});

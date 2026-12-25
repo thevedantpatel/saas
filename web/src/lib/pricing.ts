@@ -80,3 +80,59 @@ export function previewLinePricing(params: {
     lineTotal,
   };
 }
+
+export interface PartyCommissionRule {
+  id: string;
+  scope_type: 'default' | 'category' | 'brand' | 'item';
+  category?: string | null;
+  brand?: string | null;
+  item_id?: string | null;
+  commission_pct: number;
+}
+
+export type PartyCommissionRuleMap = Record<string, PartyCommissionRule[]>;
+
+export function getPartyCommissionRulesMap(
+  templateSettings?: Record<string, unknown> | null
+): PartyCommissionRuleMap {
+  const raw = (templateSettings as { party_commission_rules?: unknown } | null | undefined)
+    ?.party_commission_rules;
+  if (!raw || typeof raw !== 'object') return {};
+  return raw as PartyCommissionRuleMap;
+}
+
+/**
+ * Resolves hidden off-bill commission % for a line item using exact priority:
+ * 1. SKU (item) rule -> 2. Brand rule -> 3. Category rule -> 4. Party Default rule -> 5. Fallback %
+ */
+export function resolveLineCommissionPct(params: {
+  item_id: string;
+  brand?: string | null;
+  category: string;
+  party_commission_rules: PartyCommissionRule[];
+  fallback_pct?: number;
+}): { pct: number; source: string } {
+  const rules = params.party_commission_rules || [];
+  const itemRule = rules.find((r) => r.scope_type === 'item' && r.item_id === params.item_id);
+  if (itemRule) return { pct: round2(Number(itemRule.commission_pct) || 0), source: 'SKU Rule' };
+
+  const brandRule = params.brand
+    ? rules.find(
+        (r) => r.scope_type === 'brand' && r.brand?.toLowerCase() === params.brand?.toLowerCase()
+      )
+    : undefined;
+  if (brandRule) return { pct: round2(Number(brandRule.commission_pct) || 0), source: 'Brand Rule' };
+
+  const catRule = rules.find(
+    (r) =>
+      r.scope_type === 'category' &&
+      r.category?.toLowerCase() === params.category.toLowerCase()
+  );
+  if (catRule) return { pct: round2(Number(catRule.commission_pct) || 0), source: 'Category Rule' };
+
+  const defRule = rules.find((r) => r.scope_type === 'default');
+  if (defRule) return { pct: round2(Number(defRule.commission_pct) || 0), source: 'Party Default' };
+
+  const fb = Number(params.fallback_pct) || 0;
+  return { pct: round2(fb), source: fb > 0 ? 'Quick Commission' : 'None' };
+}

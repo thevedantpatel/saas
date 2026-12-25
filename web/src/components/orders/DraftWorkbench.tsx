@@ -13,7 +13,11 @@ import {
 } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { getSupabaseBrowser } from '@/lib/supabase';
-import { previewLinePricing } from '@/lib/pricing';
+import {
+  getPartyCommissionRulesMap,
+  previewLinePricing,
+  resolveLineCommissionPct,
+} from '@/lib/pricing';
 import { formatINR, getInitials } from '@/lib/format';
 import { ClientItem, ClientRecord, Party, PartyPricingRule, WhatsAppDraft } from '@/lib/types';
 import { MaterialSwatch } from '@/components/ui/MaterialSwatch';
@@ -147,19 +151,40 @@ export function DraftWorkbench({
     });
   }, [activeDraft, items, skuOverrides, qtyOverrides, batchOverrides, selectedParty, partyRules]);
 
+  const selectedCommRules = useMemo(() => {
+    if (!selectedParty) return [];
+    const map = getPartyCommissionRulesMap(
+      client.template_settings as Record<string, unknown> | null | undefined
+    );
+    return map[selectedParty.id] || [];
+  }, [selectedParty, client.template_settings]);
+
   const totals = useMemo(() => {
     let taxable = 0;
     let gst = 0;
     let grand = 0;
+    let totalCommAmt = 0;
+    const fallbackCommPct = selectedParty ? partyCommissionMap[selectedParty.id] || 0 : 0;
+
     for (const row of parsedItems) {
       if (row.calc) {
         taxable += row.calc.taxable;
         gst += row.calc.tax;
         grand += row.calc.lineTotal;
+        if (row.sku) {
+          const lineComm = resolveLineCommissionPct({
+            item_id: row.sku.id,
+            brand: row.sku.brand,
+            category: row.sku.category,
+            party_commission_rules: selectedCommRules,
+            fallback_pct: fallbackCommPct,
+          });
+          totalCommAmt += (row.calc.taxable * lineComm.pct) / 100;
+        }
       }
     }
-    const commPct = selectedParty ? partyCommissionMap[selectedParty.id] || 0 : 0;
-    const commAmt = Math.round(((taxable * commPct) / 100) * 100) / 100;
+    const commAmt = Math.round(totalCommAmt * 100) / 100;
+    const commPct = taxable > 0 ? Math.round((commAmt / taxable) * 10000) / 100 : 0;
     return {
       taxable: Math.round(taxable * 100) / 100,
       gst: Math.round(gst * 100) / 100,
@@ -167,7 +192,7 @@ export function DraftWorkbench({
       commPct,
       commAmt,
     };
-  }, [parsedItems, selectedParty, partyCommissionMap]);
+  }, [parsedItems, selectedParty, partyCommissionMap, selectedCommRules]);
 
   if (drafts.length === 0) {
     return (

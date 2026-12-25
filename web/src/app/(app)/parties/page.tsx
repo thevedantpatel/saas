@@ -12,14 +12,17 @@ import {
   MapPin,
   FileText,
   ExternalLink,
+  Percent,
 } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
 import { readFastCache, writeFastCache } from '@/lib/fastCache';
 import { useStaff } from '@/components/AuthGate';
 import { useToast } from '@/components/ui/ToastContext';
-import { Party } from '@/lib/types';
+import { ClientItem, Party } from '@/lib/types';
 import { formatINR, getInitials } from '@/lib/format';
+import { getPartyCommissionRulesMap } from '@/lib/pricing';
+import { PartyRatesModal } from '@/components/modals/PartyRatesModal';
 
 type PartyRole = Party['party_type'];
 type RoleFilter = 'all' | PartyRole;
@@ -41,11 +44,15 @@ const ROLE_OPTIONS: Array<{ value: PartyRole; label: string }> = [
 ];
 
 export default function PartiesPage() {
-  const { staff, pricingEnabled } = useStaff();
+  const { staff, client, pricingEnabled } = useStaff();
   const { showToast } = useToast();
 
   const cached = readFastCache<Party[]>(`parties:${staff.client_id}`);
   const [parties, setParties] = useState<Party[]>(() => cached || []);
+  const [items, setItems] = useState<ClientItem[]>(
+    () => readFastCache<ClientItem[]>(`items:${staff.client_id}`) || []
+  );
+  const [discountRuleCounts, setDiscountRuleCounts] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(() => !cached);
   const [query, setQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
@@ -65,6 +72,9 @@ export default function PartiesPage() {
   // Delete confirmation state
   const [confirmDelete, setConfirmDelete] = useState<Party | null>(null);
 
+  // Category / Brand / SKU-wise Rates & Commissions modal state
+  const [ratesParty, setRatesParty] = useState<Party | null>(null);
+
   // Party Order History drawer state
   const [historyParty, setHistoryParty] = useState<Party | null>(null);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -81,22 +91,52 @@ export default function PartiesPage() {
     }>
   >([]);
 
+  const commRulesMap = useMemo(
+    () =>
+      getPartyCommissionRulesMap(
+        client.template_settings as Record<string, unknown> | null | undefined
+      ),
+    [client.template_settings]
+  );
+
   const loadParties = useCallback(async () => {
     const supabase = getSupabaseBrowser();
     if (!supabase) return;
-    const { data, error } = await supabase
-      .from('parties')
-      .select('*')
-      .eq('client_id', staff.client_id)
-      .eq('is_active', true)
-      .order('created_at', { ascending: false });
+    const [partyRes, itemsRes, rulesRes] = await Promise.all([
+      supabase
+        .from('parties')
+        .select('*')
+        .eq('client_id', staff.client_id)
+        .eq('is_active', true)
+        .order('created_at', { ascending: false }),
+      supabase
+        .from('client_items')
+        .select('*')
+        .eq('client_id', staff.client_id)
+        .eq('is_active', true)
+        .order('item_name'),
+      supabase
+        .from('party_pricing_rules')
+        .select('party_id')
+        .eq('client_id', staff.client_id),
+    ]);
 
-    if (error) {
-      showToast(error.message || 'Could not load parties', 'error');
+    if (partyRes.error) {
+      showToast(partyRes.error.message || 'Could not load parties', 'error');
     }
-    const next = (data || []) as Party[];
+    const next = (partyRes.data || []) as Party[];
     setParties(next);
     writeFastCache(`parties:${staff.client_id}`, next);
+
+    if (itemsRes.data) {
+      setItems(itemsRes.data as unknown as ClientItem[]);
+    }
+
+    const countsMap: Record<string, number> = {};
+    for (const r of (rulesRes.data || []) as Array<{ party_id: string }>) {
+      countsMap[r.party_id] = (countsMap[r.party_id] || 0) + 1;
+    }
+    setDiscountRuleCounts(countsMap);
     setLoading(false);
   }, [staff.client_id, showToast]);
 
@@ -108,12 +148,13 @@ export default function PartiesPage() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (confirmDelete) setConfirmDelete(null);
+      else if (ratesParty) setRatesParty(null);
       else if (historyParty) setHistoryParty(null);
       else if (modalOpen) setModalOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [modalOpen, confirmDelete, historyParty]);
+  }, [modalOpen, confirmDelete, historyParty, ratesParty]);
 
   const openPartyHistory = async (p: Party) => {
     setHistoryParty(p);
@@ -400,6 +441,16 @@ export default function PartiesPage() {
                             {p.default_discount_pct}% disc
                           </span>
                         )}
+                        {(() => {
+                          const totalRules =
+                            (discountRuleCounts[p.id] || 0) + (commRulesMap[p.id]?.length || 0);
+                          if (totalRules === 0) return null;
+                          return (
+                            <span className="tabular-nums rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">
+                              {totalRules} {totalRules === 1 ? 'rate rule' : 'rate rules'}
+                            </span>
+                          );
+                        })()}
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-slate-500">
                         {p.phone && (
@@ -424,6 +475,14 @@ export default function PartiesPage() {
                   </div>
 
                   <div className="flex shrink-0 items-center justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setRatesParty(p)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+                    >
+                      <Percent className="h-3.5 w-3.5" />
+                      Rates
+                    </button>
                     <button
                       type="button"
                       onClick={() => openPartyHistory(p)}
@@ -753,6 +812,14 @@ export default function PartiesPage() {
           </div>
         </div>
       )}
+
+      {/* Category / Brand / SKU-wise Discounts & Hidden Commissions Modal */}
+      <PartyRatesModal
+        party={ratesParty}
+        items={items}
+        onClose={() => setRatesParty(null)}
+        onUpdated={() => void loadParties()}
+      />
     </div>
   );
 }

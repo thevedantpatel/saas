@@ -16,7 +16,11 @@ import {
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
 import { readFastCache, writeFastCache } from '@/lib/fastCache';
-import { previewLinePricing } from '@/lib/pricing';
+import {
+  getPartyCommissionRulesMap,
+  previewLinePricing,
+  resolveLineCommissionPct,
+} from '@/lib/pricing';
 import { formatINR } from '@/lib/format';
 import { useStaff } from '@/components/AuthGate';
 import { useToast } from '@/components/ui/ToastContext';
@@ -152,11 +156,21 @@ export default function NewOrderPage() {
     return [...inCart, ...others.slice(0, 5)];
   }, [filteredItems, cart, searchQuery, showAllItems]);
 
+  const selectedCommRules = useMemo(() => {
+    if (!selectedParty) return [];
+    const map = getPartyCommissionRulesMap(
+      client.template_settings as Record<string, unknown> | null | undefined
+    );
+    return map[selectedParty.id] || [];
+  }, [selectedParty, client.template_settings]);
+
   const cartSummary = useMemo(() => {
     const entries = Object.entries(cart).filter(([, qty]) => qty > 0);
     let grandTotal = 0;
     let totalTaxable = 0;
     let totalUnits = 0;
+    let totalCommAmount = 0;
+    const fallbackCommPct = selectedParty ? partyCommissions[selectedParty.id] || 0 : 0;
 
     for (const [itemId, qty] of entries) {
       const sku = items.find((i) => i.id === itemId);
@@ -176,10 +190,20 @@ export default function NewOrderPage() {
       grandTotal += calc.lineTotal;
       totalTaxable += calc.taxable;
       totalUnits += qty;
+
+      const lineComm = resolveLineCommissionPct({
+        item_id: sku.id,
+        brand: sku.brand,
+        category: sku.category,
+        party_commission_rules: selectedCommRules,
+        fallback_pct: fallbackCommPct,
+      });
+      totalCommAmount += (calc.taxable * lineComm.pct) / 100;
     }
 
-    const commPct = selectedParty ? partyCommissions[selectedParty.id] || 0 : 0;
-    const commAmount = Math.round(((totalTaxable * commPct) / 100) * 100) / 100;
+    const commAmount = Math.round(totalCommAmount * 100) / 100;
+    const commPct =
+      totalTaxable > 0 ? Math.round((commAmount / totalTaxable) * 10000) / 100 : 0;
 
     return {
       lineCount: entries.length,
@@ -188,7 +212,7 @@ export default function NewOrderPage() {
       commPct,
       commAmount,
     };
-  }, [cart, items, selectedParty, rules, partyCommissions]);
+  }, [cart, items, selectedParty, rules, partyCommissions, selectedCommRules]);
 
   const updateCart = (itemId: string, delta: number) => {
     setCart((prev) => {

@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Search, FileUp, Plus, X, Lock, Trash2, Pencil } from 'lucide-react';
+import { Search, FileUp, Camera, Plus, X, Lock, Trash2, Pencil } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
 import { readFastCache, writeFastCache } from '@/lib/fastCache';
@@ -21,6 +21,46 @@ interface ParsedBillItem {
   gst_rate: number;
   qty: number;
   base_uom: string;
+  mrp?: number | null;
+}
+
+/**
+ * Downscales large phone camera photos in-browser (max 1600px, JPEG 0.82)
+ * so 8–12 MB iPhone/Android shots upload in <300ms over 4G. PDFs pass through untouched.
+ */
+async function compressImageIfNeeded(file: File): Promise<File> {
+  if (!file.type.startsWith('image/')) return file;
+  try {
+    const imgUrl = URL.createObjectURL(file);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = imgUrl;
+    });
+    URL.revokeObjectURL(imgUrl);
+
+    const maxDim = 1600;
+    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+    const width = Math.max(1, Math.round(img.width * scale));
+    const height = Math.max(1, Math.round(img.height * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return file;
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.82)
+    );
+    if (!blob) return file;
+    const baseName = file.name.replace(/\.[^.]+$/, '') || 'bill-photo';
+    return new File([blob], `${baseName}.jpg`, { type: 'image/jpeg' });
+  } catch {
+    return file;
+  }
 }
 
 function StockPageContent() {
@@ -212,7 +252,10 @@ function StockPageContent() {
     setScanning(true);
     try {
       const fd = new FormData();
-      if (billFile) fd.append('file', billFile);
+      if (billFile) {
+        const prepared = await compressImageIfNeeded(billFile);
+        fd.append('file', prepared);
+      }
       if (billText.trim()) fd.append('raw_text', billText.trim());
       const res = await apiFetch<{
         ok: boolean;
@@ -221,7 +264,7 @@ function StockPageContent() {
       setSupplierName(res.parsed.supplier_name || '');
       setScannedItems(res.parsed.items || []);
       if (!res.parsed.items?.length) {
-        showToast('No items extracted — check PDF text or Groq API key', 'warning');
+        showToast('No items extracted — try a clearer photo or PDF', 'warning');
       }
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Scan failed', 'error');
@@ -234,7 +277,12 @@ function StockPageContent() {
     const supabase = getSupabaseBrowser();
     if (!supabase || scannedItems.length === 0) return;
 
+    let missingAnyMrp = false;
     for (const row of scannedItems) {
+      const resolvedMrp =
+        pricingEnabled && typeof row.mrp === 'number' && row.mrp > 0 ? row.mrp : null;
+      if (pricingEnabled && resolvedMrp === null) missingAnyMrp = true;
+
       const { data: created } = await supabase
         .from('client_items')
         .insert({
@@ -244,7 +292,7 @@ function StockPageContent() {
           category: row.category || 'plywood',
           hsn_code: row.hsn_code || null,
           gst_rate: row.gst_rate || 18,
-          mrp: null,
+          mrp: resolvedMrp,
           base_uom: row.base_uom || 'unit',
           track_batch_shade: row.category === 'tiles' || row.category === 'laminates',
         })
@@ -258,7 +306,7 @@ function StockPageContent() {
             item_id: created.id,
             batch_shade_code: 'DEFAULT',
             qty: row.qty,
-            note: `Purchase Bill PDF (${supplierName || 'Supplier'})`,
+            note: `Purchase Bill (${supplierName || 'Supplier'})`,
           }),
         });
       }
@@ -268,8 +316,13 @@ function StockPageContent() {
     setBillFile(null);
     setBillText('');
     setPdfModalOpen(false);
-    setFilter('missing_mrp');
-    showToast('Imported! Fill MRPs inline below (press Enter to jump)', 'warning');
+    if (pricingEnabled && missingAnyMrp) {
+      setFilter('missing_mrp');
+      showToast('Imported! Fill any missing MRPs inline below', 'warning');
+    } else {
+      setFilter('all');
+      showToast(`Imported ${scannedItems.length} items into stock`, 'success');
+    }
     await loadData();
   };
 
@@ -323,8 +376,8 @@ function StockPageContent() {
             onClick={() => setPdfModalOpen(true)}
             className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
           >
-            <FileUp className="h-3.5 w-3.5 text-indigo-600" />
-            Scan Bill PDF
+            <Camera className="h-3.5 w-3.5 text-indigo-600" />
+            Scan Bill
           </button>
           <button
             type="button"
@@ -364,7 +417,7 @@ function StockPageContent() {
       <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
         {filteredItems.length === 0 ? (
           <div className="p-10 text-center text-xs text-slate-500">
-            No SKUs match this filter. Tap <strong>+ Add SKU</strong> or <strong>Scan Bill PDF</strong>.
+            No SKUs match this filter. Tap <strong>+ Add SKU</strong> or <strong>Scan Bill</strong>.
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
@@ -666,7 +719,7 @@ function StockPageContent() {
         </div>
       )}
 
-      {/* Purchase Bill PDF Scanner Modal */}
+      {/* Purchase Bill Scanner Modal (PDF or Camera Photo — never stored) */}
       {pdfModalOpen && (
         <div
           className="fixed inset-0 z-50 !mt-0 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
@@ -678,9 +731,9 @@ function StockPageContent() {
           >
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <h3 className="text-base font-bold text-slate-900">Purchase Bill PDF Scanner</h3>
+                <h3 className="text-base font-bold text-slate-900">Scan Purchase Bill</h3>
                 <p className="text-xs text-slate-500">
-                  Extracts items, HSN &amp; qty only — strictly ignores purchase prices.
+                  Take a photo on phone or upload a PDF/image. Extracted in memory &amp; never saved.
                 </p>
               </div>
               <button
@@ -693,26 +746,72 @@ function StockPageContent() {
             </div>
 
             <form onSubmit={handleScanBill} className="space-y-3">
-              <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 px-4 py-5 text-center transition hover:border-indigo-400 hover:bg-indigo-50/40">
-                <FileUp className="mb-1.5 h-5 w-5 text-indigo-600" />
-                <span className="text-xs font-semibold text-slate-800">
-                  {billFile ? billFile.name : 'Click to upload supplier PDF bill'}
-                </span>
-                <span className="mt-0.5 text-[10px] text-slate-400">
-                  PDF only • prices are stripped automatically
-                </span>
-                <input
-                  type="file"
-                  accept="application/pdf"
-                  className="hidden"
-                  onChange={(e) => setBillFile(e.target.files?.[0] || null)}
-                />
-              </label>
+              <div className="grid grid-cols-2 gap-2.5">
+                <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-indigo-300 bg-indigo-50/50 px-3 py-5 text-center transition hover:border-indigo-500 hover:bg-indigo-50">
+                  <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
+                    <Camera className="h-5 w-5" />
+                  </div>
+                  <span className="text-xs font-bold text-slate-900">Take Photo</span>
+                  <span className="mt-0.5 text-[10px] text-slate-500">
+                    Open phone camera
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null;
+                      if (f) setBillFile(f);
+                    }}
+                  />
+                </label>
+
+                <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 px-3 py-5 text-center transition hover:border-indigo-400 hover:bg-indigo-50/40">
+                  <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-white text-indigo-600 shadow-sm ring-1 ring-slate-200">
+                    <FileUp className="h-5 w-5" />
+                  </div>
+                  <span className="text-xs font-bold text-slate-900">Upload PDF / Photo</span>
+                  <span className="mt-0.5 text-[10px] text-slate-500">
+                    PDF, JPG or PNG file
+                  </span>
+                  <input
+                    type="file"
+                    accept="application/pdf,image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null;
+                      if (f) setBillFile(f);
+                    }}
+                  />
+                </label>
+              </div>
+
+              {billFile && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs">
+                  <span className="truncate font-semibold text-emerald-900">
+                    Selected: {billFile.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setBillFile(null)}
+                    className="shrink-0 rounded-lg p-1 text-emerald-700 hover:bg-emerald-100"
+                    title="Remove file"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
+              <p className="text-[11px] text-slate-400">
+                Privacy: Photo/PDF is read in memory to extract SKUs{pricingEnabled ? ' & prices' : ''} and immediately discarded — never stored in the database.
+              </p>
+
               <textarea
-                rows={3}
+                rows={2}
                 value={billText}
                 onChange={(e) => setBillText(e.target.value)}
-                placeholder="Or paste purchase bill text here to test..."
+                placeholder="Or paste purchase bill text here..."
                 className="w-full rounded-xl border border-slate-200 p-3 text-xs focus:border-indigo-500 focus:outline-none"
               />
               <button
@@ -720,18 +819,28 @@ function StockPageContent() {
                 disabled={scanning || (!billFile && !billText.trim())}
                 className="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 py-2.5 text-xs font-bold text-white disabled:opacity-40"
               >
-                {scanning ? 'Scanning with AI...' : 'Scan Purchase Bill'}
+                {scanning ? 'Reading Bill with AI...' : 'Extract SKUs from Bill'}
               </button>
             </form>
 
             {scannedItems.length > 0 && (
               <div className="mt-4 space-y-2 border-t border-slate-100 pt-3">
                 <p className="text-xs font-bold text-emerald-700">
-                  Extracted {scannedItems.length} items from {supplierName || 'Supplier'} (Zero prices):
+                  Extracted {scannedItems.length} items from {supplierName || 'Supplier'}:
                 </p>
                 {scannedItems.map((row, idx) => (
-                  <div key={idx} className="rounded-xl bg-slate-50 px-3 py-2 text-xs">
-                    <strong>{row.brand}</strong> {row.item_name} — {row.qty} {row.base_uom}
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <strong>{row.brand}</strong> {row.item_name} — {row.qty} {row.base_uom}
+                    </div>
+                    {pricingEnabled && typeof row.mrp === 'number' && row.mrp > 0 && (
+                      <span className="tabular-nums shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700">
+                        {formatINR(row.mrp)}
+                      </span>
+                    )}
                   </div>
                 ))}
                 <button
@@ -739,7 +848,7 @@ function StockPageContent() {
                   onClick={handleImportScanned}
                   className="w-full rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white hover:bg-emerald-700"
                 >
-                  Import &amp; Open Missing MRP Grid
+                  Import {scannedItems.length} Items into Stock
                 </button>
               </div>
             )}

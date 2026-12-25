@@ -20,6 +20,7 @@ export interface ParsedPurchaseBillItem {
   gst_rate: number;
   qty: number;
   base_uom: string;
+  mrp?: number | null;
 }
 
 export interface ParsedPurchaseBill {
@@ -206,14 +207,14 @@ export async function parseWhatsAppOrder(
 }
 
 /**
- * 2. parsePurchaseBillPDF(pdfText) -- STRICTLY IGNORES PURCHASE PRICES.
+ * 2. parsePurchaseBillPDF(pdfText) -- Extracts SKUs, quantities, HSN/GST & optional MRP/rate.
  */
 export async function parsePurchaseBillPDF(pdfText: string): Promise<ParsedPurchaseBill> {
   const systemPrompt = [
-    'You extract supplier purchase bill line items for an interior distributor.',
-    'STRICT RULE: Completely IGNORE all purchase prices, rates, discounts, and totals. Never return any price fields.',
+    'You extract supplier purchase bill line items for an interior building-materials distributor.',
+    'Extract item_name, brand, category, hsn_code, gst_rate, qty, base_uom, and optional mrp (unit price/MRP if printed, otherwise null).',
     'Return ONLY JSON matching:',
-    '{"supplier_name": string, "items": [{"brand": string, "item_name": string, "category": "tiles"|"plywood"|"doors"|"laminates"|"glue"|"tapes", "hsn_code": string, "gst_rate": number, "qty": number, "base_uom": string}]}',
+    '{"supplier_name": string, "items": [{"brand": string, "item_name": string, "category": "tiles"|"plywood"|"doors"|"laminates"|"panels"|"glue"|"tapes", "hsn_code": string, "gst_rate": number, "qty": number, "base_uom": string, "mrp": number|null}]}',
   ].join('\n');
 
   const rawJson = pdfText.trim() ? await callJsonLLM(systemPrompt, pdfText.slice(0, 12000)) : null;
@@ -232,12 +233,132 @@ export async function parsePurchaseBillPDF(pdfText: string): Promise<ParsedPurch
             gst_rate: Number(it.gst_rate) || 18,
             qty: Number(it.qty) > 0 ? Number(it.qty) : 1,
             base_uom: String(it.base_uom || 'unit'),
+            mrp: typeof it.mrp === 'number' && it.mrp > 0 ? it.mrp : null,
           })),
         };
       }
     } catch {
       // Fallback below
     }
+  }
+
+  return { supplier_name: '', items: [] };
+}
+
+let cachedGroqVisionModel: string | null = null;
+
+async function resolveGroqVisionModel(apiKey: string): Promise<string> {
+  if (process.env.GROQ_VISION_MODEL) return process.env.GROQ_VISION_MODEL;
+  if (cachedGroqVisionModel) return cachedGroqVisionModel;
+
+  try {
+    const res = await fetch('https://api.groq.com/openai/v1/models', {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+    if (res.ok) {
+      const json = (await res.json()) as { data?: Array<{ id: string }> };
+      const ids = (json.data || []).map((m) => m.id);
+      const preferred = [
+        'meta-llama/llama-4-scout-17b-16e-instruct',
+        'meta-llama/llama-4-maverick-17b-128e-instruct',
+      ];
+      for (const p of preferred) {
+        if (ids.includes(p)) {
+          cachedGroqVisionModel = p;
+          return p;
+        }
+      }
+      const anyVision = ids.find((id) => /(llama-4|vision)/i.test(id));
+      if (anyVision) {
+        cachedGroqVisionModel = anyVision;
+        return anyVision;
+      }
+    }
+  } catch {
+    // Fall through to default
+  }
+  return 'meta-llama/llama-4-scout-17b-16e-instruct';
+}
+
+/**
+ * 3. parsePurchaseBillImage(imageBuffer, mimeType)
+ * Reads a snapped photo or uploaded image of a supplier bill strictly in memory
+ * using Groq Vision, returns structured SKUs + optional prices, and discards the image.
+ */
+export async function parsePurchaseBillImage(
+  imageBuffer: Buffer,
+  mimeType: string
+): Promise<ParsedPurchaseBill> {
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) {
+    throw new Error('GROQ_API_KEY is required for photo bill scanning');
+  }
+
+  const model = await resolveGroqVisionModel(apiKey);
+  const safeMime = mimeType.startsWith('image/') ? mimeType : 'image/jpeg';
+  const dataUrl = `data:${safeMime};base64,${imageBuffer.toString('base64')}`;
+
+  const prompt = [
+    'You are reading a photo of an Indian interior/building-materials supplier bill (plywood, laminates, tiles, doors, panels, glue, tapes).',
+    'Extract the supplier_name and every line item with: brand, item_name, category ("tiles"|"plywood"|"doors"|"laminates"|"panels"|"glue"|"tapes"), hsn_code, gst_rate, qty, base_uom (sheet/box/pcs/roll/bucket/unit), and mrp (unit price or MRP number if visible, else null).',
+    'Return ONLY valid JSON matching:',
+    '{"supplier_name": string, "items": [{"brand": string, "item_name": string, "category": string, "hsn_code": string, "gst_rate": number, "qty": number, "base_uom": string, "mrp": number|null}]}',
+  ].join('\n');
+
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model,
+      temperature: 0.1,
+      response_format: { type: 'json_object' },
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt },
+            { type: 'image_url', image_url: { url: dataUrl } },
+          ],
+        },
+      ],
+    }),
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Vision scan failed (${res.status}): ${errText.slice(0, 140)}`);
+  }
+
+  const json = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  const content = json.choices?.[0]?.message?.content;
+  if (!content) return { supplier_name: '', items: [] };
+
+  try {
+    const parsed = JSON.parse(content) as ParsedPurchaseBill;
+    if (Array.isArray(parsed.items)) {
+      return {
+        supplier_name: String(parsed.supplier_name || ''),
+        items: parsed.items
+          .filter((it) => it && String(it.item_name || '').trim().length > 0)
+          .map((it) => ({
+            brand: String(it.brand || ''),
+            item_name: String(it.item_name || '').trim(),
+            category: String(it.category || 'plywood').toLowerCase(),
+            hsn_code: String(it.hsn_code || ''),
+            gst_rate: Number(it.gst_rate) || 18,
+            qty: Number(it.qty) > 0 ? Number(it.qty) : 1,
+            base_uom: String(it.base_uom || 'unit'),
+            mrp: typeof it.mrp === 'number' && it.mrp > 0 ? it.mrp : null,
+          })),
+      };
+    }
+  } catch {
+    // Ignore malformed JSON
   }
 
   return { supplier_name: '', items: [] };

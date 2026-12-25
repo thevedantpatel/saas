@@ -4,7 +4,7 @@ import pdfParse from 'pdf-parse';
 import { z } from 'zod';
 import { AuthedRequest, requireStaffAuth } from '../middleware/auth';
 import { getSupabaseAdmin } from '../lib/supabase';
-import { parsePurchaseBillPDF } from '../services/aiParser';
+import { parsePurchaseBillImage, parsePurchaseBillPDF } from '../services/aiParser';
 
 export const stockRouter = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -93,7 +93,7 @@ stockRouter.post('/in', requireStaffAuth, async (req: AuthedRequest, res: Respon
   res.json({ ok: true, batch_id: batchId, balance_after: newBalance });
 });
 
-// POST /stock/parse-bill — Parses uploaded Purchase Bill PDF (strictly ignores purchase prices)
+// POST /stock/parse-bill — Parses uploaded Purchase Bill PDF or Photo strictly in memory (never saved to DB/Storage)
 stockRouter.post(
   '/parse-bill',
   requireStaffAuth,
@@ -103,12 +103,24 @@ stockRouter.post(
       let rawText = typeof req.body?.raw_text === 'string' ? req.body.raw_text : '';
 
       if (req.file?.buffer) {
+        const mime = (req.file.mimetype || '').toLowerCase();
+        const isImage =
+          mime.startsWith('image/') ||
+          /\.(jpg|jpeg|png|webp|heic|heif)$/i.test(req.file.originalname || '');
+
+        if (isImage) {
+          const parsed = await parsePurchaseBillImage(req.file.buffer, mime || 'image/jpeg');
+          // Buffer goes out of scope immediately — never persisted anywhere
+          res.json({ ok: true, parsed });
+          return;
+        }
+
         const pdfData = await pdfParse(req.file.buffer);
         rawText = pdfData.text || rawText;
       }
 
       if (!rawText.trim()) {
-        res.status(400).json({ error: 'Upload a readable PDF file or paste bill text' });
+        res.status(400).json({ error: 'Upload a bill photo/PDF or paste bill text' });
         return;
       }
 
@@ -116,7 +128,7 @@ stockRouter.post(
       res.json({ ok: true, parsed });
     } catch (err) {
       res.status(500).json({
-        error: err instanceof Error ? err.message : 'Failed to parse purchase bill PDF',
+        error: err instanceof Error ? err.message : 'Failed to scan purchase bill',
       });
     }
   }

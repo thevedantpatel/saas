@@ -22,7 +22,7 @@ import { useToast } from '@/components/ui/ToastContext';
 import { ClientItem, Party } from '@/lib/types';
 import { formatINR, getInitials } from '@/lib/format';
 import { getPartyCommissionRulesMap } from '@/lib/pricing';
-import { PartyRatesModal } from '@/components/modals/PartyRatesModal';
+import { PartyRateRulesSection, PartyRatesModal } from '@/components/modals/PartyRatesModal';
 
 type PartyRole = Party['party_type'];
 type RoleFilter = 'all' | PartyRole;
@@ -640,6 +640,14 @@ export default function PartiesPage() {
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
                 />
               </div>
+
+              {editingParty && (
+                <PartyRateRulesSection
+                  party={editingParty}
+                  items={items}
+                  onUpdated={() => void loadParties()}
+                />
+              )}
 
               <div className="flex items-center gap-2.5 pt-2">
                 <button

@@ -57,6 +57,11 @@ const PAGE_META: Record<string, { title: string; shortTitle: string; subtitle: s
     shortTitle: 'History',
     subtitle: 'Past Delivery Challans, GST Bills & Returns',
   },
+  '/parties': {
+    title: 'Parties & Contacts',
+    shortTitle: 'Parties',
+    subtitle: 'Customers, Architects, Interior Designers, Carpenters & Dealers',
+  },
   '/stock': {
     title: 'Stock & Inventory',
     shortTitle: 'Stock',
@@ -429,6 +434,20 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
               </div>
 
               <div className="space-y-2">
+                <Link
+                  href="/parties"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex min-h-[48px] items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-sm font-semibold text-slate-900"
+                >
+                  <span className="flex items-center gap-3">
+                    <Plus className="h-4 w-4 shrink-0 text-indigo-600" />
+                    Parties &amp; Contacts
+                  </span>
+                  <span className="shrink-0 whitespace-nowrap text-xs text-slate-400">
+                    Buyers / Archs →
+                  </span>
+                </Link>
+
                 <Link
                   href="/returns"
                   onClick={() => setMobileMenuOpen(false)}

@@ -6,6 +6,7 @@ import {
   MessageSquare,
   PlusCircle,
   History,
+  Users,
   Boxes,
   RotateCcw,
   Settings,
@@ -60,6 +61,12 @@ export function MidnightSidebar({
       href: '/history',
       label: 'Order History',
       icon: History,
+      badge: null,
+    },
+    {
+      href: '/parties',
+      label: 'Parties & Contacts',
+      icon: Users,
       badge: null,
     },
     {

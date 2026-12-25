@@ -178,12 +178,12 @@ export default function OrderHistoryPage() {
     }
   };
 
-  const handleExportTally = async () => {
+  const handleExportTally = async (format: 'csv' | 'xml') => {
     try {
-      const base = process.env.NEXT_PUBLIC_API_URL || '';
+      const base = (process.env.NEXT_PUBLIC_API_URL || '').replace(/\/$/, '');
       const supabase = getSupabaseBrowser();
       const { data } = (await supabase?.auth.getSession()) || { data: { session: null } };
-      const res = await fetch(`${base}/exports/tally-csv`, {
+      const res = await fetch(`${base}/exports/tally?format=${format}`, {
         headers: data.session?.access_token
           ? { Authorization: `Bearer ${data.session.access_token}` }
           : {},
@@ -193,12 +193,17 @@ export default function OrderHistoryPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `tradeflow-tally-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `tradeflow-tally-${new Date().toISOString().slice(0, 10)}.${format}`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast('Tally CSV downloaded', 'success');
+      showToast(
+        format === 'xml'
+          ? 'Tally XML downloaded (Import → Transactions in Tally Prime)'
+          : 'Tally CSV downloaded',
+        'success'
+      );
     } catch {
-      showToast('Could not export Tally CSV', 'error');
+      showToast(`Could not export Tally ${format.toUpperCase()}`, 'error');
     }
   };
 
@@ -226,11 +231,19 @@ export default function OrderHistoryPage() {
           </Link>
           <button
             type="button"
-            onClick={handleExportTally}
+            onClick={() => handleExportTally('csv')}
             className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
           >
             <FileSpreadsheet className="h-3.5 w-3.5 text-slate-500" />
-            Export CSV
+            Tally CSV
+          </button>
+          <button
+            type="button"
+            onClick={() => handleExportTally('xml')}
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+          >
+            <Download className="h-3.5 w-3.5 text-indigo-600" />
+            Tally XML
           </button>
           <Link
             href="/new-order"

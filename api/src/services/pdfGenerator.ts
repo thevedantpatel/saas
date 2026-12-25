@@ -44,7 +44,8 @@ function formatIndianDate(isoDate: string): string {
 function renderA5GodownChallan(
   doc: PDFKit.PDFDocument,
   input: DocumentPdfInput,
-  cfg: Required<TemplateSettings>
+  cfg: Required<TemplateSettings>,
+  copyLabel?: string
 ): void {
   // A5 Landscape: 595.28 x 419.53 pt
   const marginX = 26;
@@ -57,13 +58,20 @@ function renderA5GodownChallan(
   const pricingEnabled = cfg.pricing_enabled !== false;
   const showPrices = pricingEnabled && cfg.show_prices_on_dc === true;
 
-  // 1. Centered Heading
+  // 1. Centered Heading + Right Copy Label (Customer/Delivery Copy vs Office/Billing Copy)
   const heading = (cfg.dc_title || 'DELIVERY CHALLAN (OUT)').trim();
   doc
     .fillColor(textDark)
     .font('Helvetica-Bold')
-    .fontSize(12.5)
-    .text(heading, marginX, 18, { width: boxW, align: 'center' });
+    .fontSize(12)
+    .text(heading, marginX, 17, { width: boxW, align: 'center' });
+  if (copyLabel) {
+    doc
+      .fillColor(textMuted)
+      .font('Helvetica-Bold')
+      .fontSize(7)
+      .text(copyLabel, marginX, 20, { width: boxW, align: 'right' });
+  }
 
   // 2. Top 2-Column Header Box (Shop Info Left | Challan No, Date, Godown Right)
   let y = 38;
@@ -334,7 +342,9 @@ export function generateDocumentPdfBuffer(input: DocumentPdfInput): Promise<Buff
     doc.on('error', reject);
 
     if (isA5Challan) {
-      renderA5GodownChallan(doc, input, cfg);
+      renderA5GodownChallan(doc, input, cfg, 'CUSTOMER / DELIVERY COPY');
+      doc.addPage({ size: 'A5', layout: 'landscape', margin: 20 });
+      renderA5GodownChallan(doc, input, cfg, 'OFFICE / BILLING COPY');
       doc.end();
       return;
     }

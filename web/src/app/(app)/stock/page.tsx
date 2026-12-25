@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Search, FileUp, Camera, Plus, X, Lock, Trash2, Pencil } from 'lucide-react';
+import { Search, FileUp, Camera, Plus, X, Lock, Trash2, Pencil, History } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase';
 import { apiFetch } from '@/lib/api';
 import { readFastCache, writeFastCache } from '@/lib/fastCache';
@@ -85,9 +85,23 @@ function StockPageContent() {
   const [editingItem, setEditingItem] = useState<ClientItem | null>(null);
   const [pdfModalOpen, setPdfModalOpen] = useState(false);
   const [stockInItem, setStockInItem] = useState<ClientItem | null>(null);
+  const [stockAdjustMode, setStockAdjustMode] = useState<'add' | 'remove' | 'damaged'>('add');
   const [stockInQty, setStockInQty] = useState('10');
   const [stockInShade, setStockInShade] = useState('DEFAULT');
+  const [stockAdjustNote, setStockAdjustNote] = useState('');
   const [confirmDeleteItem, setConfirmDeleteItem] = useState<ClientItem | null>(null);
+  const [ledgerItem, setLedgerItem] = useState<ClientItem | null>(null);
+  const [ledgerLoading, setLedgerLoading] = useState(false);
+  const [ledgerRows, setLedgerRows] = useState<
+    Array<{
+      id: string;
+      movement_type: string;
+      qty_change: number;
+      balance_after: number;
+      note: string | null;
+      created_at: string;
+    }>
+  >([]);
 
   // Sync URL query/filter changes (e.g. from Command Palette while already on /stock)
   useEffect(() => {
@@ -111,12 +125,13 @@ function StockPageContent() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (confirmDeleteItem) setConfirmDeleteItem(null);
+      else if (ledgerItem) setLedgerItem(null);
       else if (stockInItem) setStockInItem(null);
       else if (pdfModalOpen) setPdfModalOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [confirmDeleteItem, stockInItem, pdfModalOpen]);
+  }, [confirmDeleteItem, ledgerItem, stockInItem, pdfModalOpen]);
 
   // Purchase Bill Scanner
   const [billFile, setBillFile] = useState<File | null>(null);
@@ -228,23 +243,52 @@ function StockPageContent() {
     e.preventDefault();
     if (!stockInItem) return;
     try {
-      await apiFetch('/stock/in', {
+      await apiFetch('/stock/adjust', {
         method: 'POST',
         body: JSON.stringify({
           item_id: stockInItem.id,
           batch_shade_code: stockInItem.track_batch_shade
             ? stockInShade.trim() || 'DEFAULT'
             : 'DEFAULT',
+          mode: stockAdjustMode,
           qty: Number(stockInQty),
-          note: 'Manual Stock-In',
+          note: stockAdjustNote.trim() || undefined,
         }),
       });
       setStockInItem(null);
-      showToast('Stock added & logged in ledger', 'success');
+      setStockAdjustNote('');
+      showToast(
+        stockAdjustMode === 'add'
+          ? 'Stock added & logged in ledger'
+          : stockAdjustMode === 'damaged'
+            ? 'Marked damaged & logged in ledger'
+            : 'Stock reduced & logged in ledger',
+        'success'
+      );
       await loadData();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Stock-In failed', 'error');
+      showToast(err instanceof Error ? err.message : 'Stock adjustment failed', 'error');
     }
+  };
+
+  const openLedger = async (item: ClientItem) => {
+    setLedgerItem(item);
+    setLedgerRows([]);
+    setLedgerLoading(true);
+    const supabase = getSupabaseBrowser();
+    if (!supabase) {
+      setLedgerLoading(false);
+      return;
+    }
+    const { data } = await supabase
+      .from('stock_ledger')
+      .select('id, movement_type, qty_change, balance_after, note, created_at')
+      .eq('client_id', staff.client_id)
+      .eq('item_id', item.id)
+      .order('created_at', { ascending: false })
+      .limit(40);
+    setLedgerRows((data || []) as typeof ledgerRows);
+    setLedgerLoading(false);
   };
 
   const handleScanBill = async (e: React.FormEvent) => {
@@ -563,12 +607,24 @@ function StockPageContent() {
                       type="button"
                       onClick={() => {
                         setStockInItem(it);
+                        setStockAdjustMode('add');
                         setStockInQty('10');
                         setStockInShade(it.track_batch_shade ? '' : 'DEFAULT');
+                        setStockAdjustNote('');
                       }}
                       className="inline-flex h-9 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100"
                     >
-                      + In
+                      +/- Stock
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => openLedger(it)}
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600"
+                      title="Stock History"
+                      aria-label={`Stock history for ${it.item_name}`}
+                    >
+                      <History className="h-3.5 w-3.5" />
                     </button>
 
                     <button
@@ -648,7 +704,7 @@ function StockPageContent() {
         </div>
       )}
 
-      {/* Stock-In Slide-Up Modal (No Racks) */}
+      {/* Stock Adjust (+ Add / - Remove / Damaged) Slide-Up Modal */}
       {stockInItem && (
         <div
           className="fixed inset-0 z-50 !mt-0 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
@@ -657,11 +713,11 @@ function StockPageContent() {
           <form
             onSubmit={handleStockInSubmit}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md space-y-3 rounded-t-3xl border border-slate-200/80 bg-white p-5 shadow-2xl sm:rounded-3xl"
+            className="w-full max-w-md space-y-3 rounded-t-3xl border border-slate-200/80 bg-white p-5 pb-[max(24px,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:pb-5"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-900">
-                Stock-In: {stockInItem.item_name}
+              <h3 className="truncate pr-2 text-sm font-bold text-slate-900">
+                Adjust Stock: {stockInItem.item_name}
               </h3>
               <button
                 type="button"
@@ -671,6 +727,30 @@ function StockPageContent() {
                 <X className="h-4 w-4" />
               </button>
             </div>
+
+            <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1">
+              {(
+                [
+                  { id: 'add', label: '+ Add Stock', active: 'bg-emerald-600 text-white' },
+                  { id: 'remove', label: '− Remove', active: 'bg-slate-900 text-white' },
+                  { id: 'damaged', label: 'Damaged', active: 'bg-amber-600 text-white' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setStockAdjustMode(tab.id)}
+                  className={`rounded-lg py-2 text-xs font-semibold transition ${
+                    stockAdjustMode === tab.id
+                      ? tab.active
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
             <div>
               <label className="mb-1 block text-xs font-semibold text-slate-500">
                 Quantity ({stockInItem.base_uom})
@@ -686,6 +766,7 @@ function StockPageContent() {
                 className="tabular-nums w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm"
               />
             </div>
+
             {stockInItem.track_batch_shade && (
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-500">
@@ -700,6 +781,25 @@ function StockPageContent() {
                 />
               </div>
             )}
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-500">
+                Reason / Note (optional)
+              </label>
+              <input
+                value={stockAdjustNote}
+                onChange={(e) => setStockAdjustNote(e.target.value)}
+                placeholder={
+                  stockAdjustMode === 'add'
+                    ? 'e.g. New purchase lot'
+                    : stockAdjustMode === 'damaged'
+                      ? 'e.g. Corner chipped in godown'
+                      : 'e.g. Sample given to architect / count correction'
+                }
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm"
+              />
+            </div>
+
             <div className="flex items-center gap-2.5 pt-1">
               <button
                 type="button"
@@ -710,12 +810,109 @@ function StockPageContent() {
               </button>
               <button
                 type="submit"
-                className="flex-1 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-600/25"
+                className={`flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md ${
+                  stockAdjustMode === 'add'
+                    ? 'bg-gradient-to-r from-indigo-600 to-blue-600 shadow-indigo-600/25'
+                    : stockAdjustMode === 'damaged'
+                      ? 'bg-amber-600 hover:bg-amber-700'
+                      : 'bg-slate-900 hover:bg-slate-800'
+                }`}
               >
-                Add Stock to Ledger
+                {stockAdjustMode === 'add'
+                  ? 'Add Stock'
+                  : stockAdjustMode === 'damaged'
+                    ? 'Log Damaged Stock'
+                    : 'Deduct Stock'}
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Per-SKU Stock History (Ledger) Modal */}
+      {ledgerItem && (
+        <div
+          className="fixed inset-0 z-50 !mt-0 flex items-end justify-center bg-slate-950/50 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setLedgerItem(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-slate-200/80 bg-white p-5 pb-[max(24px,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:pb-5"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <div className="min-w-0 pr-2">
+                <h3 className="truncate text-sm font-bold text-slate-900">
+                  Stock History · {ledgerItem.item_name}
+                </h3>
+                <p className="text-xs text-slate-500">Latest 40 movements in your godown</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLedgerItem(null)}
+                className="rounded-xl p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {ledgerLoading ? (
+              <div className="space-y-2 py-4">
+                {[1, 2, 3].map((n) => (
+                  <div key={n} className="h-12 animate-pulse rounded-xl bg-slate-100" />
+                ))}
+              </div>
+            ) : ledgerRows.length === 0 ? (
+              <p className="py-10 text-center text-xs text-slate-500">
+                No stock movements logged for this SKU yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {ledgerRows.map((row) => {
+                  const isPositive = Number(row.qty_change) > 0;
+                  const typeLabel =
+                    row.movement_type === 'stock_in'
+                      ? 'Stock In'
+                      : row.movement_type === 'order_deduct'
+                        ? 'Order Dispatch'
+                        : row.movement_type === 'return_good'
+                          ? 'Return (Good)'
+                          : row.movement_type === 'return_damaged'
+                            ? 'Return (Damaged)'
+                            : 'Adjustment';
+                  const ts = new Date(row.created_at).toLocaleString('en-IN', {
+                    day: '2-digit',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  });
+                  return (
+                    <div key={row.id} className="flex items-center justify-between gap-3 py-2.5">
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-800">{typeLabel}</p>
+                        <p className="truncate text-[11px] text-slate-500">
+                          {row.note || '—'} · {ts}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <span
+                          className={`tabular-nums inline-block rounded-full px-2 py-0.5 text-xs font-bold ${
+                            isPositive
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : 'bg-rose-50 text-rose-700'
+                          }`}
+                        >
+                          {isPositive ? `+${row.qty_change}` : row.qty_change} {ledgerItem.base_uom}
+                        </span>
+                        <p className="tabular-nums mt-0.5 text-[10px] text-slate-400">
+                          Bal: {row.balance_after}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

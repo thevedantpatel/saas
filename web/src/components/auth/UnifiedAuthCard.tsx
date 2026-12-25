@@ -210,6 +210,29 @@ export function UnifiedAuthCard({
     }
   };
 
+  const handleForgotPassword = async () => {
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      setErrorMsg('Enter your email address above first, then tap Forgot password.');
+      return;
+    }
+    const supabase = getSupabaseBrowser();
+    if (!supabase) return;
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo: `${window.location.origin}/login`,
+      });
+      if (error) throw error;
+      showToast(`Password reset link sent to ${cleanEmail}`, 'success');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not send reset email');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const toggleVertical = (id: string) => {
     setSelectedVerticals((prev) =>
       prev.includes(id) ? prev.filter((v) => v !== id) : [...prev, id]
@@ -341,6 +364,18 @@ export function UnifiedAuthCard({
                 placeholder="Password (min 6 chars)"
                 className="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50/50 px-3.5 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
               />
+              {!emailIsSignup && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={handleForgotPassword}
+                    className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 disabled:opacity-50"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+              )}
               <button
                 type="submit"
                 disabled={loading}

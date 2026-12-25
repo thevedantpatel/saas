@@ -10,13 +10,16 @@ import {
   Users,
   X,
   MapPin,
+  FileText,
+  ExternalLink,
 } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase';
+import { apiFetch } from '@/lib/api';
 import { readFastCache, writeFastCache } from '@/lib/fastCache';
 import { useStaff } from '@/components/AuthGate';
 import { useToast } from '@/components/ui/ToastContext';
 import { Party } from '@/lib/types';
-import { getInitials } from '@/lib/format';
+import { formatINR, getInitials } from '@/lib/format';
 
 type PartyRole = Party['party_type'];
 type RoleFilter = 'all' | PartyRole;
@@ -62,6 +65,22 @@ export default function PartiesPage() {
   // Delete confirmation state
   const [confirmDelete, setConfirmDelete] = useState<Party | null>(null);
 
+  // Party Order History drawer state
+  const [historyParty, setHistoryParty] = useState<Party | null>(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [openingPdfId, setOpeningPdfId] = useState<string | null>(null);
+  const [partyDocs, setPartyDocs] = useState<
+    Array<{
+      id: string;
+      doc_number: string;
+      doc_type: string;
+      status: string;
+      total_amount: number | null;
+      created_at: string;
+      document_items?: Array<{ item_name: string; qty: number; uom: string }>;
+    }>
+  >([]);
+
   const loadParties = useCallback(async () => {
     const supabase = getSupabaseBrowser();
     if (!supabase) return;
@@ -89,11 +108,49 @@ export default function PartiesPage() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (confirmDelete) setConfirmDelete(null);
+      else if (historyParty) setHistoryParty(null);
       else if (modalOpen) setModalOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [modalOpen, confirmDelete]);
+  }, [modalOpen, confirmDelete, historyParty]);
+
+  const openPartyHistory = async (p: Party) => {
+    setHistoryParty(p);
+    setPartyDocs([]);
+    setHistoryLoading(true);
+    const supabase = getSupabaseBrowser();
+    if (!supabase) {
+      setHistoryLoading(false);
+      return;
+    }
+    const { data } = await supabase
+      .from('documents')
+      .select('id, doc_number, doc_type, status, total_amount, created_at, document_items(item_name, qty, uom)')
+      .eq('client_id', staff.client_id)
+      .or(`party_id.eq.${p.id},referred_by_party_id.eq.${p.id}`)
+      .neq('status', 'draft')
+      .order('created_at', { ascending: false })
+      .limit(40);
+    setPartyDocs((data || []) as typeof partyDocs);
+    setHistoryLoading(false);
+  };
+
+  const handleOpenPdf = async (docId: string) => {
+    setOpeningPdfId(docId);
+    try {
+      const res = await apiFetch<{ pdf_url: string | null }>(`/orders/${docId}/pdf`);
+      if (res.pdf_url) {
+        window.open(res.pdf_url, '_blank', 'noopener,noreferrer');
+      } else {
+        showToast('PDF not available for this document', 'warning');
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not open PDF', 'error');
+    } finally {
+      setOpeningPdfId(null);
+    }
+  };
 
   const openAddModal = () => {
     setEditingParty(null);
@@ -315,7 +372,18 @@ export default function PartiesPage() {
                   key={p.id}
                   className="flex flex-col gap-3 px-5 py-4 transition hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="flex min-w-0 items-start gap-3">
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => openPartyHistory(p)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openPartyHistory(p);
+                      }
+                    }}
+                    className="flex min-w-0 flex-1 cursor-pointer items-start gap-3"
+                  >
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-700">
                       {getInitials(p.name)}
                     </div>
@@ -337,6 +405,7 @@ export default function PartiesPage() {
                         {p.phone && (
                           <a
                             href={`tel:${p.phone}`}
+                            onClick={(e) => e.stopPropagation()}
                             className="tabular-nums inline-flex items-center gap-1 hover:text-indigo-600"
                           >
                             <Phone className="h-3 w-3 text-slate-400" />
@@ -355,6 +424,14 @@ export default function PartiesPage() {
                   </div>
 
                   <div className="flex shrink-0 items-center justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openPartyHistory(p)}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600"
+                    >
+                      <FileText className="h-3.5 w-3.5" />
+                      Orders
+                    </button>
                     <button
                       type="button"
                       onClick={() => openEditModal(p)}
@@ -559,6 +636,120 @@ export default function PartiesPage() {
                 Remove
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Party Order History Modal */}
+      {historyParty && (
+        <div
+          className="fixed inset-0 z-50 !mt-0 flex items-end justify-center bg-slate-900/35 backdrop-blur-sm sm:items-center sm:p-4"
+          onClick={() => setHistoryParty(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-slate-200 bg-white p-5 pb-[max(24px,env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl sm:pb-5"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <div className="min-w-0 pr-2">
+                <h2 className="truncate text-base font-semibold text-slate-900">
+                  {historyParty.name}
+                </h2>
+                <p className="text-xs text-slate-500">
+                  {ROLE_META[historyParty.party_type]?.label || 'Party'}
+                  {historyParty.phone ? ` · ${historyParty.phone}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryParty(null)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {historyLoading ? (
+              <div className="space-y-2 py-4">
+                {[1, 2, 3].map((n) => (
+                  <div key={n} className="h-14 animate-pulse rounded-xl bg-slate-100" />
+                ))}
+              </div>
+            ) : partyDocs.length === 0 ? (
+              <div className="py-10 text-center">
+                <p className="text-sm font-medium text-slate-700">No orders yet</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Delivery Challans, GST Bills &amp; Returns for {historyParty.name} will appear here.
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {partyDocs.map((doc) => {
+                  const dateLabel = new Date(doc.created_at).toLocaleDateString('en-IN', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                  });
+                  const items = doc.document_items || [];
+                  const itemSummary =
+                    items.length === 0
+                      ? '—'
+                      : items
+                          .slice(0, 2)
+                          .map((i) => `${i.qty} ${i.uom} ${i.item_name}`)
+                          .join(', ') + (items.length > 2 ? ` +${items.length - 2} more` : '');
+                  const typeLabel =
+                    doc.doc_type === 'invoice'
+                      ? 'GST Bill'
+                      : doc.doc_type === 'return'
+                        ? 'Return'
+                        : 'DC';
+                  const typeStyle =
+                    doc.doc_type === 'invoice'
+                      ? 'bg-indigo-50 text-indigo-700'
+                      : doc.doc_type === 'return'
+                        ? 'bg-amber-50 text-amber-800'
+                        : 'bg-slate-100 text-slate-700';
+
+                  return (
+                    <div
+                      key={doc.id}
+                      className="flex items-center justify-between gap-3 py-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="tabular-nums text-xs font-bold text-slate-900">
+                            {doc.doc_number}
+                          </span>
+                          <span className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${typeStyle}`}>
+                            {typeLabel}
+                          </span>
+                          <span className="text-[11px] text-slate-400">{dateLabel}</span>
+                        </div>
+                        <p className="mt-0.5 truncate text-xs text-slate-500">{itemSummary}</p>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        {pricingEnabled && doc.total_amount !== null && Number(doc.total_amount) > 0 && (
+                          <span className="tabular-nums text-xs font-bold text-slate-900">
+                            {formatINR(Number(doc.total_amount))}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          disabled={openingPdfId === doc.id}
+                          onClick={() => handleOpenPdf(doc.id)}
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 disabled:opacity-50"
+                        >
+                          <ExternalLink className="h-3 w-3" />
+                          {openingPdfId === doc.id ? '...' : 'PDF'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}

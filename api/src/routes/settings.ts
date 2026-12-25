@@ -252,3 +252,82 @@ settingsRouter.post(
     res.json({ ok: true, kind, path: storagePath, url: signed?.signedUrl || null });
   }
 );
+
+const updateProfileSchema = z.object({
+  staff_name: z.string().min(1).max(120).optional(),
+  staff_phone: z.string().min(10).max(20).optional(),
+  business_name: z.string().min(2).max(160).optional(),
+  gstin: z.string().max(25).nullable().optional(),
+  city: z.string().max(80).optional(),
+  state: z.string().max(80).optional(),
+  shop_address: z.string().max(300).optional(),
+  shop_phone: z.string().max(40).optional(),
+  bank_details: z.string().max(400).optional(),
+});
+
+// PUT /settings/profile — Updates logged-in staff personal profile + business info
+settingsRouter.put('/profile', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  const parsed = updateProfileSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid profile fields', details: parsed.error.flatten() });
+    return;
+  }
+
+  const supabase = getSupabaseAdmin()!;
+  const { clientId, staffUserId } = req.staff!;
+  const d = parsed.data;
+
+  // 1. Update staff_users personal details
+  const staffUpdate: Record<string, unknown> = {};
+  if (d.staff_name !== undefined) staffUpdate.name = d.staff_name.trim();
+  if (d.staff_phone !== undefined) {
+    const digits = d.staff_phone.replace(/\D/g, '');
+    if (digits.length === 10) staffUpdate.phone_number = `91${digits}`;
+    else if (digits.length >= 10) staffUpdate.phone_number = digits;
+  }
+
+  if (Object.keys(staffUpdate).length > 0) {
+    const { error: staffErr } = await supabase
+      .from('staff_users')
+      .update(staffUpdate)
+      .eq('id', staffUserId)
+      .eq('client_id', clientId);
+    if (staffErr) {
+      res.status(500).json({ error: staffErr.message });
+      return;
+    }
+  }
+
+  // 2. Update clients business details & merged template_settings
+  const { data: current } = await supabase
+    .from('clients')
+    .select('template_settings')
+    .eq('id', clientId)
+    .maybeSingle();
+
+  const existingTpl = (current?.template_settings as TemplateSettings) || {};
+  const nextTpl: TemplateSettings = {
+    ...DEFAULT_TEMPLATE_SETTINGS,
+    ...existingTpl,
+    ...(d.shop_address !== undefined ? { shop_address: d.shop_address.trim() } : {}),
+    ...(d.shop_phone !== undefined ? { shop_phone: d.shop_phone.trim() } : {}),
+    ...(d.bank_details !== undefined ? { bank_details: d.bank_details.trim() } : {}),
+  };
+
+  const clientUpdate: Record<string, unknown> = { template_settings: nextTpl };
+  if (d.business_name !== undefined) clientUpdate.business_name = d.business_name.trim();
+  if (d.gstin !== undefined) clientUpdate.gstin = d.gstin ? d.gstin.trim().toUpperCase() : null;
+  if (d.city !== undefined) clientUpdate.city = d.city.trim();
+  if (d.state !== undefined) clientUpdate.state = d.state.trim();
+
+  const { error: clientErr } = await supabase
+    .from('clients')
+    .update(clientUpdate)
+    .eq('id', clientId);
+  if (clientErr) {
+    res.status(500).json({ error: clientErr.message });
+    return;
+  }
+
+  res.json({ ok: true });
+});

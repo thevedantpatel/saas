@@ -96,17 +96,28 @@ export function MidnightSidebar({
 
   return (
     <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-slate-200/80 bg-white md:flex">
-      {/* Brand Header */}
-      <div className="flex items-center gap-3 px-5 py-5">
-        <TradeFlowLogo variant="icon" theme="light" size={30} />
-        <div className="min-w-0">
-          <p className="truncate text-sm font-bold tracking-tight text-slate-900">
-            {client.business_name}
-          </p>
-          <p className="truncate text-[11px] text-slate-500">
-            {staff.name} · {staff.role}
-          </p>
-        </div>
+      {/* Clickable Brand / Business Profile Header */}
+      <div className="px-3 pt-4 pb-2">
+        <Link
+          href="/profile"
+          prefetch
+          title="Edit Business & Profile Settings"
+          className={`flex items-center gap-3 rounded-xl px-2.5 py-2.5 transition ${
+            pathname.startsWith('/profile')
+              ? 'bg-indigo-50/90 ring-1 ring-indigo-200/70'
+              : 'hover:bg-slate-50'
+          }`}
+        >
+          <TradeFlowLogo variant="icon" theme="light" size={30} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-bold tracking-tight text-slate-900">
+              {client.business_name}
+            </p>
+            <p className="truncate text-[11px] text-slate-500">
+              {staff.name} · {staff.role}
+            </p>
+          </div>
+        </Link>
       </div>
 
       {/* Subtle Quick Search */}

@@ -77,6 +77,11 @@ const PAGE_META: Record<string, { title: string; shortTitle: string; subtitle: s
     shortTitle: 'Settings',
     subtitle: 'A5 Delivery Challan layout, GST bill branding & shop preferences',
   },
+  '/profile': {
+    title: 'Business & Profile Settings',
+    shortTitle: 'Profile',
+    subtitle: 'Edit your personal details, WhatsApp number & business information',
+  },
 };
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
@@ -340,9 +345,13 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           <header className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/90 pt-[env(safe-area-inset-top)] backdrop-blur-xl">
             <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 sm:px-8">
               <div className="flex min-w-0 items-center gap-2.5">
-                <div className="md:hidden">
+                <Link
+                  href="/profile"
+                  aria-label="Business & Profile Settings"
+                  className="md:hidden"
+                >
                   <TradeFlowLogo variant="icon" theme="light" size={28} />
-                </div>
+                </Link>
                 <div className="min-w-0">
                   <h1 className="truncate text-sm font-semibold tracking-tight text-slate-900 sm:hidden">
                     {meta.shortTitle}
@@ -412,17 +421,21 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
               className="max-h-[85dvh] w-full overflow-y-auto rounded-t-3xl border-t border-slate-200 bg-white p-5 pb-[max(28px,env(safe-area-inset-bottom))] shadow-2xl"
             >
               <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3.5">
-                <div className="flex min-w-0 items-center gap-2.5">
+                <Link
+                  href="/profile"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1 -m-1 transition hover:bg-slate-50"
+                >
                   <TradeFlowLogo variant="icon" theme="light" size={32} />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-extrabold text-slate-950">
                       {client.business_name}
                     </p>
                     <p className="truncate text-xs text-slate-500">
-                      {staff.name} • {staff.role}
+                      {staff.name} · {staff.role} · Edit profile →
                     </p>
                   </div>
-                </div>
+                </Link>
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}

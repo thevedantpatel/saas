@@ -45,9 +45,12 @@ function renderA5GodownChallan(
   doc: PDFKit.PDFDocument,
   input: DocumentPdfInput,
   cfg: Required<TemplateSettings>,
-  copyLabel?: string
+  copyLabel: string,
+  offsetY: number,
+  itemSlice: DocumentPdfInput['items'],
+  startIndex: number
 ): void {
-  // A5 Landscape: 595.28 x 419.53 pt
+  // Each half is exact A5 Landscape (595.28 x 420.94 pt) stacked on 1 A4 Portrait sheet
   const marginX = 26;
   const pageW = 595.28;
   const boxW = pageW - marginX * 2; // 543.28 pt
@@ -58,24 +61,24 @@ function renderA5GodownChallan(
   const pricingEnabled = cfg.pricing_enabled !== false;
   const showPrices = pricingEnabled && cfg.show_prices_on_dc === true;
 
-  // 1. Centered Heading + Right Copy Label (Customer/Delivery Copy vs Office/Billing Copy)
+  // 1. Centered Heading + Right Copy Label
   const heading = (cfg.dc_title || 'DELIVERY CHALLAN (OUT)').trim();
   doc
     .fillColor(textDark)
     .font('Helvetica-Bold')
-    .fontSize(12)
-    .text(heading, marginX, 17, { width: boxW, align: 'center' });
+    .fontSize(11.5)
+    .text(heading, marginX, offsetY + 16, { width: boxW, align: 'center', lineBreak: false });
   if (copyLabel) {
     doc
       .fillColor(textMuted)
       .font('Helvetica-Bold')
       .fontSize(7)
-      .text(copyLabel, marginX, 20, { width: boxW, align: 'right' });
+      .text(copyLabel, marginX, offsetY + 19, { width: boxW, align: 'right', lineBreak: false });
   }
 
   // 2. Top 2-Column Header Box (Shop Info Left | Challan No, Date, Godown Right)
-  let y = 38;
-  const topBoxH = 78;
+  let y = offsetY + 35;
+  const topBoxH = 74;
   const leftColW = 295;
   const rightColW = boxW - leftColW;
 
@@ -102,11 +105,11 @@ function renderA5GodownChallan(
     .font('Helvetica')
     .fontSize(8)
     .fillColor(textMuted)
-    .text((cfg.shop_address || input.businessCity || 'NAGPUR').toUpperCase(), leftTextX, doc.y + 4, {
+    .text((cfg.shop_address || input.businessCity || 'NAGPUR').toUpperCase(), leftTextX, doc.y + 3, {
       width: leftTextW,
     });
   if (cfg.shop_phone) {
-    doc.text(cfg.shop_phone, leftTextX, doc.y + 4, { width: leftTextW });
+    doc.text(cfg.shop_phone, leftTextX, doc.y + 3, { width: leftTextW });
   }
 
   // Right Header Box
@@ -136,28 +139,28 @@ function renderA5GodownChallan(
 
   // 3. Buyer / Party Row (M/s. PARTY NAME + PHONE)
   y += topBoxH;
-  const partyRowH = 22;
+  const partyRowH = 21;
   doc.rect(marginX, y, boxW, partyRowH).stroke();
   const partyLine = `${input.partyName.toUpperCase()}${input.partyPhone ? `  ${input.partyPhone}` : ''}`;
   doc
     .fillColor(textDark)
     .font('Helvetica')
     .fontSize(8.5)
-    .text('M/s. ', marginX + 8, y + 7, { continued: true, width: boxW - 16 })
+    .text('M/s. ', marginX + 8, y + 6, { continued: true, width: boxW - 16 })
     .font('Helvetica-Bold')
     .text(partyLine);
 
-  // 4. Vehicle No. & Driver Mobile No. Strip
+  // 4. Vehicle No. & Driver Mobile No. Strip (blank for handwritten pen entry)
   y += partyRowH;
-  const vehicleRowH = 30;
+  const vehicleRowH = 28;
   const vehLeftW = boxW - 115;
   doc.rect(marginX, y, boxW, vehicleRowH).stroke();
   doc.moveTo(marginX + vehLeftW, y).lineTo(marginX + vehLeftW, y + vehicleRowH).stroke();
-  doc.fillColor(textDark).font('Helvetica').fontSize(8.5).text('Vehicle No.', marginX + 8, y + 8);
-  doc.text('Mobile\nNo.', marginX + vehLeftW + 8, y + 5);
+  doc.fillColor(textDark).font('Helvetica').fontSize(8.5).text('Vehicle No.', marginX + 8, y + 8, { lineBreak: false });
+  doc.text('Mobile\nNo.', marginX + vehLeftW + 8, y + 4);
 
   // 5. Items Table (Boxed Grid — 3 columns quantity-only by default, or 5 columns if showPrices)
-  y += vehicleRowH + 8;
+  y += vehicleRowH + 7;
   const cols = showPrices
     ? [
         { label: 'Sr. No.', w: 42 },
@@ -172,8 +175,8 @@ function renderA5GodownChallan(
         { label: 'Quantity', w: boxW - 408 },
       ];
 
-  const headerH = 22;
-  const rowH = 20;
+  const headerH = 20;
+  const rowH = itemSlice.length > 5 ? 17 : 19;
   const drawRowBorders = (rowY: number, h: number) => {
     doc.rect(marginX, rowY, boxW, h).stroke();
     let cx = marginX;
@@ -188,33 +191,17 @@ function renderA5GodownChallan(
   let cx = marginX;
   doc.fillColor(textDark).font('Helvetica-Bold').fontSize(8.5);
   cols.forEach((col) => {
-    doc.text(col.label, cx + 6, y + 7, { width: col.w - 12 });
+    doc.text(col.label, cx + 6, y + 6, { width: col.w - 12, lineBreak: false });
     cx += col.w;
   });
   y += headerH;
 
   // Render items + pad to at least 4 rows (like real Nagpur godown slips)
-  const minRows = Math.max(4, input.items.length + (input.items.length <= 4 ? 1 : 0));
-  const maxRowsOnPage = 7;
-  const totalRows = Math.min(Math.max(input.items.length, minRows), Math.max(input.items.length, maxRowsOnPage));
+  const totalRows = Math.max(4, itemSlice.length);
 
   for (let i = 0; i < totalRows; i++) {
-    // Handle multi-page gracefully if order has >7 items
-    if (y + rowH > 335) {
-      doc.addPage({ size: 'A5', layout: 'landscape', margin: 20 });
-      y = 24;
-      drawRowBorders(y, headerH);
-      let hcx = marginX;
-      doc.fillColor(textDark).font('Helvetica-Bold').fontSize(8.5);
-      cols.forEach((col) => {
-        doc.text(col.label, hcx + 6, y + 7, { width: col.w - 12 });
-        hcx += col.w;
-      });
-      y += headerH;
-    }
-
     drawRowBorders(y, rowH);
-    const item = input.items[i];
+    const item = itemSlice[i];
     if (item) {
       const hasRealShade =
         Boolean(item.shadeCode) && item.shadeCode!.trim().toUpperCase() !== 'DEFAULT';
@@ -225,28 +212,33 @@ function renderA5GodownChallan(
 
       let rcx = marginX;
       doc.fillColor(textDark).font('Helvetica').fontSize(8);
-      doc.text(String(i + 1), rcx + 6, y + 6, { width: cols[0].w - 12 });
+      doc.text(String(startIndex + i + 1), rcx + 6, y + 5, { width: cols[0].w - 12, lineBreak: false });
       rcx += cols[0].w;
 
-      doc.font('Helvetica-Bold').fontSize(8).text(desc, rcx + 6, y + 6, {
+      doc.font('Helvetica-Bold').fontSize(8).text(desc, rcx + 6, y + 5, {
         width: cols[1].w - 12,
-        height: rowH - 6,
+        height: rowH - 5,
         ellipsis: true,
       });
       rcx += cols[1].w;
 
-      doc.font('Helvetica-Bold').fontSize(8.5).text(qtyText, rcx + 6, y + 6, { width: cols[2].w - 12 });
+      doc.font('Helvetica-Bold').fontSize(8.5).text(qtyText, rcx + 6, y + 5, {
+        width: cols[2].w - 12,
+        lineBreak: false,
+      });
       rcx += cols[2].w;
 
       if (showPrices) {
-        doc.font('Helvetica').fontSize(8).text(item.unitRate.toFixed(2), rcx + 6, y + 6, {
+        doc.font('Helvetica').fontSize(8).text(item.unitRate.toFixed(2), rcx + 6, y + 5, {
           width: cols[3].w - 12,
           align: 'right',
+          lineBreak: false,
         });
         rcx += cols[3].w;
-        doc.font('Helvetica-Bold').fontSize(8).text(item.lineTotal.toFixed(2), rcx + 6, y + 6, {
+        doc.font('Helvetica-Bold').fontSize(8).text(item.lineTotal.toFixed(2), rcx + 6, y + 5, {
           width: cols[4].w - 12,
           align: 'right',
+          lineBreak: false,
         });
       }
     }
@@ -255,20 +247,21 @@ function renderA5GodownChallan(
 
   // Optional financial total strip if showPrices is ON
   if (showPrices) {
-    doc.rect(marginX, y, boxW, 20).stroke();
+    doc.rect(marginX, y, boxW, 18).stroke();
     doc
       .fillColor(textDark)
       .font('Helvetica-Bold')
       .fontSize(8.5)
-      .text(`Grand Total (incl. GST): Rs ${input.totalAmount.toFixed(2)}`, marginX + 8, y + 6, {
+      .text(`Grand Total (incl. GST): Rs ${input.totalAmount.toFixed(2)}`, marginX + 8, y + 5, {
         width: boxW - 16,
         align: 'right',
+        lineBreak: false,
       });
-    y += 20;
+    y += 18;
   }
 
   // 6. Declaration & "For, BUSINESS NAME" line
-  const footerY = Math.max(y + 8, 326);
+  const footerY = Math.max(y + 7, offsetY + 332);
   const declaration =
     cfg.dc_receiver_declaration ||
     'We have received the above mentioned goods in good order and condition.';
@@ -276,7 +269,7 @@ function renderA5GodownChallan(
     .fillColor(textMuted)
     .font('Helvetica')
     .fontSize(7.5)
-    .text(declaration, marginX + 2, footerY, { width: 340 });
+    .text(declaration, marginX + 2, footerY, { width: 340, lineBreak: false });
   doc
     .fillColor(textDark)
     .font('Helvetica-Bold')
@@ -284,18 +277,19 @@ function renderA5GodownChallan(
     .text(`For, ${input.businessName.toUpperCase()}`, marginX + 345, footerY, {
       width: boxW - 347,
       align: 'right',
+      lineBreak: false,
     });
 
   // 7. Bottom 2-Column Receiver Signature & Note Box
-  const sigBoxY = footerY + 13;
-  const sigBoxH = 54;
+  const sigBoxY = footerY + 12;
+  const sigBoxH = 52;
   const sigLeftW = 242;
   doc.rect(marginX, sigBoxY, boxW, sigBoxH).stroke();
   doc.moveTo(marginX + sigLeftW, sigBoxY).lineTo(marginX + sigLeftW, sigBoxY + sigBoxH).stroke();
 
   if (input.signatureBuffer) {
     try {
-      doc.image(input.signatureBuffer, marginX + 100, sigBoxY + 6, { fit: [120, 38] });
+      doc.image(input.signatureBuffer, marginX + 100, sigBoxY + 5, { fit: [120, 36] });
     } catch {
       // Ignore corrupt signature
     }
@@ -304,36 +298,52 @@ function renderA5GodownChallan(
     .fillColor(textDark)
     .font('Helvetica')
     .fontSize(8.5)
-    .text('Receiver signature', marginX + 8, sigBoxY + sigBoxH - 16);
+    .text('Receiver signature', marginX + 8, sigBoxY + sigBoxH - 15, { lineBreak: false });
 
   doc
     .fillColor(textDark)
     .font('Helvetica-Bold')
     .fontSize(8.5)
-    .text('Note.', marginX + sigLeftW + 8, sigBoxY + 7);
+    .text('Note.', marginX + sigLeftW + 8, sigBoxY + 7, { lineBreak: false });
   if (cfg.dc_terms) {
     doc
       .fillColor(textMuted)
       .font('Helvetica')
       .fontSize(7.5)
-      .text(cfg.dc_terms, marginX + sigLeftW + 8, sigBoxY + 20, {
+      .text(cfg.dc_terms, marginX + sigLeftW + 8, sigBoxY + 19, {
         width: boxW - sigLeftW - 16,
-        height: sigBoxH - 24,
+        height: sigBoxH - 22,
       });
   }
+}
+
+function drawA4TearLine(doc: PDFKit.PDFDocument): void {
+  const midY = 420.94;
+  doc.save();
+  doc.lineWidth(0.75).strokeColor('#94a3b8').dash(4, { space: 4 });
+  doc.moveTo(18, midY).lineTo(245, midY).stroke();
+  doc.moveTo(350, midY).lineTo(577, midY).stroke();
+  doc.undash();
+  doc
+    .fillColor('#64748b')
+    .font('Helvetica-Bold')
+    .fontSize(7)
+    .text('CUT / TEAR HERE', 245, midY - 3.5, { width: 105, align: 'center', lineBreak: false });
+  doc.restore();
 }
 
 /**
  * Generates a branded binary PDF Buffer using PDFKit honoring each distributor's
  * custom logo, signature, shop address/phone, bank details, terms, and DC/Invoice column toggles.
- * Delivery Challans render in authentic paper-saving A5 Landscape Godown format.
+ * Delivery Challans render as a 1-page A4 Portrait tear-sheet (Top: Customer/Delivery Copy,
+ * Middle: Dashed Cut/Tear Line, Bottom: Office/Billing Copy) ready for any standard A4 printer.
  */
 export function generateDocumentPdfBuffer(input: DocumentPdfInput): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const cfg = { ...DEFAULT_TEMPLATE_SETTINGS, ...(input.templateSettings || {}) };
-    const isA5Challan = input.docType === 'challan';
-    const doc = isA5Challan
-      ? new PDFDocument({ size: 'A5', layout: 'landscape', margin: 20 })
+    const isChallan = input.docType === 'challan';
+    const doc = isChallan
+      ? new PDFDocument({ size: 'A4', layout: 'portrait', margin: 0 })
       : new PDFDocument({ size: 'A4', margin: 40 });
     const chunks: Buffer[] = [];
 
@@ -341,10 +351,33 @@ export function generateDocumentPdfBuffer(input: DocumentPdfInput): Promise<Buff
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
-    if (isA5Challan) {
-      renderA5GodownChallan(doc, input, cfg, 'CUSTOMER / DELIVERY COPY');
-      doc.addPage({ size: 'A5', layout: 'landscape', margin: 20 });
-      renderA5GodownChallan(doc, input, cfg, 'OFFICE / BILLING COPY');
+    if (isChallan) {
+      const chunkSize = 7;
+      const totalChunks = Math.max(1, Math.ceil(input.items.length / chunkSize));
+      for (let c = 0; c < totalChunks; c++) {
+        if (c > 0) doc.addPage({ size: 'A4', layout: 'portrait', margin: 0 });
+        const slice = input.items.slice(c * chunkSize, (c + 1) * chunkSize);
+        const pageSuffix = totalChunks > 1 ? ` (${c + 1}/${totalChunks})` : '';
+        renderA5GodownChallan(
+          doc,
+          input,
+          cfg,
+          `CUSTOMER / DELIVERY COPY${pageSuffix}`,
+          0,
+          slice,
+          c * chunkSize
+        );
+        drawA4TearLine(doc);
+        renderA5GodownChallan(
+          doc,
+          input,
+          cfg,
+          `OFFICE / BILLING COPY${pageSuffix}`,
+          421,
+          slice,
+          c * chunkSize
+        );
+      }
       doc.end();
       return;
     }

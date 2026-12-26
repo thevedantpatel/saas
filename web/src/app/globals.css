@@ -35,6 +35,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+.font-editorial {
+  font-family: 'Instrument Serif', Georgia, Cambria, serif;
+}
+
+.font-ledger {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

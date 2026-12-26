@@ -1,142 +1,62 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ArrowRight, Check, X } from 'lucide-react';
+import { ArrowRight, Lock } from 'lucide-react';
 import { LandingNavbar } from '@/components/landing/LandingNavbar';
-import { InteractiveProductShowcase } from '@/components/landing/InteractiveProductShowcase';
+import { CounterDayWalkthrough } from '@/components/landing/CounterDayWalkthrough';
 import { PricingSection } from '@/components/landing/PricingSection';
 import { FaqSection } from '@/components/landing/FaqSection';
 import { CounterSlateLogo } from '@/components/ui/CounterSlateLogo';
 
 export const metadata: Metadata = {
-  title: 'CounterSlate — The AI-Native OS for Indian Building-Material Distributors',
+  title: 'CounterSlate — Built for Real Indian Building-Material Counters',
   description:
-    'Built for tiles, plywood, laminates, PVC pipes, sanitaryware, paints & hardware distributors. WhatsApp AI orders, 2-copy A4 DCs, Dual-Book Khata, Evening Galla closing, Godown Boy Mode & Tally Prime XML v2.',
+    'Turn Hinglish WhatsApp orders into 2-copy A4 challans in 15 seconds. Dual-Book Khata with zero double-counting, evening galla closing, Godown Boy privacy lock & Tally Prime XML v2.',
 };
 
-const TRADES = [
-  'Tiles & Ceramics',
-  'Plywood & Laminates',
-  'PVC & CPVC Pipes',
-  'Sanitaryware',
-  'Paints & Adhesives',
-  'Hardware & Doors',
-  'Cement & Steel',
-];
-
-const CHAPTERS = [
+const LEDGER_ROWS = [
   {
-    num: '01',
-    title: 'WhatsApp AI to 2-Copy A4 Tear-Sheet DC',
-    body: 'Forward messy text, photo captions, or Hindi/Hinglish/Marathi/Gujarati voice notes straight from WhatsApp. CounterSlate locks exact tile shades or laminate batches, prevents overselling, and prepares a clean 2-copy A4 sheet (Customer + Office) — never auto-popping a print dialog.',
-    detail: 'Auto-learns your shop slang · Optional smart companion chips',
+    job: 'WhatsApp Hinglish orders & voice notes',
+    diary: 'Read & re-type by hand',
+    legacy: 'Not supported',
+    cs: '15 sec + learns slang',
   },
   {
-    num: '02',
-    title: 'Dual-Book Money & Evening Galla Closing',
-    body: 'Switch instantly between Combined (Owner), GST / Pakka (CA), and Unbilled DC / Memo with zero double-counting when DCs convert into GST bills. Record Cash, UPI, Bank & PDC cheques, approve salesman cash handovers, and balance your evening cash drawer in 30 seconds.',
-    detail: 'Bill-wise aging (0–15 / 16–30 / 31–60 / 60+) · AI Bank Matcher',
-  },
-  {
-    num: '03',
-    title: 'Living 360° Party Card & Secret Commissions',
-    body: 'Track every Customer, Architect, Interior Designer, Carpenter, and Builder across multiple sites. Store category, brand, or SKU-wise discounts and private commissions that never appear on any customer PDF. Capture 5-second voice memos and spot silent repeat buyers automatically.',
-    detail: 'Referral graph · Account Confirmation Khata PDF · Visiting Card AI',
-  },
-  {
-    num: '04',
-    title: 'Role Privacy Lock, RAM-Only AI & CA-Ready GST',
-    body: 'Hand your godown boy a locked 2-tab phone with zero rupee symbols. Give your CA a read-only GST login. Every scanned purchase bill, visiting card, and UPI screenshot is parsed strictly in RAM and discarded immediately. Export balanced Tally Prime XML v2 & free Govt E-Way Bill JSON.',
-    detail: 'GSTR-2B ±₹2 matcher · Multi-godown · E-Invoice IRN ready',
-  },
-];
-
-const COMPARISON_ROWS: Array<{
-  feature: string;
-  paper: string | boolean;
-  legacy: string | boolean;
-  counterslate: string | boolean;
-}> = [
-  {
-    feature: 'Parses WhatsApp slang & voice notes into dispatch-ready orders',
-    paper: false,
-    legacy: false,
-    counterslate: 'AI + Auto-Learn',
-  },
-  {
-    feature: 'Dual-Book Khata (Combined / GST / Memo) with zero double-counting',
-    paper: '2 separate diaries',
-    legacy: 'Manual risk',
-    counterslate: 'Built-in Offset',
-  },
-  {
-    feature: 'A4 2-copy tear-sheet DC with handwritten Vehicle No. space',
-    paper: 'Carbon books',
+    job: '2-copy A4 tear-sheet DC (Vehicle No. blank)',
+    diary: 'Carbon pad',
     legacy: 'Clunky templates',
-    counterslate: '1-Click Ready',
+    cs: 'Built in, manual print',
   },
   {
-    feature: 'Locks exact Tile Shade / Batch before tempo dispatch',
-    paper: false,
-    legacy: 'Notes only',
-    counterslate: 'Atomic Lock',
+    job: 'Tile shade / laminate batch lock',
+    diary: 'Hope godown remembers',
+    legacy: 'Free-text note',
+    cs: 'Atomic stock lock',
   },
   {
-    feature: 'Evening Cash Drawer (Galla) + Salesman Cash Handover approval',
-    paper: 'Nightly tally',
-    legacy: 'Manual journal',
-    counterslate: '30-sec Close',
+    job: 'Pakka GST + Kaccha Memo reconciliation',
+    diary: 'Two separate diaries',
+    legacy: 'Double-count risk',
+    cs: 'Auto offset on bill',
   },
   {
-    feature: 'Godown Boy Mode (strips all ₹, margins & commissions at API)',
-    paper: false,
-    legacy: false,
-    counterslate: 'Zero ₹ Leak',
+    job: 'Architect & carpenter secret commission',
+    diary: 'Personal pocket book',
+    legacy: 'Visible to staff',
+    cs: 'Hidden from all PDFs',
   },
   {
-    feature: 'RAM-only camera AI (bills, visiting cards & UPI screenshots)',
-    paper: false,
-    legacy: false,
-    counterslate: 'Never Stored',
+    job: 'Godown boy price privacy',
+    diary: 'Paper slips',
+    legacy: 'Shows rates & totals',
+    cs: 'Zero ₹ sent from API',
   },
   {
-    feature: 'Tally Prime XML v2 (GST only) + Free E-Way JSON + GSTR-2B',
-    paper: false,
-    legacy: 'Extra add-ons',
-    counterslate: 'Included',
-  },
-  {
-    feature: 'Zero training · Phone + Desktop + Regional languages',
-    paper: true,
-    legacy: 'Heavy course',
-    counterslate: 'EN · हिं · मर · ગુજ',
+    job: 'Monthly Tally XML for CA',
+    diary: 'Shoebox of bills',
+    legacy: 'Manual re-entry',
+    cs: '1 GST-only XML file',
   },
 ];
-
-function renderCell(val: string | boolean, highlight = false) {
-  if (val === true) {
-    return (
-      <span
-        className={`inline-flex h-6 w-6 items-center justify-center rounded-full ${
-          highlight ? 'bg-[#C85A32]/20 text-[#C85A32]' : 'bg-emerald-50 text-emerald-700'
-        }`}
-      >
-        <Check className="h-3.5 w-3.5 stroke-[2.5]" />
-      </span>
-    );
-  }
-  if (val === false) {
-    return (
-      <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#F3F1EB] text-[#9CA3AF]">
-        <X className="h-3.5 w-3.5" />
-      </span>
-    );
-  }
-  return (
-    <span className={`text-xs font-semibold ${highlight ? 'text-[#F7F5F0]' : 'text-[#5C6470]'}`}>
-      {val}
-    </span>
-  );
-}
 
 export default function MarketingHomePage() {
   return (
@@ -144,159 +64,237 @@ export default function MarketingHomePage() {
       <LandingNavbar />
 
       <main>
-        {/* HERO */}
-        <section className="px-4 pb-16 pt-14 sm:px-6 sm:pb-24 sm:pt-20">
-          <div className="mx-auto max-w-6xl">
-            <div className="mx-auto max-w-3xl text-center">
-              <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#C85A32] sm:text-xs">
-                Built for Indian Building-Material Distributors
+        {/* ASYMMETRIC EDITORIAL HERO */}
+        <section className="px-4 pb-16 pt-12 sm:px-6 sm:pb-24 sm:pt-20">
+          <div className="mx-auto grid max-w-6xl grid-cols-1 items-center gap-12 lg:grid-cols-12 lg:gap-10">
+            {/* Left Copy Column */}
+            <div className="lg:col-span-7">
+              <p className="font-ledger text-[11px] font-medium uppercase tracking-[0.2em] text-[#5C6470]">
+                Tiles · Plywood · Pipes · Sanitary · Hardware
               </p>
 
-              <h1 className="mt-4 text-4xl font-extrabold leading-[1.08] tracking-[-0.035em] text-[#111827] sm:text-5xl lg:text-[60px]">
-                The AI-native operating system for Indian trade counters.
+              <h1 className="font-editorial mt-5 text-5xl leading-[1.02] tracking-[-0.025em] text-[#111827] sm:text-6xl lg:text-[72px]">
+                Your counter runs on WhatsApp, cash, and trust.{' '}
+                <em className="text-[#C85A32]">Your software should too.</em>
               </h1>
 
-              <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-[#5C6470] sm:text-lg">
-                Replace scattered diaries, billing software, and endless WhatsApp calls with one calm
-                workspace — from slang orders and 2-copy A4 challans to Dual-Book Khata, Evening Galla,
-                and Tally Prime XML v2.
+              <p className="mt-6 max-w-xl text-base leading-relaxed text-[#5C6470] sm:text-lg">
+                Turn Hinglish WhatsApp orders into 2-copy A4 challans in 15 seconds. Keep pakka GST
+                and kaccha memo separated with zero double-counting. Close your evening galla to the
+                exact rupee.
               </p>
 
-              <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <div className="mt-8 flex flex-wrap items-center gap-5">
                 <Link
                   href="/login"
-                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#111827] px-7 text-sm font-semibold text-white transition hover:bg-[#1E293B] sm:w-auto"
+                  className="inline-flex h-12 items-center gap-2 rounded-xl bg-[#111827] px-6 text-sm font-semibold text-white transition hover:bg-[#1E293B]"
                 >
-                  Start Free with Mobile OTP
+                  Open Your Counter Free
                   <ArrowRight className="h-4 w-4 text-[#C85A32]" />
                 </Link>
                 <a
-                  href="#pricing"
-                  className="inline-flex h-12 w-full items-center justify-center rounded-2xl border border-[#E7E4DC] bg-white px-7 text-sm font-semibold text-[#111827] transition hover:bg-[#F3F1EB] sm:w-auto"
+                  href="#day"
+                  className="text-sm font-semibold text-[#111827] underline decoration-[#C85A32]/60 underline-offset-4 transition hover:text-[#C85A32]"
                 >
-                  See Pricing — from ₹8,999/yr
+                  Walk through a 10:30 AM order ↓
                 </a>
               </div>
 
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-xs font-medium text-[#5C6470]">
-                <span className="inline-flex items-center gap-1.5">
-                  <Check className="h-3.5 w-3.5 text-[#C85A32]" /> Works on Phone &amp; Desktop
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Check className="h-3.5 w-3.5 text-[#C85A32]" /> Normal A4 2-Copy Printer
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Check className="h-3.5 w-3.5 text-[#C85A32]" /> RAM-Only Secure AI
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Check className="h-3.5 w-3.5 text-[#C85A32]" /> CA-Ready Tally XML v2
-                </span>
+              <div className="mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-[#DEDAD0] pt-6">
+                <div>
+                  <p className="font-ledger text-2xl font-semibold text-[#111827]">15 sec</p>
+                  <p className="mt-0.5 text-xs text-[#5C6470]">WhatsApp to locked DC</p>
+                </div>
+                <div>
+                  <p className="font-ledger text-2xl font-semibold text-[#111827]">₹0</p>
+                  <p className="mt-0.5 text-xs text-[#5C6470]">Leak in Godown Mode</p>
+                </div>
+                <div>
+                  <p className="font-ledger text-2xl font-semibold text-[#111827]">1 file</p>
+                  <p className="mt-0.5 text-xs text-[#5C6470]">Tally XML v2 for CA</p>
+                </div>
               </div>
             </div>
 
-            <div className="mt-12 sm:mt-16">
-              <InteractiveProductShowcase />
-            </div>
-          </div>
-        </section>
-
-        {/* TRADE COVERAGE STRIP */}
-        <section className="border-y border-[#E7E4DC] bg-white py-8">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <p className="text-center text-[11px] font-semibold uppercase tracking-[0.2em] text-[#5C6470]">
-              Purpose-built for real Indian wholesale trades
-            </p>
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
-              {TRADES.map((trade) => (
-                <span
-                  key={trade}
-                  className="text-sm font-semibold tracking-tight text-[#111827]/85 sm:text-[15px]"
-                >
-                  {trade}
-                </span>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* FOUR ARCHITECTURAL CHAPTERS */}
-        <section id="capabilities" className="scroll-mt-20 py-20 sm:py-28">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <div className="max-w-2xl">
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#C85A32]">
-                Phase 1 → Phase 4 Complete
-              </p>
-              <h2 className="mt-2.5 text-3xl font-extrabold tracking-[-0.025em] text-[#111827] sm:text-4xl">
-                Designed around how distributors actually run their counter.
-              </h2>
-            </div>
-
-            <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-2">
-              {CHAPTERS.map((ch) => (
-                <article
-                  key={ch.num}
-                  className="flex flex-col justify-between rounded-3xl border border-[#E7E4DC] bg-white p-7 transition hover:border-[#D6D1C6] sm:p-8"
-                >
-                  <div>
-                    <span className="tabular-nums text-xs font-bold tracking-[0.18em] text-[#C85A32]">
-                      {ch.num}
-                    </span>
-                    <h3 className="mt-3 text-xl font-bold tracking-tight text-[#111827]">
-                      {ch.title}
-                    </h3>
-                    <p className="mt-3 text-sm leading-relaxed text-[#5C6470] sm:text-[15px]">
-                      {ch.body}
-                    </p>
-                  </div>
-                  <p className="mt-6 border-t border-[#F3F1EB] pt-4 text-xs font-semibold text-[#111827]">
-                    {ch.detail}
+            {/* Right Tactile Printed A4 2-Copy Tear-Sheet DC */}
+            <div className="lg:col-span-5">
+              <div className="relative mx-auto max-w-md">
+                {/* Floating real WhatsApp slip */}
+                <div className="relative z-10 -mb-4 ml-2 mr-8 rounded-2xl rounded-bl-sm border border-[#DEDAD0] bg-[#FFFFFF] px-4 py-3 shadow-[0_12px_30px_-16px_rgba(17,24,39,0.22)]">
+                  <p className="font-ledger text-[10px] uppercase tracking-wider text-[#C85A32]">
+                    WhatsApp · 10:31 AM
                   </p>
-                </article>
-              ))}
+                  <p className="mt-0.5 text-xs font-medium text-[#111827]">
+                    &ldquo;20 box kajaria 2x2 ivory B4 + 4 balti fevicol — Sharma site&rdquo;
+                  </p>
+                </div>
+
+                {/* Printed A4 2-copy sheet */}
+                <div className="overflow-hidden rounded-xl border border-[#D8D3C8] bg-white shadow-[0_30px_70px_-30px_rgba(17,24,39,0.28)]">
+                  {/* Top Half: Customer / Delivery Copy */}
+                  <div className="p-5 pb-4">
+                    <div className="flex items-start justify-between gap-2 border-b border-[#111827] pb-2.5">
+                      <div>
+                        <p className="text-xs font-extrabold uppercase tracking-wide text-[#111827]">
+                          Mehta Traders
+                        </p>
+                        <p className="text-[10px] text-[#5C6470]">Delivery Challan · Shade Locked</p>
+                      </div>
+                      <div className="text-right">
+                        <span className="font-ledger rounded bg-[#111827] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-white">
+                          Customer Copy
+                        </span>
+                        <p className="font-ledger mt-1 text-[10px] font-semibold text-[#111827]">
+                          DC/26-27/0142
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-2.5 flex justify-between text-[10px] text-[#5C6470]">
+                      <span>
+                        To: <strong className="text-[#111827]">Sharma Interiors</strong>
+                      </span>
+                      <span className="font-ledger">26 Dec 2026</span>
+                    </div>
+
+                    <div className="mt-3 divide-y divide-[#F0EDE6] border-y border-[#E7E4DC] text-[11px]">
+                      <div className="flex justify-between py-2">
+                        <span className="font-medium text-[#111827]">
+                          Kajaria 2×2 GVT Ivory <span className="text-[#5C6470]">(B4)</span>
+                        </span>
+                        <span className="font-ledger font-semibold text-[#111827]">20 Box</span>
+                      </div>
+                      <div className="flex justify-between py-2">
+                        <span className="font-medium text-[#111827]">Fevicol Marine 20kg</span>
+                        <span className="font-ledger font-semibold text-[#111827]">4 Bucket</span>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex items-baseline justify-between text-[10px] text-[#5C6470]">
+                      <span>
+                        Vehicle No.:{' '}
+                        <em className="font-editorial border-b border-dashed border-[#9CA3AF] px-1.5 text-sm text-[#1E3A8A]">
+                          MH-31-CB-4821
+                        </em>
+                      </span>
+                      <span>Gate Check ✓</span>
+                    </div>
+                  </div>
+
+                  {/* Real A4 Perforation Cut Line */}
+                  <div className="relative flex items-center bg-[#FAF9F6] px-4 py-1.5">
+                    <div className="flex-1 border-t border-dashed border-[#9CA3AF]" />
+                    <span className="font-ledger mx-2.5 text-[9px] uppercase tracking-[0.18em] text-[#5C6470]">
+                      ✂ Tear along dotted line ✂
+                    </span>
+                    <div className="flex-1 border-t border-dashed border-[#9CA3AF]" />
+                  </div>
+
+                  {/* Bottom Half: Office / Billing Copy */}
+                  <div className="bg-[#FDFCFA] p-5 pt-4">
+                    <div className="flex items-center justify-between">
+                      <span className="font-ledger rounded bg-[#F3F1EB] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#111827]">
+                        Office / Billing Copy
+                      </span>
+                      <span className="font-ledger text-[10px] font-semibold text-[#5C6470]">
+                        DC/26-27/0142
+                      </span>
+                    </div>
+
+                    <div className="mt-3 flex items-end justify-between gap-3">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#C85A32]">
+                        <Lock className="h-3 w-3" /> ₹1,480 arch. comm. kept private
+                      </span>
+                      <div className="text-right">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-[#111827]">
+                          for Mehta Traders
+                        </p>
+                        <p className="mt-2.5 text-[9px] text-[#5C6470]">Authorised Signatory</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
 
-        {/* COMPARISON TABLE */}
-        <section id="compare" className="scroll-mt-20 border-t border-[#E7E4DC] bg-white py-20 sm:py-28">
-          <div className="mx-auto max-w-5xl px-4 sm:px-6">
-            <div className="mx-auto max-w-2xl text-center">
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#C85A32]">
-                Why Switch
+        {/* INTERACTIVE "A DAY AT A REAL COUNTER" */}
+        <CounterDayWalkthrough />
+
+        {/* FULL-BLEED DARK EDITORIAL MANIFESTO */}
+        <section className="bg-[#111827] py-20 text-white sm:py-24">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <p className="font-ledger text-[11px] uppercase tracking-[0.2em] text-[#C85A32]">
+              Three promises legacy software refuses to make
+            </p>
+            <div className="mt-10 grid grid-cols-1 divide-y divide-white/15 md:grid-cols-3 md:divide-x md:divide-y-0">
+              <div className="py-6 md:py-0 md:pr-8">
+                <h3 className="font-editorial text-3xl leading-[1.1] text-white">
+                  Your godown boy never sees a single rupee.
+                </h3>
+                <p className="mt-3 text-sm leading-relaxed text-slate-400">
+                  Prices, buying costs, bank balances, and commissions are stripped at the server before anything reaches his phone.
+                </p>
+              </div>
+              <div className="py-6 md:px-8 md:py-0">
+                <h3 className="font-editorial text-3xl leading-[1.1] text-white">
+                  Your purchase bills vanish from memory.
+                </h3>
+                <p className="mt-3 text-sm leading-relaxed text-slate-400">
+                  Supplier PDFs, visiting cards, UPI screenshots, and voice notes are read in server RAM and dropped immediately.
+                </p>
+              </div>
+              <div className="py-6 md:py-0 md:pl-8">
+                <h3 className="font-editorial text-3xl leading-[1.1] text-white">
+                  Your kaccha memo never leaks into Tally.
+                </h3>
+                <p className="mt-3 text-sm leading-relaxed text-slate-400">
+                  Tally Prime XML v2 exports strictly pakka GST vouchers, mathematically balanced to ₹0.00 before download.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ARCHITECTURAL RULED LEDGER COMPARISON */}
+        <section id="compare" className="scroll-mt-20 bg-[#FAF9F6] py-20 sm:py-28">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="max-w-xl">
+              <p className="font-ledger text-[11px] font-medium uppercase tracking-[0.2em] text-[#C85A32]">
+                Honest comparison
               </p>
-              <h2 className="mt-2.5 text-3xl font-extrabold tracking-[-0.025em] text-[#111827] sm:text-4xl">
-                Beyond diaries and legacy Indian billing software.
+              <h2 className="font-editorial mt-3 text-4xl leading-[1.06] tracking-[-0.02em] text-[#111827] sm:text-5xl">
+                Built for trade counters, not accountants in back rooms.
               </h2>
             </div>
 
-            <div className="mt-12 overflow-x-auto rounded-3xl border border-[#E7E4DC]">
-              <table className="w-full min-w-[640px] border-collapse text-left">
+            <div className="mt-12 overflow-x-auto">
+              <table className="w-full min-w-[660px] border-collapse text-left">
                 <thead>
-                  <tr className="border-b border-[#E7E4DC] bg-[#FAF9F6]">
-                    <th className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-[#5C6470]">
-                      Daily Trade Reality
+                  <tr className="border-b-2 border-[#111827]">
+                    <th className="py-3 pr-4 text-xs font-bold uppercase tracking-wider text-[#5C6470]">
+                      Daily job
                     </th>
-                    <th className="px-4 py-4 text-center text-xs font-bold uppercase tracking-wider text-[#5C6470]">
-                      Paper &amp; Diaries
+                    <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-[#5C6470]">
+                      Paper diaries
                     </th>
-                    <th className="px-4 py-4 text-center text-xs font-bold uppercase tracking-wider text-[#5C6470]">
-                      Legacy ERPs
+                    <th className="px-4 py-3 text-xs font-bold uppercase tracking-wider text-[#5C6470]">
+                      Tally / Vyapar / Busy
                     </th>
-                    <th className="bg-[#111827] px-5 py-4 text-center text-xs font-bold uppercase tracking-wider text-[#F7F5F0]">
+                    <th className="py-3 pl-4 text-xs font-bold uppercase tracking-wider text-[#C85A32]">
                       CounterSlate
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E7E4DC]">
-                  {COMPARISON_ROWS.map((row) => (
-                    <tr key={row.feature} className="bg-white">
-                      <td className="px-5 py-4 text-sm font-medium text-[#111827]">
-                        {row.feature}
-                      </td>
-                      <td className="px-4 py-4 text-center">{renderCell(row.paper)}</td>
-                      <td className="px-4 py-4 text-center">{renderCell(row.legacy)}</td>
-                      <td className="bg-[#111827] px-5 py-4 text-center">
-                        {renderCell(row.counterslate, true)}
+                <tbody className="divide-y divide-[#DEDAD0]">
+                  {LEDGER_ROWS.map((r) => (
+                    <tr key={r.job}>
+                      <td className="py-4 pr-4 text-sm font-semibold text-[#111827]">{r.job}</td>
+                      <td className="px-4 py-4 text-sm text-[#5C6470]">{r.diary}</td>
+                      <td className="px-4 py-4 text-sm text-[#5C6470]">{r.legacy}</td>
+                      <td className="font-ledger py-4 pl-4 text-xs font-semibold text-[#111827]">
+                        {r.cs}
                       </td>
                     </tr>
                   ))}
@@ -309,47 +307,36 @@ export default function MarketingHomePage() {
         <PricingSection />
         <FaqSection />
 
-        {/* CLOSING CTA */}
-        <section className="px-4 py-20 sm:px-6 sm:py-24">
-          <div className="mx-auto max-w-5xl rounded-3xl bg-[#111827] px-6 py-14 text-center text-white sm:px-12 sm:py-16">
-            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#C85A32]">
-              Ready in 30 Seconds
-            </p>
-            <h2 className="mx-auto mt-3 max-w-2xl text-3xl font-extrabold tracking-[-0.025em] text-white sm:text-4xl">
-              Run your counter calmly tomorrow morning.
+        {/* QUIET EDITORIAL CLOSING */}
+        <section className="border-t border-[#E7E4DC] bg-[#FAF9F6] px-4 py-24 sm:px-6 sm:py-32">
+          <div className="mx-auto max-w-4xl text-center">
+            <h2 className="font-editorial text-5xl leading-[1.04] tracking-[-0.025em] text-[#111827] sm:text-6xl">
+              Stop reconciling your shop at 10 PM.
             </h2>
-            <p className="mx-auto mt-3 max-w-xl text-sm text-slate-300 sm:text-base">
-              Log in with your mobile OTP, invite your godown team with zero ₹ access, and issue your first 2-copy A4 Delivery Challan today.
+            <p className="mx-auto mt-5 max-w-lg text-base text-[#5C6470]">
+              Set up in 30 seconds with your mobile number. Invite your godown team with zero rupee access today.
             </p>
-            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <div className="mt-9">
               <Link
                 href="/login"
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#C85A32] px-7 text-sm font-semibold text-white transition hover:bg-[#B14C27] sm:w-auto"
+                className="inline-flex h-13 items-center gap-2 rounded-xl bg-[#111827] px-8 py-3.5 text-sm font-semibold text-white transition hover:bg-[#C85A32]"
               >
-                Start Free Now
+                Open Your Counter Free
                 <ArrowRight className="h-4 w-4" />
               </Link>
-              <a
-                href="#product"
-                className="inline-flex h-12 w-full items-center justify-center rounded-2xl border border-white/20 px-7 text-sm font-semibold text-white transition hover:bg-white/10 sm:w-auto"
-              >
-                Try Interactive Demo
-              </a>
             </div>
           </div>
         </section>
       </main>
 
-      {/* FOOTER */}
       <footer className="border-t border-[#E7E4DC] bg-white py-10">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6">
           <div className="flex items-center gap-3">
             <CounterSlateLogo variant="full" theme="light" size={28} />
-            <span className="text-xs text-[#5C6470]">· Orders, Stock &amp; Accounts</span>
+            <span className="text-xs text-[#5C6470]">· Built for Indian distributors</span>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-6 text-xs font-medium text-[#5C6470]">
-            <a href="#product" className="hover:text-[#111827]">Product</a>
-            <a href="#capabilities" className="hover:text-[#111827]">Capabilities</a>
+            <a href="#day" className="hover:text-[#111827]">A Day on CounterSlate</a>
             <a href="#compare" className="hover:text-[#111827]">Compare</a>
             <a href="#pricing" className="hover:text-[#111827]">Pricing</a>
             <a href="#faq" className="hover:text-[#111827]">FAQ</a>

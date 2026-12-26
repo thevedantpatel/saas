@@ -6,8 +6,7 @@ import { Menu, X, ArrowRight } from 'lucide-react';
 import { CounterSlateLogo } from '@/components/ui/CounterSlateLogo';
 
 const NAV_LINKS = [
-  { href: '#product', label: 'Product' },
-  { href: '#capabilities', label: 'Capabilities' },
+  { href: '#day', label: 'A Day on CounterSlate' },
   { href: '#compare', label: 'Compare' },
   { href: '#pricing', label: 'Pricing' },
   { href: '#faq', label: 'FAQ' },

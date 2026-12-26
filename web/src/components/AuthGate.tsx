@@ -57,6 +57,11 @@ const PAGE_META: Record<string, { title: string; shortTitle: string; subtitle: s
     shortTitle: 'History',
     subtitle: 'Past Delivery Challans, GST Bills & Returns',
   },
+  '/money': {
+    title: 'Money & Galla',
+    shortTitle: 'Money',
+    subtitle: 'Cash drawer, UPI/Bank receipts, daily expenses & dual-book balance',
+  },
   '/parties': {
     title: 'Parties & Contacts',
     shortTitle: 'Parties',

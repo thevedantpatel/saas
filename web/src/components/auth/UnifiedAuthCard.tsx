@@ -304,7 +304,7 @@ export function UnifiedAuthCard({
         <div className="space-y-5">
           <div>
             <h2 className="text-xl font-extrabold tracking-tight text-slate-900">
-              Welcome to TradeFlow
+              Welcome to CounterSlate
             </h2>
             <p className="mt-1 text-xs text-slate-500">
               {entryMode === 'phone'

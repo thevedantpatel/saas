@@ -1,18 +1,20 @@
 {
   "appId": "in.tradeflow.app",
-  "appName": "TradeFlow",
+  "appName": "CounterSlate",
   "webDir": "www",
   "server": {
-    "url": "https://saas-rabk.vercel.app/orders",
+    "url": "https://counterslate.in/orders",
     "cleartext": false,
     "allowNavigation": [
+      "counterslate.in",
+      "*.counterslate.in",
       "saas-rabk.vercel.app",
       "*.supabase.co",
       "saas-production-d497b21d.up.railway.app"
     ]
   },
   "android": {
-    "backgroundColor": "#0B1221",
+    "backgroundColor": "#111827",
     "allowMixedContent": false,
     "captureInput": true,
     "webContentsDebuggingEnabled": false

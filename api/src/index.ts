@@ -27,6 +27,10 @@ app.use(
         allowedOrigins.length === 0 ||
         allowedOrigins.includes('*') ||
         allowedOrigins.includes(clean) ||
+        clean === 'https://counterslate.in' ||
+        clean.endsWith('.counterslate.in') ||
+        clean === 'capacitor://localhost' ||
+        clean === 'https://localhost' ||
         clean.endsWith('.vercel.app') ||
         clean.startsWith('http://localhost:')
       ) {
@@ -49,7 +53,7 @@ app.use(
 app.get('/health', (_req, res) => {
   res.json({
     ok: true,
-    service: 'nagpur-interior-saas-api',
+    service: 'counterslate-api',
     supabaseConfigured: Boolean(
       process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY
     ),

@@ -213,7 +213,7 @@ export function InteractiveSlangDemo() {
           </div>
         </div>
 
-        {/* Right: Structured TradeFlow Challan / Bill */}
+        {/* Right: Structured CounterSlate Challan / Bill */}
         <div className="flex flex-col justify-between p-5 sm:p-6 lg:col-span-7">
           <div>
             <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3.5">

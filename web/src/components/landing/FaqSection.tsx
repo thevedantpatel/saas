@@ -5,20 +5,20 @@ import { ChevronDown } from 'lucide-react';
 
 const FAQS = [
   {
-    q: 'Do I or my staff need computer or ERP training to use TradeFlow?',
-    a: 'Not at all. If you can use WhatsApp, you can use TradeFlow. Sign in with your +91 mobile number OTP, load 43 ready-made interior items in 1 tap (or upload a supplier bill PDF), and start billing in under 2 minutes.',
+    q: 'Do I or my staff need computer or ERP training to use CounterSlate?',
+    a: 'Not at all. If you can use WhatsApp, you can use CounterSlate. Sign in with your +91 mobile number OTP, load 43 ready-made interior items in 1 tap (or upload a supplier bill PDF), and start billing in under 2 minutes.',
   },
   {
     q: 'Will my customer ever see the mistry or architect commission on the bill?',
     a: 'Never. Customer Delivery Challans and GST Invoices only show item MRP, party discount, and GST. Referral commissions are stored in a separate private owner ledger and are never printed on any PDF.',
   },
   {
-    q: 'My turnover is above ₹5 Crore and I raise e-invoices in Tally. Will TradeFlow clash with Tally?',
-    a: 'No — TradeFlow is built to work alongside Tally, not fight it. Turn on the ">₹5 Cr Turnover Guard" and all B2B GSTIN orders lock automatically to Delivery Challans. You can also set custom document series prefixes/numbers and export clean Tally CSV anytime.',
+    q: 'My turnover is above ₹5 Crore and I raise e-invoices in Tally. Will CounterSlate clash with Tally?',
+    a: 'No — CounterSlate is built to work alongside Tally, not fight it. Turn on the ">₹5 Cr Turnover Guard" and all B2B GSTIN orders lock automatically to Delivery Challans. You can also set custom document series prefixes/numbers and export clean Tally CSV anytime.',
   },
   {
     q: 'Does it work on both my mobile phone and shop computer?',
-    a: 'Yes! Both are included in ₹999/month or ₹8,999/year. You can even install TradeFlow straight onto your Android or iPhone home screen so it opens full-screen like a native app.',
+    a: 'Yes! Both are included in ₹999/month or ₹8,999/year. You can even install CounterSlate straight onto your Android or iPhone home screen so it opens full-screen like a native app.',
   },
   {
     q: 'When I upload a supplier purchase bill PDF, will my staff see my purchase rates?',

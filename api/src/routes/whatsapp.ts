@@ -171,7 +171,7 @@ whatsappRouter.post('/', async (req: Request, res: Response) => {
       console.warn(`[WA Webhook] No active staff_users match for sender ${senderPhone}`);
       await sendStaffWhatsAppLink(
         senderPhone,
-        `Your number (${senderPhone}) is not linked to a TradeFlow staff account yet. Please update your phone number in TradeFlow and try again.`
+        `Your number (${senderPhone}) is not linked to a CounterSlate staff account yet. Please update your phone number in CounterSlate and try again.`
       );
       return;
     }
@@ -216,7 +216,7 @@ whatsappRouter.post('/', async (req: Request, res: Response) => {
     console.log(`[WA Webhook] Saved draft for client ${staff.client_id} (${itemCount} items)`);
     await sendStaffWhatsAppLink(
       senderPhone,
-      `Order draft received (${itemCount} ${itemCount === 1 ? 'item' : 'items'}) — open your TradeFlow WhatsApp AI Inbox to review and approve.`
+      `Order draft received (${itemCount} ${itemCount === 1 ? 'item' : 'items'}) — open your CounterSlate WhatsApp AI Inbox to review and approve.`
     );
   } catch (err) {
     console.error('WhatsApp webhook processing error:', err);

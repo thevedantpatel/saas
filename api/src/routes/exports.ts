@@ -204,7 +204,7 @@ exportsRouter.get('/tally', requireStaffAuth, async (req: AuthedRequest, res: Re
 </ENVELOPE>`;
 
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="tradeflow-tally.xml"');
+    res.setHeader('Content-Disposition', 'attachment; filename="counterslate-tally.xml"');
     res.send(xml);
     return;
   }

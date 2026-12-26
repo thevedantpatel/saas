@@ -2,15 +2,15 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'TradeFlow — Inventory & Dispatch',
-    short_name: 'TradeFlow',
-    description: 'Inventory, Shade/Batch Locking, WhatsApp AI Orders & Delivery Challans',
+    name: 'CounterSlate — Orders, Stock & Accounts',
+    short_name: 'CounterSlate',
+    description: 'Clean counter billing, WhatsApp AI orders, shade/batch stock locking & 2-copy A4 delivery challans',
     start_url: '/orders',
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',
-    background_color: '#0B1221',
-    theme_color: '#0B1221',
+    background_color: '#111827',
+    theme_color: '#111827',
     icons: [
       {
         src: '/icon-192.png',

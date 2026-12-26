@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Download, Share, PlusSquare, MoreVertical, ExternalLink, X } from 'lucide-react';
-import { TradeFlowLogo } from '@/components/ui/TradeFlowLogo';
+import { CounterSlateLogo } from '@/components/ui/CounterSlateLogo';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -19,7 +19,7 @@ type DeviceMode =
   | 'android_inapp'
   | null;
 
-const DISMISS_KEY = 'tradeflow_install_dismissed_v3';
+const DISMISS_KEY = 'counterslate_install_dismissed_v1';
 
 function detectMobileInstallMode(): DeviceMode {
   if (typeof window === 'undefined') return null;
@@ -146,9 +146,9 @@ export function InstallAppBanner() {
       >
         <div className="flex items-center justify-between gap-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <TradeFlowLogo variant="icon" theme="dark" size={30} />
+            <CounterSlateLogo variant="icon" theme="dark" size={30} />
             <div className="min-w-0">
-              <p className="truncate text-xs font-bold text-white">Install TradeFlow App</p>
+              <p className="truncate text-xs font-bold text-white">Install CounterSlate App</p>
               <p className="truncate text-[11px] text-slate-300">
                 {isNativeReady
                   ? '1-tap install on your phone'
@@ -192,8 +192,8 @@ export function InstallAppBanner() {
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <TradeFlowLogo variant="icon" theme="light" size={30} />
-                <h3 className="text-sm font-extrabold text-slate-950">Install TradeFlow App</h3>
+                <CounterSlateLogo variant="icon" theme="light" size={30} />
+                <h3 className="text-sm font-extrabold text-slate-950">Install CounterSlate App</h3>
               </div>
               <button
                 type="button"
@@ -316,8 +316,8 @@ export function InstallAppBanner() {
 
             {(deviceMode === 'android_chrome' || deviceMode === 'android_inapp') && (
               <a
-                href="/downloads/TradeFlow-v1.0.apk"
-                download="TradeFlow-v1.0.apk"
+                href="/downloads/CounterSlate-v1.0.apk"
+                download="CounterSlate-v1.0.apk"
                 className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 py-2.5 text-xs font-extrabold text-slate-950 hover:bg-sky-400"
               >
                 <Download className="h-4 w-4" />

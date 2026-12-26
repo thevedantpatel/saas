@@ -4,13 +4,22 @@ import { InstallAppBanner } from '@/components/pwa/InstallAppBanner';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'TradeFlow — Inventory & Dispatch',
+  metadataBase: new URL('https://counterslate.in'),
+  title: 'CounterSlate — Orders, Stock & Accounts for Indian Distributors',
   description:
-    'Inventory, Shade/Batch Locking, WhatsApp AI Orders, Per-Client MRP Pricing, Delivery Challans & Tally Export',
+    'Clean counter billing, WhatsApp AI orders, shade/batch stock locking, 2-copy A4 delivery challans, Tally GST invoices & exports.',
+  openGraph: {
+    title: 'CounterSlate — Orders, Stock & Accounts',
+    description:
+      'Clean counter billing, WhatsApp AI orders, shade/batch stock locking, 2-copy A4 delivery challans & Tally GST exports.',
+    url: 'https://counterslate.in',
+    siteName: 'CounterSlate',
+    type: 'website',
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'TradeFlow',
+    title: 'CounterSlate',
   },
   icons: {
     icon: [
@@ -28,7 +37,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: 'cover',
-  themeColor: '#0B1221',
+  themeColor: '#111827',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -42,7 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-[100dvh] bg-[#F6F8FB] font-sans text-slate-900 antialiased">
+      <body className="min-h-[100dvh] bg-[#FAF9F6] font-sans text-[#151921] antialiased">
         <ToastProvider>
           {children}
           <InstallAppBanner />

@@ -1,7 +1,7 @@
 'use client';
 
 import { Check, Sparkles, Lock, ShieldCheck, Layers } from 'lucide-react';
-import { TradeFlowLogo } from '@/components/ui/TradeFlowLogo';
+import { CounterSlateLogo } from '@/components/ui/CounterSlateLogo';
 
 export function AuthMarketingPanel() {
   const pillars = [
@@ -28,7 +28,7 @@ export function AuthMarketingPanel() {
       <div className="relative space-y-4 lg:space-y-5">
         {/* Desktop Top Lockup */}
         <div className="hidden items-center justify-between gap-3 md:flex">
-          <TradeFlowLogo variant="full" theme="dark" size={38} />
+          <CounterSlateLogo variant="full" theme="dark" size={38} />
 
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
             <span className="relative flex h-2 w-2">

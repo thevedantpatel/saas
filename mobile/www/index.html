@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>TradeFlow</title>
+    <title>CounterSlate</title>
     <style>
       * { box-sizing: border-box; margin: 0; padding: 0; }
       body {
@@ -11,18 +11,18 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background: #0b1221;
-        color: #ffffff;
+        background: #111827;
+        color: #f7f5f0;
         font-family: system-ui, -apple-system, sans-serif;
         padding: 24px;
         text-align: center;
       }
       .card { max-width: 320px; }
-      h1 { font-size: 20px; margin-top: 16px; }
-      p { font-size: 13px; color: #94a3b8; margin-top: 8px; line-height: 1.5; }
+      h1 { font-size: 20px; margin-top: 16px; letter-spacing: -0.02em; }
+      p { font-size: 13px; color: #9ca3af; margin-top: 8px; line-height: 1.5; }
       button {
         margin-top: 20px;
-        background: #0284c7;
+        background: #c85a32;
         color: #ffffff;
         border: 0;
         border-radius: 14px;
@@ -35,19 +35,13 @@
   <body>
     <div class="card">
       <svg width="56" height="56" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="g" x1="0%" y1="100%" x2="100%" y2="0%">
-            <stop offset="0%" stop-color="#0284C7" />
-            <stop offset="100%" stop-color="#38BDF8" />
-          </linearGradient>
-        </defs>
-        <path d="M8 18L30 6V16L22 20.5V54L14 49V25L8 28.5V18Z" fill="#4338CA" />
-        <path d="M22 20.5L30 16V49L22 54V20.5Z" fill="#6366F1" />
-        <path d="M32 24L49 14L44 8L60 8L58 24L53 19L38 28V35L51 27.5V36L38 43.5V55L32 58.5V24Z" fill="url(#g)" />
+        <path d="M20 12H52L38 28H6L20 12Z" fill="#F7F5F0" />
+        <path d="M13.7 32.2H39.1L49.8 20H58L39.6 41H6L13.7 32.2Z" fill="#C85A32" />
+        <rect x="6" y="46" width="42" height="5.5" rx="0.8" fill="#C85A32" />
       </svg>
-      <h1>TradeFlow</h1>
+      <h1>CounterSlate</h1>
       <p>Please check your internet connection and tap Retry to open your shop workspace.</p>
-      <button onclick="window.location.href='https://saas-rabk.vercel.app/orders'">Retry</button>
+      <button onclick="window.location.href='https://counterslate.in/orders'">Retry</button>
     </div>
   </body>
 </html>

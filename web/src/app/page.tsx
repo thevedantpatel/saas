@@ -17,10 +17,10 @@ import { InteractiveSlangDemo } from '@/components/landing/InteractiveSlangDemo'
 import { PricingSection } from '@/components/landing/PricingSection';
 import { FaqSection } from '@/components/landing/FaqSection';
 import { MaterialSwatch } from '@/components/ui/MaterialSwatch';
-import { TradeFlowLogo } from '@/components/ui/TradeFlowLogo';
+import { CounterSlateLogo } from '@/components/ui/CounterSlateLogo';
 
 export const metadata: Metadata = {
-  title: 'TradeFlow — Inventory, Shade Locking & WhatsApp Billing for Interior Distributors',
+  title: 'CounterSlate — Inventory, Shade Locking & WhatsApp Billing for Interior Distributors',
   description:
     'Built exclusively for Indian tile, plywood, laminate, louver, door & adhesive distributors. Parse WhatsApp slang in 3 seconds, lock tile shades, keep mistry commissions secret, and export clean CSV to Tally. ₹999/month or ₹8,999/year.',
 };
@@ -39,49 +39,49 @@ const COMPARISON_ROWS: Array<{
   feature: string;
   paper: string | boolean;
   generic: string | boolean;
-  tradeflow: string | boolean;
+  counterslate: string | boolean;
 }> = [
   {
     feature: 'Turns WhatsApp slang ("balti", "patra", "farshi") into orders',
     paper: false,
     generic: false,
-    tradeflow: '3-sec AI + Auto-Learn',
+    counterslate: '3-sec AI + Auto-Learn',
   },
   {
     feature: 'Locks exact Tile Shade / Laminate Batch before tempo dispatch',
     paper: false,
     generic: 'Manual notes only',
-    tradeflow: 'Atomic Shade Lock',
+    counterslate: 'Atomic Shade Lock',
   },
   {
     feature: 'Secret Mistry / Architect Commission (never printed on customer PDF)',
     paper: 'Diary / risky',
     generic: false,
-    tradeflow: '100% Private Ledger',
+    counterslate: '100% Private Ledger',
   },
   {
     feature: '43 GST 2.0 Interior SKUs preloaded (dual UOM: box↔sqft, sheet↔sqft)',
     paper: false,
     generic: false,
-    tradeflow: true,
+    counterslate: true,
   },
   {
     feature: 'Supplier Purchase Bill PDF scanner (hides your purchase rate from staff)',
     paper: false,
     generic: false,
-    tradeflow: true,
+    counterslate: true,
   },
   {
     feature: '>₹5 Crore Turnover B2B Challan-only lock + Tally CSV export',
     paper: false,
     generic: 'Complex setup',
-    tradeflow: '1-Tap Toggle',
+    counterslate: '1-Tap Toggle',
   },
   {
     feature: 'No ERP training · Works on Phone + Computer + Unlimited Staff',
     paper: true,
     generic: 'Extra per user',
-    tradeflow: 'All Included',
+    counterslate: 'All Included',
   },
 ];
 
@@ -230,7 +230,7 @@ export default function MarketingHomePage() {
                 {
                   step: '02',
                   title: 'Forward WhatsApp or Tap Counter',
-                  desc: 'Forward any party message into TradeFlow AI or bill in 3 taps on the counter. Tile shades lock automatically so nothing gets double-sold.',
+                  desc: 'Forward any party message into CounterSlate AI or bill in 3 taps on the counter. Tile shades lock automatically so nothing gets double-sold.',
                 },
                 {
                   step: '03',
@@ -275,7 +275,7 @@ export default function MarketingHomePage() {
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">
                   Parties never type full SKU codes — they write <em>&ldquo;5 balti fevicol&rdquo;</em>,{' '}
-                  <em>&ldquo;18mm patra&rdquo;</em>, or <em>&ldquo;2x4 farshi&rdquo;</em>. TradeFlow
+                  <em>&ldquo;18mm patra&rdquo;</em>, or <em>&ldquo;2x4 farshi&rdquo;</em>. CounterSlate
                   parses it in 3 seconds and remembers every correction your clerk makes.
                 </p>
               </div>
@@ -288,7 +288,7 @@ export default function MarketingHomePage() {
                   Atomic Tile Shade &amp; Batch Locking
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                  Never send 18 boxes of Shade A and 7 boxes of Shade B by mistake. TradeFlow warns
+                  Never send 18 boxes of Shade A and 7 boxes of Shade B by mistake. CounterSlate warns
                   before dispatch if a single lot doesn&apos;t have enough stock and deducts
                   atomically.
                 </p>
@@ -316,7 +316,7 @@ export default function MarketingHomePage() {
                   Price-Free Purchase Bill Scanner + 1-Tap MRP Edit
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                  Upload a supplier PDF bill to add opening stock without typing — TradeFlow
+                  Upload a supplier PDF bill to add opening stock without typing — CounterSlate
                   automatically strips out your confidential purchase prices so staff only see MRPs.
                 </p>
               </div>
@@ -344,7 +344,7 @@ export default function MarketingHomePage() {
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-slate-600">
                   Route site leftovers back to Good Stock and broken pieces to Damaged separately.
-                  Install TradeFlow right on your Android or iPhone home screen with our fast mobile
+                  Install CounterSlate right on your Android or iPhone home screen with our fast mobile
                   dock.
                 </p>
               </div>
@@ -389,9 +389,9 @@ export default function MarketingHomePage() {
                     </div>
                     <div className="bg-[#0B1221] p-2.5">
                       <p className="mb-1.5 text-[10px] font-bold uppercase text-sky-400">
-                        TradeFlow
+                        CounterSlate
                       </p>
-                      {renderCompareCell(row.tradeflow, true)}
+                      {renderCompareCell(row.counterslate, true)}
                     </div>
                   </div>
                 </div>
@@ -406,7 +406,7 @@ export default function MarketingHomePage() {
                     <th className="px-5 py-4">What Matters at Your Counter</th>
                     <th className="px-4 py-4 text-center">WhatsApp / Register</th>
                     <th className="px-4 py-4 text-center">Generic Billing Apps</th>
-                    <th className="bg-[#0B1221] px-5 py-4 text-center text-white">TradeFlow</th>
+                    <th className="bg-[#0B1221] px-5 py-4 text-center text-white">CounterSlate</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200 text-sm">
@@ -416,7 +416,7 @@ export default function MarketingHomePage() {
                       <td className="px-4 py-4 text-center">{renderCompareCell(row.paper)}</td>
                       <td className="px-4 py-4 text-center">{renderCompareCell(row.generic)}</td>
                       <td className="bg-[#0B1221] px-5 py-4 text-center">
-                        {renderCompareCell(row.tradeflow, true)}
+                        {renderCompareCell(row.counterslate, true)}
                       </td>
                     </tr>
                   ))}
@@ -436,10 +436,10 @@ export default function MarketingHomePage() {
         <section className="px-4 py-16 sm:px-6 sm:py-20">
           <div className="mx-auto max-w-5xl overflow-hidden rounded-[32px] bg-[#0B1221] px-6 py-12 text-center text-white shadow-2xl sm:px-12 sm:py-16">
             <div className="mx-auto flex justify-center">
-              <TradeFlowLogo variant="full" theme="dark" size={40} />
+              <CounterSlateLogo variant="full" theme="dark" size={40} />
             </div>
             <h2 className="mx-auto mt-6 max-w-2xl text-2xl font-extrabold tracking-tight text-white sm:text-4xl">
-              Try TradeFlow on your own stock list today.
+              Try CounterSlate on your own stock list today.
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
               Start in 30 seconds with your +91 mobile number. Plans start at{' '}
@@ -455,8 +455,8 @@ export default function MarketingHomePage() {
                 <ArrowRight className="h-4 w-4 shrink-0" />
               </Link>
               <a
-                href="/downloads/TradeFlow-v1.0.apk"
-                download="TradeFlow-v1.0.apk"
+                href="/downloads/CounterSlate-v1.0.apk"
+                download="CounterSlate-v1.0.apk"
                 className="inline-flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-2xl border border-white/15 bg-white/10 px-5 text-sm font-bold text-white transition hover:bg-white/20 sm:w-auto sm:px-6"
               >
                 <Smartphone className="h-4 w-4 shrink-0 text-sky-400" />
@@ -470,7 +470,7 @@ export default function MarketingHomePage() {
       {/* FOOTER */}
       <footer className="border-t border-slate-200 bg-white pb-20 pt-10 md:pb-10">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6">
-          <TradeFlowLogo variant="full" theme="light" size={30} />
+          <CounterSlateLogo variant="full" theme="light" size={30} />
           <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-semibold text-slate-500">
             <a href="#features" className="hover:text-slate-900">
               Features
@@ -486,7 +486,7 @@ export default function MarketingHomePage() {
             </Link>
           </div>
           <p className="text-xs text-slate-400">
-            © {new Date().getFullYear()} TradeFlow · Made for Indian Distributors
+            © {new Date().getFullYear()} CounterSlate · Made for Indian Distributors
           </p>
         </div>
       </footer>

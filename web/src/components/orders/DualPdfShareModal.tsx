@@ -26,7 +26,7 @@ export function DualPdfShareModal({ payload, onClose }: DualPdfShareModalProps) 
   const cachedBlobRef = useRef<{ url: string; blob: Blob } | null>(null);
 
   const safeFilename = (docNum: string) =>
-    `${(docNum || 'TradeFlow-Doc').replace(/[^A-Za-z0-9_-]+/g, '-')}.pdf`;
+    `${(docNum || 'CounterSlate-Doc').replace(/[^A-Za-z0-9_-]+/g, '-')}.pdf`;
 
   const getPdfBlob = useCallback(async (url: string): Promise<Blob> => {
     if (cachedBlobRef.current?.url === url) {

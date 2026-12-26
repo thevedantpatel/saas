@@ -3,12 +3,12 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Menu, X, ArrowRight } from 'lucide-react';
-import { TradeFlowLogo } from '@/components/ui/TradeFlowLogo';
+import { CounterSlateLogo } from '@/components/ui/CounterSlateLogo';
 
 const NAV_LINKS = [
   { href: '#how-it-works', label: 'How It Works' },
   { href: '#features', label: 'Features' },
-  { href: '#compare', label: 'Why TradeFlow' },
+  { href: '#compare', label: 'Why CounterSlate' },
   { href: '#pricing', label: 'Pricing' },
   { href: '#faq', label: 'FAQ' },
 ];
@@ -19,8 +19,8 @@ export function LandingNavbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        <Link href="/" className="flex items-center" aria-label="TradeFlow Home">
-          <TradeFlowLogo variant="full" theme="light" size={34} />
+        <Link href="/" className="flex items-center" aria-label="CounterSlate Home">
+          <CounterSlateLogo variant="full" theme="light" size={34} />
         </Link>
 
         <nav className="hidden items-center gap-7 md:flex" aria-label="Primary">

@@ -166,7 +166,7 @@ export default function OrderHistoryPage() {
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = blobUrl;
-      a.download = `${(doc.doc_number || 'TradeFlow-Doc').replace(/[^A-Za-z0-9_-]+/g, '-')}.pdf`;
+      a.download = `${(doc.doc_number || 'CounterSlate-Doc').replace(/[^A-Za-z0-9_-]+/g, '-')}.pdf`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -193,7 +193,7 @@ export default function OrderHistoryPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `tradeflow-tally-${new Date().toISOString().slice(0, 10)}.${format}`;
+      a.download = `counterslate-tally-${new Date().toISOString().slice(0, 10)}.${format}`;
       a.click();
       URL.revokeObjectURL(url);
       showToast(

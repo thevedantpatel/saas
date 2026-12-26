@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">TradeFlow</string>
-    <string name="title_activity_main">TradeFlow</string>
+    <string name="app_name">CounterSlate</string>
+    <string name="title_activity_main">CounterSlate</string>
     <string name="package_name">in.tradeflow.app</string>
     <string name="custom_url_scheme">in.tradeflow.app</string>
 </resources>

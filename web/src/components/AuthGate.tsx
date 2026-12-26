@@ -12,7 +12,7 @@ import { MobileGlassDock } from '@/components/layout/MobileGlassDock';
 import { CommandPalette } from '@/components/layout/CommandPalette';
 import { AuthSplitShell } from '@/components/auth/AuthSplitShell';
 import { useToast } from '@/components/ui/ToastContext';
-import { TradeFlowLogo } from '@/components/ui/TradeFlowLogo';
+import { CounterSlateLogo } from '@/components/ui/CounterSlateLogo';
 import { NotificationBell } from '@/components/layout/NotificationBell';
 
 interface StaffContextValue {
@@ -272,7 +272,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen items-center justify-center bg-[#F6F8FB] p-6">
         <div className="flex items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-5 py-3.5 shadow-sm">
           <div className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
-          <p className="text-sm font-medium text-slate-600">Loading TradeFlow workspace...</p>
+          <p className="text-sm font-medium text-slate-600">Loading CounterSlate workspace...</p>
         </div>
       </div>
     );
@@ -350,7 +350,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                   aria-label="Business & Profile Settings"
                   className="md:hidden"
                 >
-                  <TradeFlowLogo variant="icon" theme="light" size={28} />
+                  <CounterSlateLogo variant="icon" theme="light" size={28} />
                 </Link>
                 <div className="min-w-0">
                   <h1 className="truncate text-sm font-semibold tracking-tight text-slate-900 sm:hidden">
@@ -426,7 +426,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                   onClick={() => setMobileMenuOpen(false)}
                   className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1 -m-1 transition hover:bg-slate-50"
                 >
-                  <TradeFlowLogo variant="icon" theme="light" size={32} />
+                  <CounterSlateLogo variant="icon" theme="light" size={32} />
                   <div className="min-w-0">
                     <p className="truncate text-sm font-extrabold text-slate-950">
                       {client.business_name}

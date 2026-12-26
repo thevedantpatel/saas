@@ -35,7 +35,7 @@ interface NotificationBellProps {
   onLiveEvent?: () => Promise<void>;
 }
 
-const READ_STORAGE_KEY = 'tradeflow_read_notifs_v1';
+const READ_STORAGE_KEY = 'counterslate_read_notifs_v1';
 
 function loadReadIds(): Set<string> {
   if (typeof window === 'undefined') return new Set();
@@ -87,7 +87,7 @@ async function fireBrowserNotification(title: string, body: string): Promise<boo
           body,
           icon: '/icon-192.png',
           badge: '/icon-192.png',
-          tag: `tradeflow-${Date.now()}`,
+          tag: `counterslate-${Date.now()}`,
         });
         return true;
       }
@@ -295,7 +295,7 @@ export function NotificationBell({
     if (!supabase || !clientId) return;
 
     const channel = supabase
-      .channel(`tradeflow-alerts-${clientId}`)
+      .channel(`counterslate-alerts-${clientId}`)
       .on(
         'postgres_changes',
         {
@@ -428,7 +428,7 @@ export function NotificationBell({
         playSoftChime();
         showToast('Phone / browser alerts enabled!', 'success');
         await fireBrowserNotification(
-          'TradeFlow Alerts Active',
+          'CounterSlate Alerts Active',
           'You will be notified of new WhatsApp orders & approvals.'
         );
       } else {
@@ -443,7 +443,7 @@ export function NotificationBell({
     playSoftChime();
     showToast('Test alert fired!', 'success');
     await fireBrowserNotification(
-      'TradeFlow Test Notification',
+      'CounterSlate Test Notification',
       'Live WhatsApp order & dispatch alerts are working on this device.'
     );
   };
@@ -547,7 +547,7 @@ export function NotificationBell({
 
           {permission === 'unsupported' && (
             <div className="border-b border-slate-100 bg-slate-50 px-4 py-2 text-[11px] text-slate-600">
-              In-app live alerts &amp; bell badges are active. On iPhone, add TradeFlow to your Home
+              In-app live alerts &amp; bell badges are active. On iPhone, add CounterSlate to your Home
               Screen via Safari to enable pop-up banners.
             </div>
           )}

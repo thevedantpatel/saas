@@ -80,7 +80,7 @@ export function PricingSection() {
                 </span>
               </div>
               <p className="mt-2 text-sm text-slate-500">
-                Try TradeFlow on your live counter with zero long-term commitment.
+                Try CounterSlate on your live counter with zero long-term commitment.
               </p>
 
               <div className="mt-6 flex items-baseline gap-1.5">
@@ -178,7 +178,7 @@ export function PricingSection() {
         <div className="mx-auto mt-10 max-w-4xl rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
           <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
             <ShieldCheck className="h-5 w-5 text-emerald-600" />
-            <span>Every TradeFlow subscription includes:</span>
+            <span>Every CounterSlate subscription includes:</span>
           </div>
           <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {INCLUDED_FEATURES.map((feat) => (

@@ -136,12 +136,37 @@ whatsappRouter.post('/', async (req: Request, res: Response) => {
       return;
     }
 
-    // MVP strictly supports text + photo captions only (no voice notes)
-    if (message.type === 'audio') return;
-
     const senderPhone = String(message.from || '');
     const waMessageId = String(message.id || '');
-    const rawText = String(message.text?.body || message.image?.caption || '').trim();
+    let rawText = String(message.text?.body || message.image?.caption || '').trim();
+
+    if (message.type === 'audio' && message.audio?.id && process.env.META_WA_ACCESS_TOKEN) {
+      try {
+        const metaRes = await fetch(`https://graph.facebook.com/v21.0/${message.audio.id}`, {
+          headers: { Authorization: `Bearer ${process.env.META_WA_ACCESS_TOKEN}` },
+        });
+        if (metaRes.ok) {
+          const metaJson = (await metaRes.json()) as { url?: string; mime_type?: string };
+          if (metaJson.url) {
+            const mediaRes = await fetch(metaJson.url, {
+              headers: { Authorization: `Bearer ${process.env.META_WA_ACCESS_TOKEN}` },
+            });
+            if (mediaRes.ok) {
+              const audioBuf = Buffer.from(await mediaRes.arrayBuffer());
+              const { transcribeAudioBuffer } = await import('../services/aiTools');
+              const tr = await transcribeAudioBuffer(audioBuf, metaJson.mime_type || 'audio/ogg', 'wa-voice.ogg');
+              if (tr.transcript) {
+                rawText = tr.transcript;
+                console.log(`[WA Webhook] Whisper transcribed audio: "${rawText.slice(0, 80)}"`);
+              }
+            }
+          }
+        }
+      } catch (err) {
+        console.warn('[WA Webhook] Voice transcription skipped:', err instanceof Error ? err.message : err);
+      }
+      if (!rawText) return;
+    }
 
     console.log(`[WA Webhook] Incoming ${message.type} from ${senderPhone}: "${rawText.slice(0, 80)}"`);
 

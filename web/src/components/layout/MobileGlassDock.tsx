@@ -7,9 +7,10 @@ import { MessageSquare, Plus, Wallet, History, Boxes } from 'lucide-react';
 interface MobileGlassDockProps {
   pendingDraftCount: number;
   missingMrpCount: number;
+  isGodown?: boolean;
 }
 
-export function MobileGlassDock({ pendingDraftCount, missingMrpCount }: MobileGlassDockProps) {
+export function MobileGlassDock({ pendingDraftCount, missingMrpCount, isGodown }: MobileGlassDockProps) {
   const pathname = usePathname();
 
   const isOrders = pathname === '/orders';
@@ -17,6 +18,38 @@ export function MobileGlassDock({ pendingDraftCount, missingMrpCount }: MobileGl
   const isMoney = pathname.startsWith('/money');
   const isHistory = pathname.startsWith('/history');
   const isStock = pathname.startsWith('/stock');
+
+  if (isGodown) {
+    return (
+      <nav
+        aria-label="Godown Navigation"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E7E4DC] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+      >
+        <div className="grid h-16 grid-cols-2 items-center px-2">
+          <Link
+            prefetch
+            href="/orders"
+            className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-xs font-bold ${
+              isOrders ? 'text-[#C85A32]' : 'text-[#5C6470]'
+            }`}
+          >
+            <MessageSquare className="h-5 w-5" />
+            <span>To Dispatch</span>
+          </Link>
+          <Link
+            prefetch
+            href="/stock"
+            className={`flex min-h-[52px] flex-col items-center justify-center gap-0.5 text-xs font-bold ${
+              isStock ? 'text-[#C85A32]' : 'text-[#5C6470]'
+            }`}
+          >
+            <Boxes className="h-5 w-5" />
+            <span>Stock &amp; Breakage</span>
+          </Link>
+        </div>
+      </nav>
+    );
+  }
 
   return (
     <nav

@@ -14,6 +14,7 @@ import { AuthSplitShell } from '@/components/auth/AuthSplitShell';
 import { useToast } from '@/components/ui/ToastContext';
 import { CounterSlateLogo } from '@/components/ui/CounterSlateLogo';
 import { NotificationBell } from '@/components/layout/NotificationBell';
+import { I18nProvider } from '@/lib/i18n';
 
 interface StaffContextValue {
   staff: StaffProfile;
@@ -318,6 +319,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         : baseMeta;
 
   return (
+    <I18nProvider>
     <StaffCtx.Provider
       value={{
         staff,
@@ -413,6 +415,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         <MobileGlassDock
           pendingDraftCount={pendingDraftCount}
           missingMrpCount={effectiveMissingMrpCount}
+          isGodown={staff.role === 'godown'}
         />
 
         {/* Mobile Shop Menu Bottom Sheet (replaces crowded header icons) */}
@@ -594,5 +597,6 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         />
       </div>
     </StaffCtx.Provider>
+    </I18nProvider>
   );
 }

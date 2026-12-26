@@ -24,6 +24,7 @@ import { formatINR, getInitials } from '@/lib/format';
 import { getPartyCommissionRulesMap } from '@/lib/pricing';
 import { PartyRateRulesSection, PartyRatesModal } from '@/components/modals/PartyRatesModal';
 import { Party360Drawer } from '@/components/parties/Party360Drawer';
+import { CrmRadarPanel } from '@/components/parties/CrmRadarPanel';
 
 type PartyRole = Party['party_type'];
 type RoleFilter = 'all' | PartyRole;
@@ -58,6 +59,8 @@ export default function PartiesPage() {
   const [query, setQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [party360Id, setParty360Id] = useState<string | null>(null);
+  const [showRadar, setShowRadar] = useState(false);
+  const [scanningCard, setScanningCard] = useState(false);
 
   // Add / Edit modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -370,15 +373,76 @@ export default function PartiesPage() {
           />
         </div>
 
-        <button
-          type="button"
-          onClick={openAddModal}
-          className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white transition hover:bg-indigo-700"
-        >
-          <Plus className="h-4 w-4" />
-          Add Party / Contact
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setShowRadar((s) => !s)}
+            className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border px-3.5 text-xs font-semibold transition ${
+              showRadar
+                ? 'border-[#C85A32] bg-[#FBF1EC] text-[#C85A32]'
+                : 'border-[#E7E4DC] bg-white text-[#111827] hover:bg-[#FAF9F6]'
+            }`}
+          >
+            {showRadar ? 'Directory' : 'CRM Radar'}
+          </button>
+
+          <label className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#E7E4DC] bg-white px-3.5 text-xs font-semibold text-[#111827] hover:bg-[#FAF9F6]">
+            {scanningCard ? 'Scanning…' : 'Scan Card'}
+            <input
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                setScanningCard(true);
+                try {
+                  const fd = new FormData();
+                  fd.append('file', file);
+                  const res = await apiFetch<{
+                    ok: boolean;
+                    businessName?: string;
+                    contactPerson?: string;
+                    phone?: string;
+                    city?: string;
+                    gstin?: string;
+                    suggestedRole?: PartyRole;
+                    message?: string;
+                  }>('/ai/scan-card', { method: 'POST', body: fd });
+                  openAddModal();
+                  if (res.ok) {
+                    if (res.businessName || res.contactPerson) setName(res.businessName || res.contactPerson || '');
+                    if (res.phone) setPhone(res.phone);
+                    if (res.city) setCity(res.city);
+                    if (res.gstin) setGstin(res.gstin);
+                    if (res.suggestedRole) setPartyType(res.suggestedRole);
+                    showToast('Card read in RAM — image discarded!', 'success');
+                  } else {
+                    showToast(res.message || 'Fill details manually', 'warning');
+                  }
+                } catch {
+                  showToast('Card scan unavailable right now', 'warning');
+                } finally {
+                  setScanningCard(false);
+                }
+              }}
+            />
+          </label>
+
+          <button
+            type="button"
+            onClick={openAddModal}
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white transition hover:bg-indigo-700"
+          >
+            <Plus className="h-4 w-4" />
+            Add Party / Contact
+          </button>
+        </div>
       </div>
+
+      {showRadar && <CrmRadarPanel onOpenParty={(id) => setParty360Id(id)} />}
 
       {/* Role Filter Chips */}
       <div className="-mx-1 flex items-center gap-1.5 overflow-x-auto px-1 pb-1 no-scrollbar sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">

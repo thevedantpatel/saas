@@ -27,7 +27,7 @@ export interface StaffProfile {
   client_id: string;
   name: string;
   phone_number: string;
-  role: 'owner' | 'counter' | 'godown';
+  role: 'owner' | 'counter' | 'godown' | 'salesman' | 'ca_readonly';
   clients?: ClientRecord | ClientRecord[] | null;
 }
 

@@ -7,6 +7,7 @@ import { useStaff } from '@/components/AuthGate';
 import { useToast } from '@/components/ui/ToastContext';
 import { formatINR } from '@/lib/format';
 import { TallyExportV2Card } from '@/components/settings/TallyExportV2Card';
+import { StaffAndLangCard } from '@/components/settings/StaffAndLangCard';
 
 interface TemplateSettingsState {
   shop_address: string;
@@ -1046,6 +1047,7 @@ export default function SettingsTemplatePage() {
       </div>
 
       <TallyExportV2Card />
+      <StaffAndLangCard />
     </div>
   );
 }

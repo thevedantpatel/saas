@@ -394,3 +394,72 @@ settingsRouter.put('/party-commissions', requireStaffAuth, async (req: AuthedReq
 
   res.json({ ok: true, party_commission_rules: nextMap });
 });
+
+// GET /settings/staff — List tenant staff members for Staff Role Lock
+settingsRouter.get('/staff', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  const supabase = getSupabaseAdmin()!;
+  const { clientId } = req.staff!;
+  const { data, error } = await supabase
+    .from('staff_users')
+    .select('id, name, phone_number, role, is_active, created_at')
+    .eq('client_id', clientId)
+    .order('created_at', { ascending: true });
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
+  }
+  res.json({ ok: true, staff: data || [] });
+});
+
+// PATCH /settings/staff/:id — Owner updates a staff member's role or active flag
+settingsRouter.patch('/staff/:id', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  if (req.staff!.role !== 'owner') {
+    res.status(403).json({ error: 'Only Owner can change staff roles' });
+    return;
+  }
+  const role = req.body?.role ? String(req.body.role) : undefined;
+  const isActive = typeof req.body?.is_active === 'boolean' ? req.body.is_active : undefined;
+  if (role && !['owner', 'counter', 'godown', 'salesman', 'ca_readonly'].includes(role)) {
+    res.status(400).json({ error: 'Invalid role' });
+    return;
+  }
+  const update: Record<string, unknown> = {};
+  if (role) update.role = role;
+  if (isActive !== undefined) update.is_active = isActive;
+
+  const supabase = getSupabaseAdmin()!;
+  const { data, error } = await supabase
+    .from('staff_users')
+    .update(update)
+    .eq('id', String(req.params.id))
+    .eq('client_id', req.staff!.clientId)
+    .select('id, name, phone_number, role, is_active')
+    .single();
+  if (error) {
+    res.status(409).json({
+      error: error.message.includes('check constraint')
+        ? 'Run ALL_PHASE2A_TO_4_MASTER.sql in Supabase to enable Salesman & CA Read-Only roles.'
+        : error.message,
+    });
+    return;
+  }
+  res.json({ ok: true, staff: data });
+});
+
+// PATCH /settings/lang — Update preferred language (en/hi/mr/gu)
+settingsRouter.patch('/lang', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  const lang = String(req.body?.preferred_lang || 'en');
+  if (!['en', 'hi', 'mr', 'gu'].includes(lang)) {
+    res.status(400).json({ error: 'Unsupported language' });
+    return;
+  }
+  const supabase = getSupabaseAdmin()!;
+  const { data: current } = await supabase
+    .from('clients')
+    .select('template_settings')
+    .eq('id', req.staff!.clientId)
+    .maybeSingle();
+  const tpl = { ...((current?.template_settings as Record<string, unknown>) || {}), preferred_lang: lang };
+  await supabase.from('clients').update({ template_settings: tpl }).eq('id', req.staff!.clientId);
+  res.json({ ok: true, preferred_lang: lang });
+});

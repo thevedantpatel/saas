@@ -40,7 +40,23 @@ export function MidnightSidebar({
 }: MidnightSidebarProps) {
   const pathname = usePathname();
 
-  const navItems = [
+  const isGodown = staff.role === 'godown';
+  const navItems = isGodown
+    ? [
+        {
+          href: '/orders',
+          label: 'To Dispatch',
+          icon: MessageSquare,
+          badge: null,
+        },
+        {
+          href: '/stock',
+          label: 'Stock & Breakage',
+          icon: Boxes,
+          badge: null,
+        },
+      ]
+    : [
     {
       href: '/orders',
       label: 'WhatsApp Inbox',

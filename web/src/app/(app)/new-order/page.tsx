@@ -28,6 +28,7 @@ import { ClientItem, Party, PartyPricingRule } from '@/lib/types';
 import { MaterialSwatch } from '@/components/ui/MaterialSwatch';
 import { QuickPartyDrawer } from '@/components/modals/QuickPartyDrawer';
 import { DualPdfShareModal, ShareSheetPayload } from '@/components/orders/DualPdfShareModal';
+import { OrderSmartAssist } from '@/components/orders/OrderSmartAssist';
 
 const CATEGORY_LABELS: Record<string, string> = {
   tiles: 'Tiles & Flooring',
@@ -440,6 +441,18 @@ export default function NewOrderPage() {
             />
           </div>
         </div>
+
+        <OrderSmartAssist
+          categories={Object.keys(cart)
+            .filter((id) => cart[id] > 0)
+            .map((id) => items.find((i) => i.id === id)?.category || '')
+            .filter(Boolean)}
+          orderTotal={cartSummary.grandTotal}
+          onSearchHint={(hint) => {
+            setCategoryFilter('all');
+            setSearchQuery(hint);
+          }}
+        />
 
         {availableCategories.length > 1 && (
           <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 no-scrollbar sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0">

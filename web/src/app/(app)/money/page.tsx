@@ -32,9 +32,10 @@ import {
 } from '@/lib/types';
 import { OutstandingsPanel } from '@/components/money/OutstandingsPanel';
 import { DaybookPanel } from '@/components/money/DaybookPanel';
+import { BankMatcherPanel } from '@/components/money/BankMatcherPanel';
 
 type BookFilter = 'combined' | 'gst' | 'memo';
-type SubTab = 'activity' | 'outstandings' | 'daybook' | 'galla' | 'banks';
+type SubTab = 'activity' | 'outstandings' | 'daybook' | 'bank_match' | 'galla' | 'banks';
 type PaymentMode = 'cash' | 'upi' | 'neft_rtgs' | 'cheque';
 
 const MODE_LABELS: Record<string, string> = {
@@ -682,6 +683,7 @@ export default function MoneyPage() {
             ['activity', `Activity (${recentVouchers.length})`],
             ['outstandings', 'Outstandings & Aging'],
             ['daybook', 'Daybook'],
+            ['bank_match', 'AI Bank Matcher'],
             ['galla', `Galla & Expenses (${todayExpenses.length})`],
             ['banks', `Banks & Cash (${accounts.length})`],
           ] as const
@@ -703,6 +705,9 @@ export default function MoneyPage() {
 
       {subTab === 'outstandings' && <OutstandingsPanel book={book} />}
       {subTab === 'daybook' && <DaybookPanel book={book} />}
+      {subTab === 'bank_match' && (
+        <BankMatcherPanel accounts={accounts} parties={parties} onMatched={() => void loadSummary(book)} />
+      )}
 
       {/* Activity Tab */}
       {subTab === 'activity' && (
@@ -924,7 +929,44 @@ export default function MoneyPage() {
             className="max-h-[90dvh] w-full max-w-md space-y-4 overflow-y-auto rounded-t-3xl border border-[#E7E4DC] bg-white p-5 pb-[max(24px,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-2xl sm:pb-5"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-[#111827]">Record Money In (Receipt)</h2>
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-base font-bold text-[#111827]">Record Money In (Receipt)</h2>
+                <label className="cursor-pointer rounded-full border border-[#F0D2C5] bg-[#FBF1EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#C85A32]">
+                  Read UPI Shot
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file) return;
+                      try {
+                        const fd = new FormData();
+                        fd.append('file', file);
+                        const res = await apiFetch<{
+                          ok: boolean;
+                          amount?: number;
+                          utr?: string;
+                          suggestedPartyId?: string | null;
+                          message?: string;
+                        }>('/ai/scan-upi', { method: 'POST', body: fd });
+                        if (res.ok) {
+                          setInMode('upi');
+                          if (res.amount) setInAmount(String(res.amount));
+                          if (res.utr) setInRef(res.utr);
+                          if (res.suggestedPartyId) setInPartyId(res.suggestedPartyId);
+                          showToast('UPI read in RAM — image discarded!', 'success');
+                        } else {
+                          showToast(res.message || 'Could not read screenshot', 'warning');
+                        }
+                      } catch {
+                        showToast('UPI reader unavailable', 'warning');
+                      }
+                    }}
+                  />
+                </label>
+              </div>
               <button type="button" onClick={() => setModal(null)} className="rounded-lg p-1 text-[#5C6470]">
                 <X className="h-5 w-5" />
               </button>

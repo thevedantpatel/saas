@@ -5,7 +5,7 @@ export interface StaffContext {
   authUserId: string;
   staffUserId: string;
   clientId: string;
-  role: 'owner' | 'counter' | 'godown';
+  role: 'owner' | 'counter' | 'godown' | 'salesman' | 'ca_readonly';
   name: string;
 }
 

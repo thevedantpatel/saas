@@ -266,3 +266,105 @@ export interface GstinLookupResponse {
   note?: string;
 }
 
+export interface OutstandingBillRow {
+  id: string;
+  doc_number: string | null;
+  doc_type: string;
+  book_type: 'gst' | 'memo';
+  party_id: string;
+  party_name: string;
+  party_phone: string | null;
+  total_amount: number;
+  paid_amount: number;
+  converted_amount: number;
+  balance_due: number;
+  due_date: string;
+  days_overdue: number;
+  aging_bucket: 'current' | '0-15' | '16-30' | '31-60' | '60+';
+  created_at: string;
+}
+
+export interface OutstandingPartyRow {
+  party_id: string;
+  party_name: string;
+  party_phone: string | null;
+  party_type: string | null;
+  gst_due: number;
+  memo_due: number;
+  total_due: number;
+  overdue_due: number;
+  bill_count: number;
+  max_days_overdue: number;
+}
+
+export interface OutstandingsResponse {
+  ok: boolean;
+  migrationPending?: boolean;
+  book: 'combined' | 'gst' | 'memo';
+  today?: string;
+  buckets: {
+    current: number;
+    '0-15': number;
+    '16-30': number;
+    '31-60': number;
+    '60+': number;
+    total: number;
+  };
+  bills: OutstandingBillRow[];
+  parties: OutstandingPartyRow[];
+}
+
+export interface DaybookResponse {
+  ok: boolean;
+  migrationPending?: boolean;
+  date: string;
+  book: 'combined' | 'gst' | 'memo';
+  summary: {
+    totalSales: number;
+    totalReturns: number;
+    totalReceipts: number;
+    totalPayments: number;
+    totalExpenses: number;
+  };
+  entries: Array<{
+    id: string;
+    kind: string;
+    ref_number: string | null;
+    book_type: 'gst' | 'memo';
+    party_name: string;
+    mode: string;
+    debit: number;
+    credit: number;
+    narration?: string | null;
+    created_at: string;
+  }>;
+}
+
+export interface QuotationRow {
+  id: string;
+  quote_number: string;
+  party_id: string;
+  site_name: string | null;
+  quote_date: string;
+  valid_until: string | null;
+  status: 'draft' | 'sent' | 'accepted' | 'converted' | 'expired';
+  subtotal_taxable: number;
+  total_gst: number;
+  total_amount: number;
+  notes: string | null;
+  converted_document_id: string | null;
+  parties?: { name: string; phone?: string | null; party_type?: string | null } | null;
+  quotation_items?: Array<{
+    id: string;
+    client_item_id: string | null;
+    item_name: string;
+    quantity: number;
+    uom: string;
+    unit_rate: number;
+    discount_pct: number;
+    gst_rate: number;
+    line_total: number;
+  }>;
+}
+
+

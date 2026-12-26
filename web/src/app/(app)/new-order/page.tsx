@@ -68,6 +68,10 @@ export default function NewOrderPage() {
   const [dupPendingApprove, setDupPendingApprove] = useState<boolean | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [sharePayload, setSharePayload] = useState<ShareSheetPayload | null>(null);
+  const [instantPaid, setInstantPaid] = useState(false);
+  const [instantMode, setInstantMode] = useState<'cash' | 'upi'>('cash');
+  const [cashAccountId, setCashAccountId] = useState('');
+  const [upiAccountId, setUpiAccountId] = useState('');
 
   const loadMasterData = useCallback(async () => {
     const supabase = getSupabaseBrowser();
@@ -97,6 +101,15 @@ export default function NewOrderPage() {
 
   useEffect(() => {
     loadMasterData();
+    apiFetch<{ accounts?: Array<{ id: string; account_type: string }> }>('/accounts/summary')
+      .then((res) => {
+        const list = res.accounts || [];
+        const cash = list.find((a) => a.account_type === 'cash');
+        const upi = list.find((a) => a.account_type === 'upi') || list.find((a) => a.account_type === 'bank');
+        if (cash) setCashAccountId(cash.id);
+        if (upi) setUpiAccountId(upi.id);
+      })
+      .catch(() => {});
   }, [loadMasterData]);
 
   useEffect(() => {
@@ -293,13 +306,25 @@ export default function NewOrderPage() {
       );
 
       if (approveNow) {
+        const chosenAccountId = instantMode === 'cash' ? cashAccountId : upiAccountId || cashAccountId;
         const approved = await apiFetch<{
           ok: boolean;
           result: { doc_number: string };
           pdf_url: string | null;
+          instant_cash_voucher?: { voucher_number?: string } | null;
         }>('/orders/approve', {
           method: 'POST',
-          body: JSON.stringify({ document_id: created.document.id }),
+          body: JSON.stringify({
+            document_id: created.document.id,
+            ...(instantPaid && chosenAccountId
+              ? {
+                  instant_cash: {
+                    bank_account_id: chosenAccountId,
+                    payment_mode: instantMode,
+                  },
+                }
+              : {}),
+          }),
         });
 
         setSharePayload({
@@ -311,7 +336,11 @@ export default function NewOrderPage() {
           hasHiddenCommission: pricingEnabled && cartSummary.commAmount > 0,
           hidePrice: !pricingEnabled || (effectiveMode === 'challan' && !showPricesOnDc),
         });
-        showToast(`Issued ${approved.result?.doc_number || 'Order'}`, 'success');
+        const paidNote = approved.instant_cash_voucher?.voucher_number
+          ? ` + Receipt ${approved.instant_cash_voucher.voucher_number}`
+          : '';
+        showToast(`Issued ${approved.result?.doc_number || 'Order'}${paidNote}`, 'success');
+        setInstantPaid(false);
       } else {
         showToast('Saved as Draft (stock not deducted yet) — view in Inbox → Saved Drafts', 'warning');
       }
@@ -886,6 +915,38 @@ export default function NewOrderPage() {
                   Both (DC + GST Bill)
                 </option>
               </select>
+            )}
+
+            {pricingEnabled && (cashAccountId || upiAccountId) && (
+              <div className="rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] px-3 py-2 space-y-2">
+                <label className="flex items-center justify-between text-xs font-semibold text-[#111827] cursor-pointer">
+                  <span>Paid Cash / UPI Now</span>
+                  <input
+                    type="checkbox"
+                    checked={instantPaid}
+                    onChange={(e) => setInstantPaid(e.target.checked)}
+                    className="h-4 w-4 accent-[#C85A32]"
+                  />
+                </label>
+                {instantPaid && (
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(['cash', 'upi'] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setInstantMode(m)}
+                        className={`rounded-lg py-1 text-[11px] font-bold uppercase border ${
+                          instantMode === m
+                            ? 'bg-[#C85A32] text-white border-[#C85A32]'
+                            : 'bg-white text-slate-600 border-[#E7E4DC]'
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
 
             <button

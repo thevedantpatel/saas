@@ -10,6 +10,8 @@ import {
 } from '../services/pricingEngine';
 import { generateDocumentPdfBuffer } from '../services/pdfGenerator';
 import { sendStaffWhatsAppLink } from './whatsapp';
+import { isMissingSchemaError } from '../lib/dbErrors';
+import crypto from 'crypto';
 
 export const ordersRouter = Router();
 
@@ -52,6 +54,28 @@ const createOrderSchema = z.object({
 
 const approveSchema = z.object({
   document_id: z.string().uuid(),
+  instant_cash: z
+    .object({
+      bank_account_id: z.string().uuid(),
+      payment_mode: z.enum(['cash', 'upi', 'neft_rtgs', 'cheque', 'card']).default('cash'),
+      reference_no: z.string().max(100).optional(),
+    })
+    .optional(),
+});
+
+const clubToInvoiceSchema = z.object({
+  party_id: z.string().uuid(),
+  invoice_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  notes: z.string().max(400).optional(),
+  dc_items: z
+    .array(
+      z.object({
+        dc_item_id: z.string().uuid(),
+        qty: z.number().positive(),
+        unit_rate: z.number().nonnegative().optional(),
+      })
+    )
+    .min(1),
 });
 
 // POST /orders/check-duplicate — 30-min Soft Warning (Section 3.4b)
@@ -453,7 +477,70 @@ ordersRouter.post('/approve', requireStaffAuth, async (req: AuthedRequest, res: 
     }
   }
 
-  res.json({ ok: true, result: rpcResult, pdf_url: signedPdfUrl });
+  let instantCashVoucher: Record<string, unknown> | null = null;
+  if (parsed.data.instant_cash && fullDoc && Number(fullDoc.total_amount || 0) > 0) {
+    const bookType = fullDoc.doc_type === 'challan' ? 'memo' : 'gst';
+    const { data: vchData, error: vchErr } = await supabase.rpc('record_voucher_atomic', {
+      p_client_id: clientId,
+      p_voucher_type: 'receipt',
+      p_book_type: bookType,
+      p_voucher_date: new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10),
+      p_party_id: fullDoc.party_id,
+      p_bank_account_id: parsed.data.instant_cash.bank_account_id,
+      p_contra_to_account_id: null,
+      p_payment_mode: parsed.data.instant_cash.payment_mode,
+      p_reference_no: parsed.data.instant_cash.reference_no || null,
+      p_expense_category: null,
+      p_amount: Number(fullDoc.total_amount),
+      p_narration: `Instant counter payment for ${fullDoc.doc_number || 'order'}`,
+      p_idempotency_key: crypto.randomUUID(),
+      p_created_by: staffUserId,
+      p_pending_handover: false,
+      p_allocations: [{ document_id: fullDoc.id, amount: Number(fullDoc.total_amount) }],
+    });
+    if (!vchErr && vchData) {
+      instantCashVoucher = vchData as Record<string, unknown>;
+    }
+  }
+
+  res.json({ ok: true, result: rpcResult, pdf_url: signedPdfUrl, instant_cash_voucher: instantCashVoucher });
+});
+
+// POST /orders/club-to-invoice — Club or partially convert approved DCs -> 1 GST Tax Invoice
+ordersRouter.post('/club-to-invoice', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  const parsed = clubToInvoiceSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Invalid club-to-invoice payload', details: parsed.error.flatten() });
+    return;
+  }
+
+  const supabase = getSupabaseAdmin()!;
+  const { clientId, staffUserId } = req.staff!;
+  const b = parsed.data;
+
+  const { data, error } = await supabase.rpc('club_or_convert_dcs_to_invoice_atomic', {
+    p_client_id: clientId,
+    p_party_id: b.party_id,
+    p_dc_items: b.dc_items,
+    p_invoice_date: b.invoice_date || null,
+    p_notes: b.notes || null,
+    p_created_by: staffUserId,
+  });
+
+  if (isMissingSchemaError(error)) {
+    res.status(409).json({
+      error: 'Please run migration 005_phase2b_khata_quotes_clubbing.sql in Supabase SQL Editor first.',
+      migrationPending: true,
+    });
+    return;
+  }
+
+  if (error) {
+    res.status(409).json({ error: error.message });
+    return;
+  }
+
+  res.status(201).json({ ok: true, result: data });
 });
 
 // GET /orders/:id/pdf — Returns fresh signed PDF URL for staff sharing

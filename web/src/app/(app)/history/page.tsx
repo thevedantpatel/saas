@@ -18,12 +18,14 @@ import { formatINR } from '@/lib/format';
 import { useStaff } from '@/components/AuthGate';
 import { useToast } from '@/components/ui/ToastContext';
 import { ReturnItemsModal } from '@/components/modals/ReturnItemsModal';
+import { QuotationsTab } from '@/components/orders/QuotationsTab';
+import { ClubDcModal } from '@/components/orders/ClubDcModal';
 import { DocumentRow } from '@/lib/types';
 
 type HistoryDoc = DocumentRow;
 
 type DateRange = 'all' | 'today' | 'week';
-type TypeFilter = 'all' | 'challan' | 'invoice' | 'return';
+type TypeFilter = 'all' | 'challan' | 'invoice' | 'return' | 'quotes';
 
 export default function OrderHistoryPage() {
   const { staff, pricingEnabled } = useStaff();
@@ -37,6 +39,8 @@ export default function OrderHistoryPage() {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [busyDocId, setBusyDocId] = useState<string | null>(null);
   const [returnDocId, setReturnDocId] = useState<string | null>(null);
+  const [selectedDcIds, setSelectedDcIds] = useState<string[]>([]);
+  const [clubModalOpen, setClubModalOpen] = useState(false);
 
   const loadHistory = useCallback(async () => {
     const supabase = getSupabaseBrowser();
@@ -287,6 +291,7 @@ export default function OrderHistoryPage() {
               { id: 'challan', label: 'Challans (A5)' },
               ...(pricingEnabled ? [{ id: 'invoice' as const, label: 'GST Bills' }] : []),
               { id: 'return', label: 'Returns' },
+              { id: 'quotes', label: 'Quotations' },
             ] as const
           ).map((t) => (
             <button
@@ -305,12 +310,48 @@ export default function OrderHistoryPage() {
         </div>
 
         <p className="tabular-nums text-xs text-slate-500">
-          {filteredDocs.length} {filteredDocs.length === 1 ? 'order' : 'orders'}
-          {pricingEnabled && totalValue > 0 ? ` · ${formatINR(totalValue)}` : ''}
+          {typeFilter === 'quotes'
+            ? 'Estimates'
+            : `${filteredDocs.length} ${filteredDocs.length === 1 ? 'order' : 'orders'}${pricingEnabled && totalValue > 0 ? ` · ${formatINR(totalValue)}` : ''}`}
         </p>
       </div>
 
-      {/* Clean Order History List */}
+      {selectedDcIds.length > 0 && typeFilter !== 'quotes' && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#C85A32]/30 bg-[#FBF1EC] px-4 py-3">
+          <div className="text-xs font-semibold text-[#111827]">
+            {selectedDcIds.length} DC{selectedDcIds.length === 1 ? '' : 's'} selected for GST billing
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectedDcIds([])}
+              className="rounded-lg border border-[#E7E4DC] bg-white px-2.5 py-1 text-xs font-semibold text-slate-600"
+            >
+              Clear
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const picked = docs.filter((d) => selectedDcIds.includes(d.id));
+                const partySet = new Set(picked.map((d) => d.party_id));
+                if (partySet.size > 1) {
+                  showToast('Select DCs belonging to the same party to club into 1 GST bill', 'warning');
+                  return;
+                }
+                setClubModalOpen(true);
+              }}
+              className="rounded-lg bg-[#111827] px-3 py-1.5 text-xs font-semibold text-white"
+            >
+              Club into 1 GST Bill
+            </button>
+          </div>
+        </div>
+      )}
+
+      {typeFilter === 'quotes' ? (
+        <QuotationsTab onConverted={loadHistory} />
+      ) : (
+      /* Clean Order History List */
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
         {loading ? (
           <div className="divide-y divide-slate-100">
@@ -357,7 +398,21 @@ export default function OrderHistoryPage() {
                   key={doc.id}
                   className="flex flex-col gap-3 px-5 py-4 transition hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="min-w-0 flex-1">
+                  <div className="flex items-start gap-3 min-w-0 flex-1">
+                    {doc.doc_type === 'challan' && (
+                      <input
+                        type="checkbox"
+                        checked={selectedDcIds.includes(doc.id)}
+                        onChange={(e) =>
+                          setSelectedDcIds((prev) =>
+                            e.target.checked ? [...prev, doc.id] : prev.filter((id) => id !== doc.id)
+                          )
+                        }
+                        className="mt-1 h-4 w-4 rounded border-slate-300 accent-[#C85A32]"
+                        aria-label={`Select ${doc.doc_number}`}
+                      />
+                    )}
+                    <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="tabular-nums text-sm font-semibold text-slate-900">
                         {doc.doc_number || 'DOC'}
@@ -381,6 +436,7 @@ export default function OrderHistoryPage() {
                     <p className="mt-1 truncate text-xs text-slate-500">
                       {dateLabel} · {getItemSummary(doc)}
                     </p>
+                    </div>
                   </div>
 
                   <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
@@ -432,6 +488,18 @@ export default function OrderHistoryPage() {
           </div>
         )}
       </div>
+      )}
+
+      {clubModalOpen && (
+        <ClubDcModal
+          selectedDcs={docs.filter((d) => selectedDcIds.includes(d.id))}
+          onClose={() => setClubModalOpen(false)}
+          onSuccess={() => {
+            setSelectedDcIds([]);
+            void loadHistory();
+          }}
+        />
+      )}
 
       <ReturnItemsModal
         open={Boolean(returnDocId)}

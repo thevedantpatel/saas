@@ -30,9 +30,11 @@ import {
   PartyUnpaidBill,
   VoucherRow,
 } from '@/lib/types';
+import { OutstandingsPanel } from '@/components/money/OutstandingsPanel';
+import { DaybookPanel } from '@/components/money/DaybookPanel';
 
 type BookFilter = 'combined' | 'gst' | 'memo';
-type SubTab = 'activity' | 'galla' | 'banks';
+type SubTab = 'activity' | 'outstandings' | 'daybook' | 'galla' | 'banks';
 type PaymentMode = 'cash' | 'upi' | 'neft_rtgs' | 'cheque';
 
 const MODE_LABELS: Record<string, string> = {
@@ -678,6 +680,8 @@ export default function MoneyPage() {
         {(
           [
             ['activity', `Activity (${recentVouchers.length})`],
+            ['outstandings', 'Outstandings & Aging'],
+            ['daybook', 'Daybook'],
             ['galla', `Galla & Expenses (${todayExpenses.length})`],
             ['banks', `Banks & Cash (${accounts.length})`],
           ] as const
@@ -696,6 +700,9 @@ export default function MoneyPage() {
           </button>
         ))}
       </div>
+
+      {subTab === 'outstandings' && <OutstandingsPanel book={book} />}
+      {subTab === 'daybook' && <DaybookPanel book={book} />}
 
       {/* Activity Tab */}
       {subTab === 'activity' && (

@@ -10,6 +10,8 @@ import { onboardingRouter } from './routes/onboarding';
 import { settingsRouter } from './routes/settings';
 import { accountsRouter } from './routes/accounts';
 import { gstRouter } from './routes/gst';
+import { khataRouter } from './routes/khata';
+import { quotationsRouter } from './routes/quotations';
 import { resolveGroqModel } from './services/aiParser';
 
 const app = express();
@@ -125,6 +127,8 @@ app.use('/returns', returnsRouter);
 app.use('/exports', exportsRouter);
 app.use('/accounts', accountsRouter);
 app.use('/gst', gstRouter);
+app.use('/khata', khataRouter);
+app.use('/quotations', quotationsRouter);
 
 app.listen(port, () => {
   console.log(`API running on port ${port}`);

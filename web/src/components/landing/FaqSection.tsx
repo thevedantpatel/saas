@@ -5,28 +5,28 @@ import { ChevronDown } from 'lucide-react';
 
 const FAQS = [
   {
-    q: 'Do I or my staff need computer or ERP training to use CounterSlate?',
-    a: 'Not at all. If you can use WhatsApp, you can use CounterSlate. Sign in with your +91 mobile number OTP, load 43 ready-made interior items in 1 tap (or upload a supplier bill PDF), and start billing in under 2 minutes.',
+    q: 'Will my CA still need Tally Prime?',
+    a: 'Your counter team never has to touch Tally again. Once a month, click Download Tally Prime XML v2 — it exports strictly GST / Pakka Sales, Credit Notes, Receipts, and Payments with double-entry zero-sum verification. Your CA imports the single XML file straight into Tally for GST returns and audit.',
   },
   {
-    q: 'Will my customer ever see the mistry or architect commission on the bill?',
-    a: 'Never. Customer Delivery Challans and GST Invoices only show item MRP, party discount, and GST. Referral commissions are stored in a separate private owner ledger and are never printed on any PDF.',
+    q: 'Are scanned purchase bills, UPI screenshots, or visiting cards stored anywhere?',
+    a: 'No. Every bill scan, visiting card photo, UPI screenshot, and voice memo is processed strictly in server RAM and immediately discarded after extracting text fields. Your sensitive supplier purchase rates and payment screenshots are never saved in any bucket or database.',
   },
   {
-    q: 'My turnover is above ₹5 Crore and I raise e-invoices in Tally. Will CounterSlate clash with Tally?',
-    a: 'No — CounterSlate is built to work alongside Tally, not fight it. Turn on the ">₹5 Cr Turnover Guard" and all B2B GSTIN orders lock automatically to Delivery Challans. You can also set custom document series prefixes/numbers and export clean Tally CSV anytime.',
+    q: 'Can my godown boy see prices, profit margins, cash balance, or commissions?',
+    a: 'Never. Turning on Godown Boy Mode enforces privacy at the API level — all prices, totals, bank balances, and architect/carpenter commissions are stripped before data leaves the server. Their phone shows only two large dispatch tabs: To Dispatch and Stock & Breakage.',
   },
   {
-    q: 'Does it work on both my mobile phone and shop computer?',
-    a: 'Yes! Both are included in ₹999/month or ₹8,999/year. You can even install CounterSlate straight onto your Android or iPhone home screen so it opens full-screen like a native app.',
+    q: 'How does Dual-Book prevent double-counting when I convert DCs to a GST Bill?',
+    a: 'Every time you club or partially convert Delivery Challans (Memo) into a GST Tax Invoice, CounterSlate automatically posts an offsetting credit on the Memo book. Combined Khata reflects the exact true receivable, while your GST / CA export contains zero Memo rows.',
   },
   {
-    q: 'When I upload a supplier purchase bill PDF, will my staff see my purchase rates?',
-    a: 'No. Our AI Purchase Bill Scanner strictly strips out all supplier purchase prices and only imports item names, HSN codes, and quantities so your margins stay completely confidential.',
+    q: 'Does it work on normal A4 printers and both Android/iPhone?',
+    a: 'Yes. Delivery Challans print two identical copies on a single A4 portrait sheet (Customer Copy on top, Office Copy on bottom) with a crisp tear line — and print dialogs open strictly when you tap Print, never as an annoying popup after approval.',
   },
   {
-    q: 'What if I sell items outside tiles, plywood, and laminates?',
-    a: 'You can add your own custom categories (like False Ceiling, Glass, Hardware, Veneers, or Sanitaryware) right inside "+ Add SKU" and set any GST slab (0%, 5%, 12%, 18%, or 28%).',
+    q: 'We cross ₹5 Crore turnover — how are E-Invoice & E-Way Bills handled?',
+    a: 'Flip the >₹5 Cr E-Invoice Safeguard toggle in Settings to prevent accidental un-IRN’d B2B GST bills. Download free Govt E-Way Bill Portal JSON v1.03 on any invoice or challan, reconcile GSTR-2B JSON with ±₹2 tolerance, and generate IRN directly when connected to your GSP key.',
   },
 ];
 
@@ -34,37 +34,37 @@ export function FaqSection() {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
 
   return (
-    <section id="faq" className="scroll-mt-20 border-t border-slate-200/80 bg-white py-20 sm:py-24">
+    <section id="faq" className="scroll-mt-20 border-t border-[#E7E4DC] bg-white py-20 sm:py-28">
       <div className="mx-auto max-w-3xl px-4 sm:px-6">
         <div className="text-center">
-          <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-sky-700">
-            Common Questions
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#C85A32]">
+            Questions &amp; Answers
           </p>
-          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
-            Everything shop owners ask before switching
+          <h2 className="mt-2.5 text-3xl font-extrabold tracking-[-0.025em] text-[#111827] sm:text-4xl">
+            Built for ground-reality trade questions.
           </h2>
         </div>
 
-        <div className="mt-10 divide-y divide-slate-200 rounded-3xl border border-slate-200 bg-slate-50/50">
+        <div className="mt-10 divide-y divide-[#E7E4DC] rounded-3xl border border-[#E7E4DC] bg-[#FAF9F6] px-5 sm:px-7">
           {FAQS.map((item, idx) => {
             const isOpen = openIdx === idx;
             return (
-              <div key={item.q} className="px-5 py-4 sm:px-6">
+              <div key={item.q} className="py-5">
                 <button
                   type="button"
                   onClick={() => setOpenIdx(isOpen ? null : idx)}
-                  aria-expanded={isOpen}
                   className="flex w-full items-center justify-between gap-4 text-left"
+                  aria-expanded={isOpen}
                 >
-                  <span className="text-sm font-bold text-slate-900 sm:text-base">{item.q}</span>
+                  <span className="text-sm font-bold text-[#111827] sm:text-base">{item.q}</span>
                   <ChevronDown
-                    className={`h-5 w-5 shrink-0 text-slate-400 transition-transform ${
-                      isOpen ? 'rotate-180 text-slate-900' : ''
+                    className={`h-4 w-4 shrink-0 text-[#5C6470] transition-transform ${
+                      isOpen ? 'rotate-180 text-[#C85A32]' : ''
                     }`}
                   />
                 </button>
                 {isOpen && (
-                  <p className="mt-3 pr-6 text-sm leading-relaxed text-slate-600">{item.a}</p>
+                  <p className="mt-3 text-sm leading-relaxed text-[#5C6470]">{item.a}</p>
                 )}
               </div>
             );

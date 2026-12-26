@@ -2,57 +2,70 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Check, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Check, ArrowRight } from 'lucide-react';
 
-const INCLUDED_FEATURES = [
-  'Unlimited staff logins (owner, billing clerk & godown team)',
-  'WhatsApp AI order parser + Auto-Learn Nagpur counter slang',
-  '43 ready-made GST 2.0 interior SKUs across 7 categories (+ custom categories)',
-  'Atomic Tile Shade & Laminate Batch locking before tempo dispatch',
-  'Per-party MRP discounts + secret Mistry / Architect commission ledger',
-  'Custom logo, stamp & Tally-safe document series (DC, GST Bill & Returns)',
-  'Automatic >₹5 Crore B2B e-invoice Challan-only compliance lock',
-  'Price-free Supplier Purchase Bill PDF scanner & 1-click Tally CSV export',
-  'Works on Android, iPhone (installable app) & any desktop browser',
+const STANDARD_FEATURES = [
+  'Up to 5 staff users (Owner, Counter, Godown Boy, Salesman)',
+  'WhatsApp AI text & photo order parsing + auto-learn slang',
+  '2-Copy A4 tear-sheet Delivery Challans (no auto-print popup)',
+  'Dual-Book Khata (Combined, GST/Pakka, Memo) with zero double-count',
+  'Cash / UPI / Bank accounts, Daily Expenses & Evening Galla Closing',
+  'Salesman cash handover approval flow',
+  'Quotations → 1-click Order & Club/Partial DCs → 1 GST Bill',
+  'GST Tax Invoices with Dynamic UPI QR & GSTIN Auto-Fetch',
+  'Tally Prime XML v2 export (strictly GST book, zero-sum balanced)',
+  'Regional languages: English, हिन्दी, मराठी, ગુજરાતી',
+];
+
+const PRO_FEATURES = [
+  'Unlimited staff logins & unlimited Multi-Godown transfers',
+  'WhatsApp Voice Notes (Whisper Hindi/Hinglish/Marathi/Gujarati)',
+  'AI Bank Statement Matcher (HDFC/ICICI/SBI/Axis CSV & XLSX)',
+  'Camera UPI Screenshot & Visiting Card AI (strict RAM-only)',
+  'CRM Radar (silent buyers & stalled quotes) + 5s Voice Memos',
+  'Sales Orders partial multi-trip dispatch & POD / LR tracking',
+  'Factory Breakage Claim Sheet grouped by Brand & Supplier',
+  'Free Govt E-Way Bill JSON v1.03 & E-Invoice IRN adapter',
+  'GSTR-2B ITC Reconciliation (±₹2 rounding tolerance)',
+  'PDC Cheque lifecycle (atomic bounce reversal) & Ask Your Business',
 ];
 
 export function PricingSection() {
   const [billing, setBilling] = useState<'yearly' | 'monthly'>('yearly');
 
   return (
-    <section id="pricing" className="scroll-mt-20 py-20 sm:py-24">
+    <section id="pricing" className="scroll-mt-20 border-t border-[#E7E4DC] bg-[#FAF9F6] py-20 sm:py-28">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="mx-auto max-w-2xl text-center">
-          <p className="text-xs font-extrabold uppercase tracking-[0.18em] text-sky-700">
-            Simple, Honest Pricing
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#C85A32]">
+            Transparent Pricing
           </p>
-          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
-            One plan. Every feature. Zero hidden charges.
+          <h2 className="mt-2.5 text-3xl font-extrabold tracking-[-0.025em] text-[#111827] sm:text-4xl">
+            Built generously to replace multiple tools.
           </h2>
-          <p className="mt-3 text-base text-slate-600">
-            No per-user fees, no separate mobile vs desktop charges, and no expensive ERP AMC.
+          <p className="mt-3 text-base text-[#5C6470]">
+            No AMC surprises, no paid mobile add-ons, and no hidden charges per invoice.
           </p>
 
-          {/* Monthly / Yearly Toggle */}
-          <div className="mt-7 inline-flex items-center rounded-full border border-slate-200 bg-white p-1 shadow-sm">
+          <div className="mt-7 inline-flex items-center rounded-full border border-[#E7E4DC] bg-white p-1">
             <button
               type="button"
               onClick={() => setBilling('yearly')}
-              className={`rounded-full px-5 py-2 text-xs font-bold transition sm:text-sm ${
+              className={`rounded-full px-5 py-2 text-xs font-semibold transition sm:text-sm ${
                 billing === 'yearly'
-                  ? 'bg-[#0B1221] text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-950'
+                  ? 'bg-[#111827] text-white'
+                  : 'text-[#5C6470] hover:text-[#111827]'
               }`}
             >
-              Yearly · Save ₹2,989
+              Yearly · Save 25%
             </button>
             <button
               type="button"
               onClick={() => setBilling('monthly')}
-              className={`rounded-full px-5 py-2 text-xs font-bold transition sm:text-sm ${
+              className={`rounded-full px-5 py-2 text-xs font-semibold transition sm:text-sm ${
                 billing === 'monthly'
-                  ? 'bg-[#0B1221] text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-950'
+                  ? 'bg-[#111827] text-white'
+                  : 'text-[#5C6470] hover:text-[#111827]'
               }`}
             >
               Monthly
@@ -60,133 +73,96 @@ export function PricingSection() {
           </div>
         </div>
 
-        {/* Two Clear Cards */}
-        <div className="mx-auto mt-10 grid max-w-4xl grid-cols-1 gap-6 md:grid-cols-2">
-          {/* Monthly Plan */}
-          <div
-            className={`flex flex-col justify-between rounded-3xl border p-6 transition sm:p-7 ${
-              billing === 'monthly'
-                ? 'order-first border-slate-900 bg-white shadow-xl ring-2 ring-slate-900/15 md:order-none'
-                : 'border-slate-200 bg-white shadow-sm'
-            }`}
-          >
+        <div className="mx-auto mt-12 grid max-w-5xl grid-cols-1 gap-6 md:grid-cols-2">
+          {/* Standard Counter */}
+          <div className="flex flex-col justify-between rounded-3xl border border-[#E7E4DC] bg-white p-7 sm:p-8">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <h3 className="whitespace-nowrap text-lg font-extrabold text-slate-950">
-                  Monthly Flex
-                </h3>
-                <span className="whitespace-nowrap rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-600">
-                  Pay monthly
+                <h3 className="text-xl font-bold text-[#111827]">Standard Counter</h3>
+                <span className="rounded-full bg-[#F3F1EB] px-3 py-1 text-xs font-semibold text-[#5C6470]">
+                  Up to 5 staff
                 </span>
               </div>
-              <p className="mt-2 text-sm text-slate-500">
-                Try CounterSlate on your live counter with zero long-term commitment.
+              <p className="mt-2 text-sm text-[#5C6470]">
+                Everything a single-counter distributor needs to retire diaries and scattered Excel sheets.
               </p>
 
               <div className="mt-6 flex items-baseline gap-1.5">
-                <span className="tabular-nums text-4xl font-extrabold tracking-tight text-slate-950">
-                  ₹999
+                <span className="tabular-nums text-4xl font-extrabold tracking-tight text-[#111827]">
+                  {billing === 'yearly' ? '₹8,999' : '₹999'}
                 </span>
-                <span className="text-sm font-semibold text-slate-500">/ month</span>
+                <span className="text-sm font-medium text-[#5C6470]">
+                  {billing === 'yearly' ? '/ year' : '/ month'}
+                </span>
               </div>
-              <p className="mt-1 text-xs text-slate-500">Billed monthly · Cancel anytime</p>
+              <p className="mt-1 text-xs text-[#5C6470]">
+                {billing === 'yearly' ? 'Works out to ₹750/month · billed annually' : 'Cancel anytime · no lock-in'}
+              </p>
 
-              <ul className="mt-6 space-y-2.5 text-sm text-slate-700">
-                <li className="flex items-start gap-2.5">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                  <span>All features unlocked — no artificial limits</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                  <span>Mobile + Desktop + Unlimited staff</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-                  <span>Free WhatsApp onboarding support</span>
-                </li>
+              <ul className="mt-7 space-y-3 text-sm text-[#111827]">
+                {STANDARD_FEATURES.map((f) => (
+                  <li key={f} className="flex items-start gap-2.5">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#C85A32]" />
+                    <span>{f}</span>
+                  </li>
+                ))}
               </ul>
             </div>
 
             <Link
               href="/login"
-              className="mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white text-sm font-bold text-slate-900 transition hover:bg-slate-50"
+              className="mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-[#111827] bg-white text-sm font-semibold text-[#111827] transition hover:bg-[#F3F1EB]"
             >
-              Start Monthly Plan
+              Start Standard Free
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
 
-          {/* Yearly Plan (Best Value) */}
-          <div
-            className={`relative flex flex-col justify-between overflow-hidden rounded-3xl bg-[#0B1221] p-6 text-white transition sm:p-7 ${
-              billing === 'yearly'
-                ? 'order-first shadow-2xl ring-2 ring-sky-400/60 md:order-none'
-                : 'shadow-xl'
-            }`}
-          >
+          {/* Pro Distribution */}
+          <div className="flex flex-col justify-between rounded-3xl bg-[#111827] p-7 text-white shadow-[0_24px_60px_-24px_rgba(17,24,39,0.45)] sm:p-8">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <h3 className="whitespace-nowrap text-lg font-extrabold text-white">Annual Pro</h3>
-                <span className="whitespace-nowrap rounded-full bg-sky-500/20 px-3 py-1 text-xs font-extrabold text-sky-300">
-                  Save 25%
+                <h3 className="text-xl font-bold text-white">Pro Distribution</h3>
+                <span className="rounded-full bg-[#C85A32] px-3 py-1 text-xs font-semibold text-white">
+                  Most Popular
                 </span>
               </div>
               <p className="mt-2 text-sm text-slate-300">
-                Save ₹2,989 every year — effectively just ₹750/month for your entire shop.
+                Full AI automation, multi-godown control, and government GST compliance for growing distributors.
               </p>
 
-              <div className="mt-6 flex items-baseline gap-2">
+              <div className="mt-6 flex items-baseline gap-1.5">
                 <span className="tabular-nums text-4xl font-extrabold tracking-tight text-white">
-                  ₹8,999
+                  {billing === 'yearly' ? '₹17,999' : '₹1,799'}
                 </span>
-                <span className="text-sm font-semibold text-slate-400">/ year</span>
-                <span className="tabular-nums ml-1 text-sm font-semibold text-slate-500 line-through">
-                  ₹11,988
+                <span className="text-sm font-medium text-slate-400">
+                  {billing === 'yearly' ? '/ year' : '/ month'}
                 </span>
               </div>
-              <p className="tabular-nums mt-1 text-xs font-semibold text-emerald-300">
-                Works out to ₹750/month · 3 months free
+              <p className="mt-1 text-xs text-slate-400">
+                {billing === 'yearly' ? 'Works out to ₹1,500/month · unlimited staff & godowns' : 'Cancel anytime · instant upgrade'}
               </p>
 
-              <ul className="mt-6 space-y-2.5 text-sm text-slate-200">
-                <li className="flex items-start gap-2.5">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
-                  <span>Everything in Monthly Flex, locked for 12 months</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
-                  <span>Priority WhatsApp setup with your own stock list</span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-sky-400" />
-                  <span>Custom Bill &amp; DC branding + Tally series setup</span>
-                </li>
+              <p className="mt-6 text-xs font-semibold uppercase tracking-[0.14em] text-[#C85A32]">
+                Everything in Standard, plus:
+              </p>
+              <ul className="mt-3 space-y-3 text-sm text-slate-200">
+                {PRO_FEATURES.map((f) => (
+                  <li key={f} className="flex items-start gap-2.5">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#C85A32]" />
+                    <span>{f}</span>
+                  </li>
+                ))}
               </ul>
             </div>
 
             <Link
               href="/login"
-              className="mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-sky-500 text-sm font-extrabold text-slate-950 shadow-lg transition hover:bg-sky-400"
+              className="mt-8 inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#C85A32] text-sm font-semibold text-white transition hover:bg-[#B14C27]"
             >
-              Get Annual Plan (₹8,999/yr)
+              Start Pro Free
               <ArrowRight className="h-4 w-4" />
             </Link>
-          </div>
-        </div>
-
-        {/* Full Feature Inclusion Strip */}
-        <div className="mx-auto mt-10 max-w-4xl rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
-          <div className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-            <ShieldCheck className="h-5 w-5 text-emerald-600" />
-            <span>Every CounterSlate subscription includes:</span>
-          </div>
-          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {INCLUDED_FEATURES.map((feat) => (
-              <div key={feat} className="flex items-start gap-2.5 text-sm text-slate-700">
-                <Check className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
-                <span>{feat}</span>
-              </div>
-            ))}
           </div>
         </div>
       </div>

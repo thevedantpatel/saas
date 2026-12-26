@@ -182,6 +182,16 @@ export function QuotationsTab({ onConverted }: { onConverted?: () => void }) {
                   <div className="text-right mr-2">
                     <div className="font-bold text-[#111827]">{formatINR(q.total_amount)}</div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const msg = `Namaste ${pObj?.name || ''}, Quotation ${q.quote_number} total: ${formatINR(q.total_amount)}${q.valid_until ? ` (Valid till ${q.valid_until})` : ''}. Reply to confirm!`;
+                      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                  >
+                    WhatsApp
+                  </button>
                   {q.status !== 'converted' && (
                     <>
                       <button

@@ -63,6 +63,12 @@ export default function NewOrderPage() {
   const [selectedBatchMap, setSelectedBatchMap] = useState<Record<string, string>>({});
   const [issueMode, setIssueMode] = useState<'challan' | 'invoice' | 'both'>('challan');
   const [taxInclusive, setTaxInclusive] = useState(true);
+  const [lineRateOverrides, setLineRateOverrides] = useState<Record<string, string>>({});
+  const [lineDiscOverrides, setLineDiscOverrides] = useState<Record<string, string>>({});
+  const [freight, setFreight] = useState('');
+  const [hamali, setHamali] = useState('');
+  const [cutting, setCutting] = useState('');
+  const [autoRoundOff, setAutoRoundOff] = useState(true);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [checkoutSheetOpen, setCheckoutSheetOpen] = useState(false);
@@ -191,6 +197,8 @@ export default function NewOrderPage() {
     for (const [itemId, qty] of entries) {
       const sku = items.find((i) => i.id === itemId);
       if (!sku) continue;
+      const ovRate = lineRateOverrides[itemId];
+      const ovDisc = lineDiscOverrides[itemId];
       const calc = previewLinePricing({
         item_id: sku.id,
         brand: sku.brand,
@@ -201,6 +209,8 @@ export default function NewOrderPage() {
         qty,
         party_default_discount_pct: Number(selectedParty?.default_discount_pct ?? 0),
         party_rules: rules,
+        manual_unit_rate: ovRate && ovRate.trim() !== '' ? Number(ovRate) : null,
+        manual_discount_pct: ovDisc && ovDisc.trim() !== '' ? Number(ovDisc) : null,
         is_interstate: false,
         tax_inclusive: taxInclusive,
       });
@@ -219,6 +229,13 @@ export default function NewOrderPage() {
       totalCommAmount += (calc.taxable * lineComm.pct) / 100;
     }
 
+    const freightNum = Math.max(0, Number(freight) || 0);
+    const hamaliNum = Math.max(0, Number(hamali) || 0);
+    const cuttingNum = Math.max(0, Number(cutting) || 0);
+    const preRound = Math.round((grandTotal + freightNum + hamaliNum + cuttingNum) * 100) / 100;
+    const roundOff = autoRoundOff ? Math.round((Math.round(preRound) - preRound) * 100) / 100 : 0;
+    const finalTotal = Math.round((preRound + roundOff) * 100) / 100;
+
     const commAmount = Math.round(totalCommAmount * 100) / 100;
     const commPct =
       totalTaxable > 0 ? Math.round((commAmount / totalTaxable) * 10000) / 100 : 0;
@@ -228,11 +245,15 @@ export default function NewOrderPage() {
       totalUnits,
       totalTaxable: Math.round(totalTaxable * 100) / 100,
       totalTax: Math.round(totalTax * 100) / 100,
-      grandTotal: Math.round(grandTotal * 100) / 100,
+      freightNum,
+      hamaliNum,
+      cuttingNum,
+      roundOff,
+      grandTotal: finalTotal,
       commPct,
       commAmount,
     };
-  }, [cart, items, selectedParty, rules, partyCommissions, selectedCommRules, taxInclusive]);
+  }, [cart, items, selectedParty, rules, partyCommissions, selectedCommRules, taxInclusive, lineRateOverrides, lineDiscOverrides, freight, hamali, cutting, autoRoundOff]);
 
   const updateCart = (itemId: string, delta: number) => {
     setCart((prev) => {
@@ -260,12 +281,16 @@ export default function NewOrderPage() {
           batches.find((b) => Number(b.qty_available) > 0) ||
           batches[0] ||
           null;
+        const ovRate = lineRateOverrides[sku.id];
+        const ovDisc = lineDiscOverrides[sku.id];
         return {
           item_id: sku.id,
           batch_id: batch?.id || null,
           shade_code: batch?.batch_shade_code || null,
           qty,
           uom: sku.base_uom,
+          manual_unit_rate: ovRate && ovRate.trim() !== '' ? Number(ovRate) : null,
+          manual_discount_pct: ovDisc && ovDisc.trim() !== '' ? Number(ovDisc) : null,
         };
       });
 
@@ -297,6 +322,12 @@ export default function NewOrderPage() {
             doc_type: backendDocType,
             idempotency_key: idempotencyKey,
             tax_inclusive: taxInclusive,
+            extra_charges: {
+              freight: cartSummary.freightNum,
+              hamali: cartSummary.hamaliNum,
+              cutting: cartSummary.cuttingNum,
+              round_off: cartSummary.roundOff,
+            },
             items: linePayload,
             commissions:
               cartSummary.commPct > 0
@@ -593,9 +624,25 @@ export default function NewOrderPage() {
                             >
                               <Minus className="h-3.5 w-3.5" />
                             </button>
-                            <span className="tabular-nums w-7 text-center text-xs font-extrabold text-[#111827]">
-                              {qtyInCart}
-                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              step="any"
+                              value={qtyInCart}
+                              onChange={(e) => {
+                                const val = Math.max(0, Number(e.target.value) || 0);
+                                setCart((prev) => {
+                                  if (val === 0) {
+                                    const copy = { ...prev };
+                                    delete copy[it.id];
+                                    return copy;
+                                  }
+                                  return { ...prev, [it.id]: val };
+                                });
+                              }}
+                              aria-label="Quantity"
+                              className="tabular-nums h-8 w-14 rounded-lg border border-[#F2D5C8] bg-white px-1 text-center text-xs font-extrabold text-[#111827] focus:border-[#C85A32] focus:outline-none"
+                            />
                             <button
                               type="button"
                               onClick={() => updateCart(it.id, 1)}
@@ -608,6 +655,40 @@ export default function NewOrderPage() {
                         )}
                       </div>
                     </div>
+
+                    {pricingEnabled && qtyInCart > 0 && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2 pl-11 text-[11px]">
+                        <label className="inline-flex items-center gap-1 rounded-lg border border-[#E7E4DC] bg-[#FAF9F6] px-2 py-1 text-slate-600">
+                          <span>Rate ₹</span>
+                          <input
+                            type="number"
+                            min={0}
+                            step="any"
+                            placeholder="Auto"
+                            value={lineRateOverrides[it.id] || ''}
+                            onChange={(e) =>
+                              setLineRateOverrides((prev) => ({ ...prev, [it.id]: e.target.value }))
+                            }
+                            className="w-16 bg-transparent font-bold text-[#111827] focus:outline-none"
+                          />
+                        </label>
+                        <label className="inline-flex items-center gap-1 rounded-lg border border-[#E7E4DC] bg-[#FAF9F6] px-2 py-1 text-slate-600">
+                          <span>Disc %</span>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            step="any"
+                            placeholder="Auto"
+                            value={lineDiscOverrides[it.id] || ''}
+                            onChange={(e) =>
+                              setLineDiscOverrides((prev) => ({ ...prev, [it.id]: e.target.value }))
+                            }
+                            className="w-12 bg-transparent font-bold text-[#111827] focus:outline-none"
+                          />
+                        </label>
+                      </div>
+                    )}
 
                     {it.track_batch_shade && batches.length > 1 && (
                       <div className="mt-2 flex flex-wrap gap-1.5 pl-11">
@@ -933,6 +1014,41 @@ export default function NewOrderPage() {
                     + GST Extra
                   </button>
                 </div>
+                <div className="grid grid-cols-3 gap-1.5 text-[10px]">
+                  <label className="rounded-lg border border-[#E7E4DC] bg-[#FAF9F6] px-2 py-1">
+                    <span className="block text-slate-500">Freight ₹</span>
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder="0"
+                      value={freight}
+                      onChange={(e) => setFreight(e.target.value)}
+                      className="w-full bg-transparent font-bold text-[#111827] focus:outline-none"
+                    />
+                  </label>
+                  <label className="rounded-lg border border-[#E7E4DC] bg-[#FAF9F6] px-2 py-1">
+                    <span className="block text-slate-500">Hamali ₹</span>
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder="0"
+                      value={hamali}
+                      onChange={(e) => setHamali(e.target.value)}
+                      className="w-full bg-transparent font-bold text-[#111827] focus:outline-none"
+                    />
+                  </label>
+                  <label className="rounded-lg border border-[#E7E4DC] bg-[#FAF9F6] px-2 py-1">
+                    <span className="block text-slate-500">Cutting ₹</span>
+                    <input
+                      type="number"
+                      min={0}
+                      placeholder="0"
+                      value={cutting}
+                      onChange={(e) => setCutting(e.target.value)}
+                      className="w-full bg-transparent font-bold text-[#111827] focus:outline-none"
+                    />
+                  </label>
+                </div>
                 <div className="space-y-1 text-xs text-slate-600 tabular-nums">
                   <div className="flex justify-between">
                     <span>Taxable Value</span>
@@ -945,6 +1061,18 @@ export default function NewOrderPage() {
                     <span className="font-medium text-slate-800">
                       {formatINR(cartSummary.totalTax, true)}
                     </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px]">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-500">
+                      <input
+                        type="checkbox"
+                        checked={autoRoundOff}
+                        onChange={(e) => setAutoRoundOff(e.target.checked)}
+                        className="accent-[#C85A32]"
+                      />
+                      Auto Round-off
+                    </label>
+                    <span>{cartSummary.roundOff >= 0 ? `+${cartSummary.roundOff.toFixed(2)}` : cartSummary.roundOff.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between border-t border-slate-100 pt-1.5 text-lg font-bold tracking-tight text-slate-900">
                     <span>Grand Total</span>

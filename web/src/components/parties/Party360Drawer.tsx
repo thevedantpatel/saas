@@ -161,9 +161,24 @@ export function Party360Drawer({
               {data?.party.gstin ? ` · ${data.party.gstin}` : ''}
             </p>
           </div>
-          <button type="button" onClick={onClose} className="p-2 rounded-xl hover:bg-slate-100">
-            <X className="w-5 h-5" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {data?.party.phone && (
+              <button
+                type="button"
+                onClick={() => {
+                  const clean = String(data.party.phone || '').replace(/\D/g, '').slice(-10);
+                  const msg = `Namaste ${data.party.name}, your current balance summary — Combined Due: ${formatINR(data.summary.combinedDue)} (GST: ${formatINR(data.summary.gstDue)}, Memo/DC: ${formatINR(data.summary.memoDue)}). Thank you!`;
+                  window.open(`https://wa.me/91${clean}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+                }}
+                className="rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100"
+              >
+                WhatsApp
+              </button>
+            )}
+            <button type="button" onClick={onClose} className="p-2 rounded-xl hover:bg-slate-100">
+              <X className="w-5 h-5" />
+            </button>
+          </div>
         </div>
 
         {loading || !data ? (

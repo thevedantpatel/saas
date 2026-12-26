@@ -497,6 +497,31 @@ export default function OrderHistoryPage() {
                       {doc.doc_type !== 'return' && (
                         <button
                           type="button"
+                          onClick={async () => {
+                            const transporter = window.prompt('Transporter Name:', '');
+                            if (transporter === null) return;
+                            const lr = window.prompt('LR / Bilty No.:', '');
+                            if (lr === null) return;
+                            try {
+                              await apiFetch(`/ops/orders/${doc.id}/dispatch`, {
+                                method: 'PATCH',
+                                body: JSON.stringify({ transporter_name: transporter, lr_number: lr }),
+                              });
+                              showToast('Saved Transporter & LR details', 'success');
+                            } catch (err) {
+                              showToast(err instanceof Error ? err.message : 'Could not save LR', 'error');
+                            }
+                          }}
+                          className="inline-flex h-8 items-center rounded-lg border border-[#E7E4DC] bg-white px-2 text-[11px] font-semibold text-slate-600 hover:bg-[#FAF9F6]"
+                          title="Add Transporter / LR / Bilty No."
+                        >
+                          LR
+                        </button>
+                      )}
+
+                      {doc.doc_type !== 'return' && (
+                        <button
+                          type="button"
                           onClick={() => setReturnDocId(doc.id)}
                           className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
                           title="Record Return"

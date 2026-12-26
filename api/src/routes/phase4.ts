@@ -773,3 +773,88 @@ phase4Router.post('/pdc/:id/status', requireStaffAuth, async (req: AuthedRequest
   await supabase.from('pdc_cheques').update({ status: nextStatus }).eq('id', id).eq('client_id', req.staff!.clientId);
   res.json({ ok: true, status: nextStatus });
 });
+
+// ── SUPPLIER PURCHASE BILLS (UNLOCKS GSTR-2B & PAYABLES) ─────────────────────
+phase4Router.get('/purchases', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  const supabase = getSupabaseAdmin()!;
+  const { data, error } = await supabase
+    .from('purchase_bills')
+    .select('*')
+    .eq('client_id', req.staff!.clientId)
+    .order('bill_date', { ascending: false })
+    .limit(100);
+  if (isMissingSchemaError(error)) {
+    res.json({ ok: true, migrationPending: true, purchases: [] });
+    return;
+  }
+  res.json({ ok: true, purchases: data || [] });
+});
+
+phase4Router.post('/purchases', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  const supabase = getSupabaseAdmin()!;
+  const supplierName = String(req.body?.supplier_name || '').trim();
+  const invNo = String(req.body?.supplier_inv_no || '').trim();
+  if (!supplierName || !invNo) {
+    res.status(400).json({ error: 'Supplier name and bill/invoice number are required' });
+    return;
+  }
+  const taxable = Number(req.body?.taxable_amount || 0);
+  const cgst = Number(req.body?.cgst_amount || 0);
+  const sgst = Number(req.body?.sgst_amount || 0);
+  const igst = Number(req.body?.igst_amount || 0);
+  const total = Number(req.body?.total_amount || taxable + cgst + sgst + igst);
+
+  const { data, error } = await supabase
+    .from('purchase_bills')
+    .insert({
+      client_id: req.staff!.clientId,
+      supplier_party_id: req.body?.supplier_party_id || null,
+      supplier_name: supplierName,
+      supplier_gstin: req.body?.supplier_gstin ? String(req.body.supplier_gstin).trim().toUpperCase() : null,
+      supplier_inv_no: invNo,
+      bill_date: req.body?.bill_date || istToday(),
+      taxable_amount: Math.round(taxable * 100) / 100,
+      cgst_amount: Math.round(cgst * 100) / 100,
+      sgst_amount: Math.round(sgst * 100) / 100,
+      igst_amount: Math.round(igst * 100) / 100,
+      total_amount: Math.round(total * 100) / 100,
+      created_by: req.staff!.staffUserId,
+    })
+    .select('*')
+    .single();
+  if (isMissingSchemaError(error)) {
+    res.status(409).json({ error: 'Run ALL_PHASE2A_TO_4_MASTER.sql in Supabase first.', migrationPending: true });
+    return;
+  }
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
+  }
+  res.status(201).json({ ok: true, purchase: data });
+});
+
+// ── LR / TRANSPORTER / POD DISPATCH UPDATE ────────────────────────────────────
+phase4Router.patch('/orders/:id/dispatch', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  const supabase = getSupabaseAdmin()!;
+  const docId = String(req.params.id);
+  const update: Record<string, unknown> = {};
+  if (req.body?.transporter_name !== undefined) update.transporter_name = String(req.body.transporter_name || '').trim() || null;
+  if (req.body?.lr_number !== undefined) update.lr_number = String(req.body.lr_number || '').trim() || null;
+  if (req.body?.vehicle_no !== undefined) update.return_note = `Vehicle: ${String(req.body.vehicle_no).trim()}`;
+  const { data, error } = await supabase
+    .from('documents')
+    .update(update)
+    .eq('id', docId)
+    .eq('client_id', req.staff!.clientId)
+    .select('id, lr_number, transporter_name')
+    .single();
+  if (isMissingSchemaError(error)) {
+    res.status(409).json({ error: 'Run ALL_PHASE2A_TO_4_MASTER.sql in Supabase first.', migrationPending: true });
+    return;
+  }
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
+  }
+  res.json({ ok: true, document: data });
+});

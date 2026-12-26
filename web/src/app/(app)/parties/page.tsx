@@ -71,6 +71,10 @@ export default function PartiesPage() {
   const [gstin, setGstin] = useState('');
   const [address, setAddress] = useState('');
   const [city, setCity] = useState('');
+  const [partyState, setPartyState] = useState('');
+  const [openingBalance, setOpeningBalance] = useState('0');
+  const [creditLimit, setCreditLimit] = useState('0');
+  const [creditDays, setCreditDays] = useState('30');
   const [discountPct, setDiscountPct] = useState('0');
   const [saving, setSaving] = useState(false);
   const [fetchingGst, setFetchingGst] = useState(false);
@@ -208,12 +212,17 @@ export default function PartiesPage() {
     setGstin('');
     setAddress('');
     setCity('');
+    setPartyState('');
+    setOpeningBalance('0');
+    setCreditLimit('0');
+    setCreditDays('30');
     setDiscountPct('0');
     setGstMeta(null);
     setModalOpen(true);
   };
 
   const openEditModal = (p: Party) => {
+    const ext = p as Party & { state?: string; opening_balance?: number; credit_limit?: number; credit_days?: number };
     setEditingParty(p);
     setName(p.name || '');
     setPartyType(p.party_type || 'walk_in');
@@ -221,6 +230,10 @@ export default function PartiesPage() {
     setGstin(p.gstin || '');
     setAddress(p.address || '');
     setCity(p.city || '');
+    setPartyState(ext.state || '');
+    setOpeningBalance(String(ext.opening_balance ?? 0));
+    setCreditLimit(String(ext.credit_limit ?? 0));
+    setCreditDays(String(ext.credit_days ?? 30));
     setDiscountPct(String(p.default_discount_pct ?? 0));
     setGstMeta(null);
     setModalOpen(true);
@@ -278,6 +291,10 @@ export default function PartiesPage() {
       address: address.trim() || null,
       city: city.trim() || null,
       default_discount_pct: Math.max(0, Math.min(100, Number(discountPct) || 0)),
+      state: partyState.trim() || null,
+      opening_balance: Number(openingBalance) || 0,
+      credit_limit: Math.max(0, Number(creditLimit) || 0),
+      credit_days: Math.max(0, Math.round(Number(creditDays) || 0)),
     };
 
     if (editingParty) {
@@ -781,6 +798,47 @@ export default function PartiesPage() {
                   placeholder="e.g. Main Market Road, Your City"
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-[#C85A32] focus:outline-none"
                 />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-slate-600">State</label>
+                  <input
+                    value={partyState}
+                    onChange={(e) => setPartyState(e.target.value)}
+                    placeholder="e.g. Gujarat"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-[#C85A32] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-slate-600">Opening Bal ₹</label>
+                  <input
+                    type="number"
+                    value={openingBalance}
+                    onChange={(e) => setOpeningBalance(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-[#C85A32] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-slate-600">Credit Limit ₹</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={creditLimit}
+                    onChange={(e) => setCreditLimit(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-[#C85A32] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-medium text-slate-600">Credit Days</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={creditDays}
+                    onChange={(e) => setCreditDays(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-900 focus:border-[#C85A32] focus:outline-none"
+                  />
+                </div>
               </div>
 
               {editingParty && (

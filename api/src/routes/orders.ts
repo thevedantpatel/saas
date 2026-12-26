@@ -29,6 +29,14 @@ const createOrderSchema = z.object({
   wa_draft_id: z.string().uuid().nullable().optional(),
   allow_msp_override: z.boolean().optional(),
   tax_inclusive: z.boolean().optional(),
+  extra_charges: z
+    .object({
+      freight: z.number().nonnegative().optional(),
+      hamali: z.number().nonnegative().optional(),
+      cutting: z.number().nonnegative().optional(),
+      round_off: z.number().optional(),
+    })
+    .optional(),
   items: z
     .array(
       z.object({
@@ -296,6 +304,18 @@ ordersRouter.post('/', requireStaffAuth, async (req: AuthedRequest, res: Respons
     });
   }
 
+  const ec = body.extra_charges || {};
+  const freight = Math.max(0, Number(ec.freight || 0));
+  const hamali = Math.max(0, Number(ec.hamali || 0));
+  const cutting = Math.max(0, Number(ec.cutting || 0));
+  const roundOff = Number(ec.round_off || 0);
+  const chargesSum = freight + hamali + cutting + roundOff;
+  const chargeParts: string[] = [];
+  if (freight > 0) chargeParts.push(`Freight ₹${freight}`);
+  if (hamali > 0) chargeParts.push(`Hamali ₹${hamali}`);
+  if (cutting > 0) chargeParts.push(`Cutting ₹${cutting}`);
+  if (Math.abs(roundOff) >= 0.01) chargeParts.push(`Round-off ₹${roundOff}`);
+
   const { data: doc, error: docErr } = await supabase
     .from('documents')
     .insert({
@@ -311,7 +331,8 @@ ordersRouter.post('/', requireStaffAuth, async (req: AuthedRequest, res: Respons
       total_cgst: Math.round(totalCgst * 100) / 100,
       total_sgst: Math.round(totalSgst * 100) / 100,
       total_igst: Math.round(totalIgst * 100) / 100,
-      total_amount: Math.round(totalAmount * 100) / 100,
+      total_amount: Math.round((totalAmount + chargesSum) * 100) / 100,
+      return_note: chargeParts.length > 0 ? chargeParts.join(' · ') : null,
       created_by: staffUserId,
     })
     .select('*')

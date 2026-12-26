@@ -82,130 +82,105 @@ exportsRouter.get('/tally', requireStaffAuth, async (req: AuthedRequest, res: Re
   }
 
   if (format === 'xml') {
-    const escXml = (v: string | number | null | undefined) =>
-      String(v ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&apos;');
+    const { buildTallyXmlV2 } = await import('../services/tallyXmlV2');
+    const { isMissingSchemaError } = await import('../lib/dbErrors');
 
-    const vouchersXml = (data || [])
-      .map((doc) => {
-        const party = Array.isArray(doc.parties) ? doc.parties[0] : doc.parties;
-        const partyName = party?.name || 'Cash';
-        const partyGstin = party?.gstin || '';
-        const voucherType = doc.doc_type === 'return' ? 'Credit Note' : 'Sales';
-        const tallyDate = String(doc.created_at).slice(0, 10).replace(/-/g, '');
-        const items = Array.isArray(doc.document_items) ? doc.document_items : [];
+    const [clientRes, gstDocsRes, gstVouchersRes] = await Promise.all([
+      supabase.from('clients').select('business_name').eq('id', clientId).maybeSingle(),
+      (() => {
+        let q = supabase
+          .from('documents')
+          .select(
+            'doc_number, doc_type, book_type, created_at, return_note, subtotal_taxable, total_cgst, total_sgst, total_igst, total_amount, parties!documents_party_id_fkey(name, gstin)'
+          )
+          .eq('client_id', clientId)
+          .eq('status', 'approved')
+          .order('created_at', { ascending: true });
+        if (fromDate) q = q.gte('created_at', `${fromDate}T00:00:00Z`);
+        if (toDate) q = q.lte('created_at', `${toDate}T23:59:59Z`);
+        return q;
+      })(),
+      (() => {
+        let q = supabase
+          .from('vouchers')
+          .select(
+            'voucher_number, voucher_type, book_type, voucher_date, expense_category, amount, narration, approval_status, parties(name), bank_accounts!vouchers_bank_account_id_fkey(account_name)'
+          )
+          .eq('client_id', clientId)
+          .eq('approval_status', 'approved')
+          .order('voucher_date', { ascending: true });
+        if (fromDate) q = q.gte('voucher_date', fromDate);
+        if (toDate) q = q.lte('voucher_date', toDate);
+        return q;
+      })(),
+    ]);
 
-        let totalTaxable = 0;
-        let totalCgst = 0;
-        let totalSgst = 0;
-        let totalIgst = 0;
-        let grandTotal = 0;
+    const docsForXml = isMissingSchemaError(gstDocsRes.error)
+      ? (data || []).map((d) => {
+          const p = Array.isArray(d.parties) ? d.parties[0] : d.parties;
+          const items = Array.isArray(d.document_items) ? d.document_items : [];
+          return {
+            doc_number: d.doc_number,
+            doc_type: d.doc_type as 'invoice' | 'return' | 'challan',
+            book_type: (d.doc_type === 'challan' ? 'memo' : 'gst') as 'gst' | 'memo',
+            created_at: String(d.created_at),
+            party_name: p?.name || 'Cash Sales',
+            party_gstin: p?.gstin || null,
+            subtotal_taxable: items.reduce((s, l) => s + Number(l.taxable_value || 0), 0),
+            total_cgst: items.reduce((s, l) => s + Number(l.cgst_amount || 0), 0),
+            total_sgst: items.reduce((s, l) => s + Number(l.sgst_amount || 0), 0),
+            total_igst: items.reduce((s, l) => s + Number(l.igst_amount || 0), 0),
+            total_amount: items.reduce((s, l) => s + Number(l.line_total || 0), 0),
+            narration: d.return_note,
+          };
+        })
+      : (gstDocsRes.data || []).map((d) => {
+          const p = Array.isArray(d.parties) ? d.parties[0] : d.parties;
+          return {
+            doc_number: d.doc_number,
+            doc_type: d.doc_type as 'invoice' | 'return' | 'challan',
+            book_type: (d.book_type === 'memo' ? 'memo' : 'gst') as 'gst' | 'memo',
+            created_at: String(d.created_at),
+            party_name: p?.name || 'Cash Sales',
+            party_gstin: p?.gstin || null,
+            subtotal_taxable: Number(d.subtotal_taxable || 0),
+            total_cgst: Number(d.total_cgst || 0),
+            total_sgst: Number(d.total_sgst || 0),
+            total_igst: Number(d.total_igst || 0),
+            total_amount: Number(d.total_amount || 0),
+            narration: d.return_note,
+          };
+        });
 
-        const invEntries = items
-          .map((line) => {
-            const ci = Array.isArray(line.client_items) ? line.client_items[0] : line.client_items;
-            const itemName = ci?.tally_item_name || ci?.item_name || 'Item';
-            const qty = Number(line.qty) || 0;
-            const uom = line.uom || 'Nos';
-            const rate = Number(line.unit_rate) || 0;
-            const taxable = Number(line.taxable_value) || 0;
-            totalTaxable += taxable;
-            totalCgst += Number(line.cgst_amount) || 0;
-            totalSgst += Number(line.sgst_amount) || 0;
-            totalIgst += Number(line.igst_amount) || 0;
-            grandTotal += Number(line.line_total) || 0;
+    const vouchersForXml = isMissingSchemaError(gstVouchersRes.error)
+      ? []
+      : (gstVouchersRes.data || []).map((v) => {
+          const p = Array.isArray(v.parties) ? v.parties[0] : v.parties;
+          const b = Array.isArray(v.bank_accounts) ? v.bank_accounts[0] : v.bank_accounts;
+          return {
+            voucher_number: v.voucher_number,
+            voucher_type: v.voucher_type as 'receipt' | 'payment' | 'expense' | 'contra',
+            book_type: (v.book_type === 'memo' ? 'memo' : 'gst') as 'gst' | 'memo',
+            voucher_date: String(v.voucher_date),
+            party_name: p?.name || null,
+            account_name: b?.account_name || 'Cash',
+            expense_category: v.expense_category || null,
+            amount: Number(v.amount || 0),
+            narration: v.narration || null,
+          };
+        });
 
-            return `
-          <ALLINVENTORYENTRIES.LIST>
-            <STOCKITEMNAME>${escXml(itemName)}</STOCKITEMNAME>
-            <ISDEEMEDPOSITIVE>${voucherType === 'Sales' ? 'No' : 'Yes'}</ISDEEMEDPOSITIVE>
-            <RATE>${rate.toFixed(2)}/${escXml(uom)}</RATE>
-            <AMOUNT>${(voucherType === 'Sales' ? taxable : -taxable).toFixed(2)}</AMOUNT>
-            <ACTUALQTY>${qty} ${escXml(uom)}</ACTUALQTY>
-            <BILLEDQTY>${qty} ${escXml(uom)}</BILLEDQTY>
-            <ACCOUNTINGALLOCATIONS.LIST>
-              <LEDGERNAME>Sales</LEDGERNAME>
-              <ISDEEMEDPOSITIVE>${voucherType === 'Sales' ? 'No' : 'Yes'}</ISDEEMEDPOSITIVE>
-              <AMOUNT>${(voucherType === 'Sales' ? taxable : -taxable).toFixed(2)}</AMOUNT>
-            </ACCOUNTINGALLOCATIONS.LIST>
-          </ALLINVENTORYENTRIES.LIST>`;
-          })
-          .join('');
-
-        const signParty = voucherType === 'Sales' ? -1 : 1;
-        const signTax = voucherType === 'Sales' ? 1 : -1;
-
-        const taxLedgers = [
-          totalCgst > 0
-            ? `
-          <LEDGERENTRIES.LIST>
-            <LEDGERNAME>Output CGST</LEDGERNAME>
-            <ISDEEMEDPOSITIVE>${voucherType === 'Sales' ? 'No' : 'Yes'}</ISDEEMEDPOSITIVE>
-            <AMOUNT>${(signTax * totalCgst).toFixed(2)}</AMOUNT>
-          </LEDGERENTRIES.LIST>`
-            : '',
-          totalSgst > 0
-            ? `
-          <LEDGERENTRIES.LIST>
-            <LEDGERNAME>Output SGST</LEDGERNAME>
-            <ISDEEMEDPOSITIVE>${voucherType === 'Sales' ? 'No' : 'Yes'}</ISDEEMEDPOSITIVE>
-            <AMOUNT>${(signTax * totalSgst).toFixed(2)}</AMOUNT>
-          </LEDGERENTRIES.LIST>`
-            : '',
-          totalIgst > 0
-            ? `
-          <LEDGERENTRIES.LIST>
-            <LEDGERNAME>Output IGST</LEDGERNAME>
-            <ISDEEMEDPOSITIVE>${voucherType === 'Sales' ? 'No' : 'Yes'}</ISDEEMEDPOSITIVE>
-            <AMOUNT>${(signTax * totalIgst).toFixed(2)}</AMOUNT>
-          </LEDGERENTRIES.LIST>`
-            : '',
-        ].join('');
-
-        return `
-      <TALLYMESSAGE xmlns:UDF="TallyUDF">
-        <VOUCHER VCHTYPE="${escXml(voucherType)}" ACTION="Create" OBJVIEW="Invoice Voucher View">
-          <DATE>${tallyDate}</DATE>
-          <VOUCHERTYPENAME>${escXml(voucherType)}</VOUCHERTYPENAME>
-          <VOUCHERNUMBER>${escXml(doc.doc_number || '')}</VOUCHERNUMBER>
-          <PARTYLEDGERNAME>${escXml(partyName)}</PARTYLEDGERNAME>
-          ${partyGstin ? `<PARTYGSTIN>${escXml(partyGstin)}</PARTYGSTIN>` : ''}
-          <PERSISTEDVIEW>Invoice Voucher View</PERSISTEDVIEW>
-          <ISINVOICE>Yes</ISINVOICE>
-          ${doc.return_note ? `<NARRATION>${escXml(doc.return_note)}</NARRATION>` : ''}
-          <LEDGERENTRIES.LIST>
-            <LEDGERNAME>${escXml(partyName)}</LEDGERNAME>
-            <ISDEEMEDPOSITIVE>${voucherType === 'Sales' ? 'Yes' : 'No'}</ISDEEMEDPOSITIVE>
-            <AMOUNT>${(signParty * (grandTotal || totalTaxable)).toFixed(2)}</AMOUNT>
-          </LEDGERENTRIES.LIST>${taxLedgers}${invEntries}
-        </VOUCHER>
-      </TALLYMESSAGE>`;
-      })
-      .join('');
-
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<ENVELOPE>
-  <HEADER>
-    <TALLYREQUEST>Import Data</TALLYREQUEST>
-  </HEADER>
-  <BODY>
-    <IMPORTDATA>
-      <REQUESTDESC>
-        <REPORTNAME>Vouchers</REPORTNAME>
-      </REQUESTDESC>
-      <REQUESTDATA>${vouchersXml}
-      </REQUESTDATA>
-    </IMPORTDATA>
-  </BODY>
-</ENVELOPE>`;
+    const built = buildTallyXmlV2({
+      companyName: clientRes.data?.business_name || 'CounterSlate Business',
+      docs: docsForXml,
+      vouchers: vouchersForXml,
+    });
 
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="counterslate-tally.xml"');
-    res.send(xml);
+    res.setHeader('Content-Disposition', 'attachment; filename="counterslate-tally-v2.xml"');
+    res.setHeader('X-Tally-Voucher-Count', String(built.voucherCount));
+    res.setHeader('X-Tally-Skipped-Memo', String(built.skippedMemoCount));
+    res.send(built.xml);
     return;
   }
 

@@ -455,3 +455,102 @@ khataRouter.get('/party/:partyId', requireStaffAuth, async (req: AuthedRequest, 
     entries: lines,
   });
 });
+
+// GET /khata/party/:partyId/pdf?book=combined|gst|memo
+khataRouter.get('/party/:partyId/pdf', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  const { generateKhataPdfBuffer } = await import('../services/khataPdf');
+  const supabase = getSupabaseAdmin()!;
+  const { clientId, role } = req.staff!;
+  const partyId = String(req.params.partyId);
+  const requestedBook = String(req.query.book || 'combined');
+  const book: 'combined' | 'gst' | 'memo' =
+    (role as string) === 'ca_readonly'
+      ? 'gst'
+      : requestedBook === 'gst' || requestedBook === 'memo'
+        ? requestedBook
+        : 'combined';
+
+  const [clientRes, partyRes, docsRes, vchRes] = await Promise.all([
+    supabase.from('clients').select('business_name, city, gstin').eq('id', clientId).maybeSingle(),
+    supabase.from('parties').select('*').eq('id', partyId).eq('client_id', clientId).maybeSingle(),
+    supabase
+      .from('documents')
+      .select('doc_number, doc_type, book_type, total_amount, created_at, return_note')
+      .eq('client_id', clientId)
+      .eq('party_id', partyId)
+      .eq('status', 'approved')
+      .order('created_at', { ascending: true }),
+    supabase
+      .from('vouchers')
+      .select('voucher_number, voucher_type, book_type, voucher_date, payment_mode, amount, narration, approval_status')
+      .eq('client_id', clientId)
+      .eq('party_id', partyId)
+      .eq('approval_status', 'approved')
+      .order('voucher_date', { ascending: true }),
+  ]);
+
+  if (!partyRes.data) {
+    res.status(404).json({ error: 'Party not found' });
+    return;
+  }
+
+  const lines: Array<{ date: string; ref_number: string; narration: string; debit: number; credit: number; running_balance: number; ts: string }> = [];
+  if (!isMissingSchemaError(docsRes.error)) {
+    for (const d of docsRes.data || []) {
+      const dBook = d.book_type === 'memo' ? 'memo' : 'gst';
+      if (book !== 'combined' && dBook !== book) continue;
+      const amt = Number(d.total_amount || 0);
+      lines.push({
+        date: String(d.created_at).slice(0, 10),
+        ref_number: d.doc_number || 'DOC',
+        narration: d.doc_type === 'invoice' ? 'GST Invoice' : d.doc_type === 'return' ? 'Return / Credit Note' : 'DC (Memo)',
+        debit: d.doc_type === 'return' ? 0 : amt,
+        credit: d.doc_type === 'return' ? amt : 0,
+        running_balance: 0,
+        ts: String(d.created_at),
+      });
+    }
+  }
+  if (!isMissingSchemaError(vchRes.error)) {
+    for (const v of vchRes.data || []) {
+      const vBook = v.book_type === 'memo' ? 'memo' : 'gst';
+      if (book !== 'combined' && vBook !== book) continue;
+      const amt = Number(v.amount || 0);
+      lines.push({
+        date: String(v.voucher_date).slice(0, 10),
+        ref_number: v.voucher_number,
+        narration: v.narration || `${v.voucher_type} (${String(v.payment_mode || '').toUpperCase()})`,
+        debit: v.voucher_type === 'payment' ? amt : 0,
+        credit: v.voucher_type === 'receipt' ? amt : 0,
+        running_balance: 0,
+        ts: `${String(v.voucher_date).slice(0, 10)}T12:00:00Z`,
+      });
+    }
+  }
+
+  lines.sort((a, b) => a.ts.localeCompare(b.ts));
+  const opening = book === 'combined' ? Number(partyRes.data.opening_balance || 0) : 0;
+  let running = opening;
+  for (const l of lines) {
+    running = Math.round((running + l.debit - l.credit) * 100) / 100;
+    l.running_balance = running;
+  }
+
+  const pdfBuffer = await generateKhataPdfBuffer({
+    businessName: clientRes.data?.business_name || 'CounterSlate Business',
+    businessCity: clientRes.data?.city,
+    businessGstin: clientRes.data?.gstin,
+    partyName: partyRes.data.name,
+    partyAddress: partyRes.data.address,
+    partyGstin: partyRes.data.gstin,
+    bookLabel: book === 'gst' ? 'GST / Pakka Book' : book === 'memo' ? 'Memo / DC Book' : 'Combined Khata',
+    openingBalance: opening,
+    closingBalance: running,
+    entries: lines,
+  });
+
+  const safeName = String(partyRes.data.name || 'party').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="khata-${safeName}.pdf"`);
+  res.send(pdfBuffer);
+});

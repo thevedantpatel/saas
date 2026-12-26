@@ -12,6 +12,7 @@ import { accountsRouter } from './routes/accounts';
 import { gstRouter } from './routes/gst';
 import { khataRouter } from './routes/khata';
 import { quotationsRouter } from './routes/quotations';
+import { parties360Router } from './routes/parties360';
 import { resolveGroqModel } from './services/aiParser';
 
 const app = express();
@@ -129,6 +130,7 @@ app.use('/accounts', accountsRouter);
 app.use('/gst', gstRouter);
 app.use('/khata', khataRouter);
 app.use('/quotations', quotationsRouter);
+app.use('/parties', parties360Router);
 
 app.listen(port, () => {
   console.log(`API running on port ${port}`);

@@ -23,6 +23,7 @@ import { ClientItem, GstinLookupResponse, Party } from '@/lib/types';
 import { formatINR, getInitials } from '@/lib/format';
 import { getPartyCommissionRulesMap } from '@/lib/pricing';
 import { PartyRateRulesSection, PartyRatesModal } from '@/components/modals/PartyRatesModal';
+import { Party360Drawer } from '@/components/parties/Party360Drawer';
 
 type PartyRole = Party['party_type'];
 type RoleFilter = 'all' | PartyRole;
@@ -56,6 +57,7 @@ export default function PartiesPage() {
   const [loading, setLoading] = useState(() => !cached);
   const [query, setQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
+  const [party360Id, setParty360Id] = useState<string | null>(null);
 
   // Add / Edit modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -518,6 +520,13 @@ export default function PartiesPage() {
                   <div className="flex shrink-0 items-center justify-end gap-1.5">
                     <button
                       type="button"
+                      onClick={() => setParty360Id(p.id)}
+                      className="inline-flex h-9 items-center gap-1 rounded-xl border border-[#F0D2C5] bg-[#FBF1EC] px-3 text-xs font-semibold text-[#C85A32] transition hover:bg-[#f7e5dc]"
+                    >
+                      360°
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setRatesParty(p)}
                       className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
                     >
@@ -897,6 +906,8 @@ export default function PartiesPage() {
         onClose={() => setRatesParty(null)}
         onUpdated={() => void loadParties()}
       />
+
+      <Party360Drawer partyId={party360Id} onClose={() => setParty360Id(null)} />
     </div>
   );
 }

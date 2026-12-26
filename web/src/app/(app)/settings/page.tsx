@@ -6,6 +6,7 @@ import { apiFetch } from '@/lib/api';
 import { useStaff } from '@/components/AuthGate';
 import { useToast } from '@/components/ui/ToastContext';
 import { formatINR } from '@/lib/format';
+import { TallyExportV2Card } from '@/components/settings/TallyExportV2Card';
 
 interface TemplateSettingsState {
   shop_address: string;
@@ -1043,6 +1044,8 @@ export default function SettingsTemplatePage() {
           )}
         </div>
       </div>
+
+      <TallyExportV2Card />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { InstallAppBanner } from '@/components/pwa/InstallAppBanner';
 import './globals.css';
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://counterslate.in'),
+  metadataBase: new URL('https://saas-rabk.vercel.app'),
   title: 'CounterSlate — Orders, Stock & Accounts for Indian Distributors',
   description:
     'Clean counter billing, WhatsApp AI orders, shade/batch stock locking, 2-copy A4 delivery challans, Tally GST invoices & exports.',
@@ -12,7 +12,7 @@ export const metadata: Metadata = {
     title: 'CounterSlate — Orders, Stock & Accounts',
     description:
       'Clean counter billing, WhatsApp AI orders, shade/batch stock locking, 2-copy A4 delivery challans & Tally GST exports.',
-    url: 'https://counterslate.in',
+    url: 'https://saas-rabk.vercel.app',
     siteName: 'CounterSlate',
     type: 'website',
   },

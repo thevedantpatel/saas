@@ -3,7 +3,7 @@
   "appName": "CounterSlate",
   "webDir": "www",
   "server": {
-    "url": "https://counterslate.in/orders",
+    "url": "https://saas-rabk.vercel.app/orders",
     "cleartext": false,
     "allowNavigation": [
       "counterslate.in",

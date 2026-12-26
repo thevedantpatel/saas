@@ -19,7 +19,7 @@ import { apiFetch } from '@/lib/api';
 import { readFastCache, writeFastCache } from '@/lib/fastCache';
 import { useStaff } from '@/components/AuthGate';
 import { useToast } from '@/components/ui/ToastContext';
-import { ClientItem, Party } from '@/lib/types';
+import { ClientItem, GstinLookupResponse, Party } from '@/lib/types';
 import { formatINR, getInitials } from '@/lib/format';
 import { getPartyCommissionRulesMap } from '@/lib/pricing';
 import { PartyRateRulesSection, PartyRatesModal } from '@/components/modals/PartyRatesModal';
@@ -68,6 +68,8 @@ export default function PartiesPage() {
   const [city, setCity] = useState('Nagpur');
   const [discountPct, setDiscountPct] = useState('0');
   const [saving, setSaving] = useState(false);
+  const [fetchingGst, setFetchingGst] = useState(false);
+  const [gstMeta, setGstMeta] = useState<{ status: string; tone: 'green' | 'amber' | 'red'; detail?: string } | null>(null);
 
   // Delete confirmation state
   const [confirmDelete, setConfirmDelete] = useState<Party | null>(null);
@@ -202,6 +204,7 @@ export default function PartiesPage() {
     setAddress('');
     setCity('Nagpur');
     setDiscountPct('0');
+    setGstMeta(null);
     setModalOpen(true);
   };
 
@@ -214,7 +217,45 @@ export default function PartiesPage() {
     setAddress(p.address || '');
     setCity(p.city || 'Nagpur');
     setDiscountPct(String(p.default_discount_pct ?? 0));
+    setGstMeta(null);
     setModalOpen(true);
+  };
+
+  const handleFetchGst = async () => {
+    const clean = gstin.trim().toUpperCase().replace(/\s+/g, '');
+    if (clean.length !== 15) {
+      showToast('Enter full 15-character GSTIN first', 'warning');
+      return;
+    }
+    setFetchingGst(true);
+    setGstMeta(null);
+    try {
+      const res = await apiFetch<GstinLookupResponse>(`/gst/lookup/${encodeURIComponent(clean)}`);
+      setGstin(res.gstin);
+      if (res.trade_name || res.legal_name) setName(res.trade_name || res.legal_name || name);
+      if (res.address) setAddress(res.address);
+      if (res.city) setCity(res.city);
+      const isCancelled = (res.status || '').toLowerCase().includes('cancel');
+      setGstMeta({
+        status: res.status || 'Verified',
+        tone: isCancelled || !res.checksum_valid ? 'red' : res.source === 'checksum_only' ? 'amber' : 'green',
+        detail: [res.state, res.entity_type, res.source === 'cache' ? 'Cached' : res.source === 'live' ? 'Live GST' : 'Format Check']
+          .filter(Boolean)
+          .join(' · '),
+      });
+      showToast(
+        res.legal_name || res.trade_name
+          ? `Fetched GST details for ${res.trade_name || res.legal_name}`
+          : res.checksum_valid
+            ? `Valid GSTIN (${res.state || 'India'} · ${res.entity_type || 'Entity'})`
+            : 'Warning: GSTIN checksum digit looks invalid',
+        !res.checksum_valid || isCancelled ? 'warning' : 'success'
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not check GSTIN', 'error');
+    } finally {
+      setFetchingGst(false);
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
@@ -611,12 +652,40 @@ export default function PartiesPage() {
                   <label className="mb-1 block text-xs font-medium text-slate-600">
                     GSTIN (Optional)
                   </label>
-                  <input
-                    value={gstin}
-                    onChange={(e) => setGstin(e.target.value.toUpperCase())}
-                    placeholder="27AAAAA0000A1Z5"
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm uppercase text-slate-900 focus:border-indigo-500 focus:outline-none"
-                  />
+                  <div className="flex gap-1.5">
+                    <input
+                      value={gstin}
+                      onChange={(e) => {
+                        setGstin(e.target.value.toUpperCase());
+                        setGstMeta(null);
+                      }}
+                      maxLength={15}
+                      placeholder="27AAAAA0000A1Z5"
+                      className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm uppercase text-slate-900 focus:border-[#C85A32] focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={fetchingGst || gstin.trim().length < 15}
+                      onClick={() => void handleFetchGst()}
+                      className="shrink-0 rounded-xl bg-[#111827] px-3 py-2 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-40"
+                    >
+                      {fetchingGst ? '...' : 'Fetch'}
+                    </button>
+                  </div>
+                  {gstMeta && (
+                    <p
+                      className={`mt-1 text-[11px] font-semibold ${
+                        gstMeta.tone === 'green'
+                          ? 'text-[#0D7A52]'
+                          : gstMeta.tone === 'red'
+                            ? 'text-[#B91C1C]'
+                            : 'text-[#B45309]'
+                      }`}
+                    >
+                      {gstMeta.status}
+                      {gstMeta.detail ? ` · ${gstMeta.detail}` : ''}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-medium text-slate-600">City</label>

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { MessageSquare, Plus, History, Boxes } from 'lucide-react';
+import { MessageSquare, Plus, Wallet, History, Boxes } from 'lucide-react';
 
 interface MobileGlassDockProps {
   pendingDraftCount: number;
@@ -14,26 +14,27 @@ export function MobileGlassDock({ pendingDraftCount, missingMrpCount }: MobileGl
 
   const isOrders = pathname === '/orders';
   const isNew = pathname.startsWith('/new-order') || pathname.startsWith('/orders/new');
+  const isMoney = pathname.startsWith('/money');
   const isHistory = pathname.startsWith('/history');
   const isStock = pathname.startsWith('/stock');
 
   return (
     <nav
       aria-label="Mobile Navigation"
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E7E4DC] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
     >
-      <div className="grid h-16 grid-cols-4 items-center px-2">
+      <div className="grid h-16 grid-cols-5 items-center px-1">
         <Link
           prefetch
           href="/orders"
           className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${
-            isOrders ? 'font-semibold text-indigo-600' : 'text-slate-500'
+            isOrders ? 'font-semibold text-[#C85A32]' : 'text-[#5C6470]'
           }`}
         >
           <div className="relative">
             <MessageSquare className="h-5 w-5" />
             {pendingDraftCount > 0 && (
-              <span className="tabular-nums absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-indigo-600 px-1 text-[9px] font-bold text-white">
+              <span className="tabular-nums absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#C85A32] px-1 text-[9px] font-bold text-white">
                 {pendingDraftCount}
               </span>
             )}
@@ -45,14 +46,14 @@ export function MobileGlassDock({ pendingDraftCount, missingMrpCount }: MobileGl
           prefetch
           href="/new-order"
           className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${
-            isNew ? 'font-semibold text-indigo-600' : 'text-slate-500'
+            isNew ? 'font-semibold text-[#111827]' : 'text-[#5C6470]'
           }`}
         >
           <span
             className={`flex h-7 w-7 items-center justify-center rounded-full transition ${
               isNew
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'bg-indigo-50 text-indigo-600'
+                ? 'bg-[#111827] text-white shadow-sm'
+                : 'bg-[#FBF1EC] text-[#C85A32]'
             }`}
           >
             <Plus className="h-4 w-4 stroke-[2.5]" />
@@ -62,20 +63,20 @@ export function MobileGlassDock({ pendingDraftCount, missingMrpCount }: MobileGl
 
         <Link
           prefetch
-          href="/history"
+          href="/money"
           className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${
-            isHistory ? 'font-semibold text-indigo-600' : 'text-slate-500'
+            isMoney ? 'font-semibold text-[#C85A32]' : 'text-[#5C6470]'
           }`}
         >
-          <History className="h-5 w-5" />
-          <span>History</span>
+          <Wallet className="h-5 w-5" />
+          <span>Money</span>
         </Link>
 
         <Link
           prefetch
           href="/stock"
           className={`relative flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${
-            isStock ? 'font-semibold text-indigo-600' : 'text-slate-500'
+            isStock ? 'font-semibold text-[#C85A32]' : 'text-[#5C6470]'
           }`}
         >
           <div className="relative">
@@ -85,6 +86,17 @@ export function MobileGlassDock({ pendingDraftCount, missingMrpCount }: MobileGl
             )}
           </div>
           <span>Stock</span>
+        </Link>
+
+        <Link
+          prefetch
+          href="/history"
+          className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition ${
+            isHistory ? 'font-semibold text-[#C85A32]' : 'text-[#5C6470]'
+          }`}
+        >
+          <History className="h-5 w-5" />
+          <span>History</span>
         </Link>
       </div>
     </nav>

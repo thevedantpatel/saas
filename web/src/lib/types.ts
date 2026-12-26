@@ -143,4 +143,126 @@ export interface DocumentRow {
     line_total: number;
     client_items?: { item_name: string } | null;
   }>;
+  book_type?: 'gst' | 'memo';
+  due_date?: string | null;
+  paid_amount?: number;
+  payment_status?: 'unpaid' | 'partial' | 'paid' | 'na';
 }
+
+export interface BankAccount {
+  id: string;
+  client_id: string;
+  account_name: string;
+  account_type: 'cash' | 'bank' | 'upi';
+  bank_name: string | null;
+  account_number: string | null;
+  ifsc_code: string | null;
+  upi_id: string | null;
+  opening_balance: number;
+  current_balance: number;
+  is_default_print: boolean;
+  is_active: boolean;
+}
+
+export interface VoucherRow {
+  id: string;
+  voucher_number: string;
+  voucher_type: 'receipt' | 'payment' | 'expense' | 'contra';
+  book_type: 'gst' | 'memo';
+  voucher_date: string;
+  party_id: string | null;
+  bank_account_id: string;
+  contra_to_account_id: string | null;
+  payment_mode: 'cash' | 'upi' | 'neft_rtgs' | 'cheque' | 'card';
+  reference_no: string | null;
+  expense_category: string | null;
+  amount: number;
+  approval_status: 'approved' | 'pending_handover' | 'rejected' | 'cancelled';
+  narration: string | null;
+  created_at: string;
+  parties?: { name: string; party_type?: string } | null;
+  bank_accounts?: { account_name: string; account_type: string } | null;
+  staff_users?: { name: string } | null;
+}
+
+export interface GallaClosing {
+  id: string;
+  closing_date: string;
+  cash_account_id: string;
+  opening_cash: number;
+  cash_in: number;
+  cash_out_expenses: number;
+  cash_out_payments: number;
+  cash_to_bank_contra: number;
+  expected_closing: number;
+  counted_closing: number;
+  variance: number;
+  note: string | null;
+  closed_at: string;
+}
+
+export interface GallaSnapshot {
+  cashAccountId: string;
+  cashAccountName: string;
+  openingCash: number;
+  cashIn: number;
+  cashOutExpenses: number;
+  cashOutPayments: number;
+  cashToBankContra: number;
+  expectedClosing: number;
+  closing: GallaClosing | null;
+}
+
+export interface AccountsSummaryResponse {
+  ok: boolean;
+  migrationPending?: boolean;
+  message?: string;
+  today?: string;
+  book?: 'combined' | 'gst' | 'memo';
+  accounts?: BankAccount[];
+  totals?: {
+    moneyInToday: number;
+    banksBalance: number;
+    cashBalance: number;
+  };
+  receivables?: {
+    gstDue: number;
+    memoDue: number;
+    totalDue: number;
+    unpaidCount: number;
+  };
+  galla?: GallaSnapshot;
+  pendingHandovers?: VoucherRow[];
+  recentVouchers?: VoucherRow[];
+}
+
+export interface PartyUnpaidBill {
+  id: string;
+  doc_number: string | null;
+  doc_type: string;
+  book_type: 'gst' | 'memo';
+  total_amount: number;
+  paid_amount: number;
+  balance_due: number;
+  created_at: string;
+}
+
+export interface GstinLookupResponse {
+  ok: boolean;
+  source: 'cache' | 'live' | 'checksum_only';
+  gstin: string;
+  checksum_valid: boolean;
+  pan: string | null;
+  entity_type: string | null;
+  legal_name: string | null;
+  trade_name: string | null;
+  status: string | null;
+  taxpayer_type: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  state_code: string | null;
+  pincode: string | null;
+  note?: string;
+}
+

@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import {
   MessageSquare,
   PlusCircle,
+  Wallet,
   History,
   Users,
   Boxes,
@@ -55,6 +56,12 @@ export function MidnightSidebar({
       href: '/new-order',
       label: 'New Order',
       icon: PlusCircle,
+      badge: null,
+    },
+    {
+      href: '/money',
+      label: 'Money & Galla',
+      icon: Wallet,
       badge: null,
     },
     {

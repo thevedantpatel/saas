@@ -8,6 +8,8 @@ import { exportsRouter } from './routes/exports';
 import { stockRouter } from './routes/stock';
 import { onboardingRouter } from './routes/onboarding';
 import { settingsRouter } from './routes/settings';
+import { accountsRouter } from './routes/accounts';
+import { gstRouter } from './routes/gst';
 import { resolveGroqModel } from './services/aiParser';
 
 const app = express();
@@ -121,6 +123,8 @@ app.use('/whatsapp', whatsappRouter);
 app.use('/orders', ordersRouter);
 app.use('/returns', returnsRouter);
 app.use('/exports', exportsRouter);
+app.use('/accounts', accountsRouter);
+app.use('/gst', gstRouter);
 
 app.listen(port, () => {
   console.log(`API running on port ${port}`);

@@ -8,6 +8,7 @@ import { useToast } from '@/components/ui/ToastContext';
 import { formatINR } from '@/lib/format';
 import { TallyExportV2Card } from '@/components/settings/TallyExportV2Card';
 import { StaffAndLangCard } from '@/components/settings/StaffAndLangCard';
+import { Gstr2bCard } from '@/components/settings/Gstr2bCard';
 
 interface TemplateSettingsState {
   shop_address: string;
@@ -1048,6 +1049,7 @@ export default function SettingsTemplatePage() {
 
       <TallyExportV2Card />
       <StaffAndLangCard />
+      <Gstr2bCard />
     </div>
   );
 }

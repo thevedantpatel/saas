@@ -1,5 +1,7 @@
 'use client';
 
+import { BreakageClaimsPanel } from '@/components/returns/BreakageClaimsPanel';
+
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { RotateCcw, Plus, CheckCircle2, AlertOctagon } from 'lucide-react';
@@ -167,6 +169,8 @@ function ReturnsLogContent() {
           })}
         </div>
       )}
+
+      <BreakageClaimsPanel />
 
       <ReturnItemsModal
         open={modalOpen}

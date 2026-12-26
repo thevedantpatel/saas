@@ -33,9 +33,10 @@ import {
 import { OutstandingsPanel } from '@/components/money/OutstandingsPanel';
 import { DaybookPanel } from '@/components/money/DaybookPanel';
 import { BankMatcherPanel } from '@/components/money/BankMatcherPanel';
+import { PdcChequesPanel } from '@/components/money/PdcChequesPanel';
 
 type BookFilter = 'combined' | 'gst' | 'memo';
-type SubTab = 'activity' | 'outstandings' | 'daybook' | 'bank_match' | 'galla' | 'banks';
+type SubTab = 'activity' | 'outstandings' | 'daybook' | 'bank_match' | 'pdc' | 'galla' | 'banks';
 type PaymentMode = 'cash' | 'upi' | 'neft_rtgs' | 'cheque';
 
 const MODE_LABELS: Record<string, string> = {
@@ -684,6 +685,7 @@ export default function MoneyPage() {
             ['outstandings', 'Outstandings & Aging'],
             ['daybook', 'Daybook'],
             ['bank_match', 'AI Bank Matcher'],
+            ['pdc', 'PDC Cheques'],
             ['galla', `Galla & Expenses (${todayExpenses.length})`],
             ['banks', `Banks & Cash (${accounts.length})`],
           ] as const
@@ -708,6 +710,7 @@ export default function MoneyPage() {
       {subTab === 'bank_match' && (
         <BankMatcherPanel accounts={accounts} parties={parties} onMatched={() => void loadSummary(book)} />
       )}
+      {subTab === 'pdc' && <PdcChequesPanel parties={parties} accounts={accounts} />}
 
       {/* Activity Tab */}
       {subTab === 'activity' && (

@@ -1,5 +1,7 @@
 'use client';
 
+import { GodownsAndDeadStockPanel } from '@/components/stock/GodownsAndDeadStockPanel';
+
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { Search, FileUp, Camera, Plus, X, Lock, Trash2, Pencil, History } from 'lucide-react';
@@ -402,6 +404,7 @@ function StockPageContent() {
 
   return (
     <div className="space-y-3.5">
+      <GodownsAndDeadStockPanel />
       {/* Top Action Row + Search Bar (pins stock list high on mobile) */}
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative flex-1">

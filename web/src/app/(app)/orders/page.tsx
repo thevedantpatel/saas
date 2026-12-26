@@ -1,5 +1,7 @@
 'use client';
 
+import { AskBusinessBar } from '@/components/orders/AskBusinessBar';
+
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -199,6 +201,7 @@ export default function OrdersPage() {
 
   return (
     <div className="space-y-6">
+      <AskBusinessBar />
       {/* Calm Minimal Status Bar (replaces 4 noisy KPI cards) */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-xs text-slate-600">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">

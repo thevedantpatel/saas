@@ -15,6 +15,7 @@ import { quotationsRouter } from './routes/quotations';
 import { parties360Router } from './routes/parties360';
 import { aiRouter } from './routes/ai';
 import { reconcileRouter } from './routes/reconcile';
+import { phase4Router } from './routes/phase4';
 import { resolveGroqModel } from './services/aiParser';
 
 const app = express();
@@ -135,6 +136,7 @@ app.use('/quotations', quotationsRouter);
 app.use('/parties', parties360Router);
 app.use('/ai', aiRouter);
 app.use('/reconcile', reconcileRouter);
+app.use('/ops', phase4Router);
 
 app.listen(port, () => {
   console.log(`API running on port ${port}`);

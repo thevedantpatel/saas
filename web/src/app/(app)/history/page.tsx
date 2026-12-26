@@ -12,7 +12,7 @@ import {
   FileSpreadsheet,
 } from 'lucide-react';
 import { getSupabaseBrowser } from '@/lib/supabase';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, apiDownloadFile } from '@/lib/api';
 import { readFastCache, writeFastCache } from '@/lib/fastCache';
 import { formatINR } from '@/lib/format';
 import { useStaff } from '@/components/AuthGate';
@@ -20,12 +20,13 @@ import { useToast } from '@/components/ui/ToastContext';
 import { ReturnItemsModal } from '@/components/modals/ReturnItemsModal';
 import { QuotationsTab } from '@/components/orders/QuotationsTab';
 import { ClubDcModal } from '@/components/orders/ClubDcModal';
+import { SalesOrdersTab } from '@/components/orders/SalesOrdersTab';
 import { DocumentRow } from '@/lib/types';
 
 type HistoryDoc = DocumentRow;
 
 type DateRange = 'all' | 'today' | 'week';
-type TypeFilter = 'all' | 'challan' | 'invoice' | 'return' | 'quotes';
+type TypeFilter = 'all' | 'challan' | 'invoice' | 'return' | 'quotes' | 'sales_orders';
 
 export default function OrderHistoryPage() {
   const { staff, pricingEnabled } = useStaff();
@@ -292,6 +293,7 @@ export default function OrderHistoryPage() {
               ...(pricingEnabled ? [{ id: 'invoice' as const, label: 'GST Bills' }] : []),
               { id: 'return', label: 'Returns' },
               { id: 'quotes', label: 'Quotations' },
+              { id: 'sales_orders', label: 'Sales Orders' },
             ] as const
           ).map((t) => (
             <button
@@ -312,11 +314,13 @@ export default function OrderHistoryPage() {
         <p className="tabular-nums text-xs text-slate-500">
           {typeFilter === 'quotes'
             ? 'Estimates'
-            : `${filteredDocs.length} ${filteredDocs.length === 1 ? 'order' : 'orders'}${pricingEnabled && totalValue > 0 ? ` · ${formatINR(totalValue)}` : ''}`}
+            : typeFilter === 'sales_orders'
+              ? 'Partial Dispatches'
+              : `${filteredDocs.length} ${filteredDocs.length === 1 ? 'order' : 'orders'}${pricingEnabled && totalValue > 0 ? ` · ${formatINR(totalValue)}` : ''}`}
         </p>
       </div>
 
-      {selectedDcIds.length > 0 && typeFilter !== 'quotes' && (
+      {selectedDcIds.length > 0 && typeFilter !== 'quotes' && typeFilter !== 'sales_orders' && (
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#C85A32]/30 bg-[#FBF1EC] px-4 py-3">
           <div className="text-xs font-semibold text-[#111827]">
             {selectedDcIds.length} DC{selectedDcIds.length === 1 ? '' : 's'} selected for GST billing
@@ -350,6 +354,8 @@ export default function OrderHistoryPage() {
 
       {typeFilter === 'quotes' ? (
         <QuotationsTab onConverted={loadHistory} />
+      ) : typeFilter === 'sales_orders' ? (
+        <SalesOrdersTab />
       ) : (
       /* Clean Order History List */
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white">
@@ -468,6 +474,48 @@ export default function OrderHistoryPage() {
                       >
                         <Download className="h-3.5 w-3.5" />
                       </button>
+
+                      {doc.doc_type !== 'return' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              await apiDownloadFile(
+                                `/ops/exports/eway-bill/${doc.id}`,
+                                `eway-${(doc.doc_number || 'doc').replace(/[^a-z0-9]/gi, '-')}.json`
+                              );
+                              showToast('Govt E-Way Bill JSON v1.03 downloaded', 'success');
+                            } catch (err) {
+                              showToast(err instanceof Error ? err.message : 'E-Way JSON failed', 'error');
+                            }
+                          }}
+                          className="inline-flex h-8 items-center rounded-lg border border-[#E7E4DC] bg-[#FAF9F6] px-2 text-[11px] font-semibold text-[#111827] hover:bg-slate-100"
+                          title="Download Govt E-Way Bill JSON v1.03"
+                        >
+                          E-Way
+                        </button>
+                      )}
+
+                      {doc.doc_type === 'invoice' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const res = await apiFetch<{ ok: boolean; ack_no: string; mode: string }>(
+                                `/ops/gst/einvoice/${doc.id}`,
+                                { method: 'POST' }
+                              );
+                              showToast(`IRN generated (Ack: ${res.ack_no}, ${res.mode})`, 'success');
+                            } catch (err) {
+                              showToast(err instanceof Error ? err.message : 'IRN failed', 'warning');
+                            }
+                          }}
+                          className="inline-flex h-8 items-center rounded-lg border border-[#F0D2C5] bg-[#FBF1EC] px-2 text-[11px] font-semibold text-[#C85A32]"
+                          title="Generate E-Invoice IRN"
+                        >
+                          IRN
+                        </button>
+                      )}
 
                       {doc.doc_type !== 'return' && (
                         <button

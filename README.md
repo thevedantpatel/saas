@@ -1,4 +1,4 @@
-# Nagpur Interior Distribution SaaS (v3.0 MVP)
+# Nagpur Building Material Distribution SaaS (v3.0 MVP)
 
 Vertical B2B operations SaaS for interior & building material distributors (tiles, plywood, doors, laminates, glue, tapes).
 

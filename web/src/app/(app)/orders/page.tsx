@@ -200,48 +200,19 @@ export default function OrdersPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <AskBusinessBar />
-      {/* Calm Minimal Status Bar (replaces 4 noisy KPI cards) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3 text-xs text-slate-600">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-          <span className="inline-flex items-center gap-1.5 font-medium text-slate-800">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            WhatsApp Bot Live
-          </span>
-          <span className="tabular-nums text-slate-500">
-            <strong className="font-semibold text-slate-900">{docs.length}</strong>{' '}
-            {docs.length === 1 ? 'order' : 'orders'} dispatched
-            {pricingEnabled && dispatchedValue > 0 ? ` (${formatINR(dispatchedValue)})` : ''}
-          </span>
-          {pricingEnabled && missingMrpCount > 0 && (
-            <Link
-              href="/stock?filter=missing_mrp"
-              className="inline-flex items-center gap-1 font-medium text-amber-700 hover:underline"
-            >
-              <AlertTriangle className="h-3.5 w-3.5" />
-              {missingMrpCount} missing MRP →
-            </Link>
-          )}
-        </div>
-        <Link
-          href="/history"
-          className="font-semibold text-indigo-600 transition hover:text-indigo-700"
-        >
-          View Order History →
-        </Link>
-      </div>
 
-      {/* Clean Tab Switcher + Paste AI Order */}
+      {/* Clean Tab Switcher + Subtle Live Status (single calm row) */}
       <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="grid w-full grid-cols-3 rounded-xl border border-slate-200/80 bg-white p-1 sm:inline-flex sm:w-auto">
+        <div className="grid w-full grid-cols-3 rounded-xl border border-[#E7E4DC] bg-white p-1 sm:inline-flex sm:w-auto">
           <button
             type="button"
             onClick={() => setView('drafts')}
             className={`tabular-nums rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition sm:px-4 sm:py-1.5 ${
               view === 'drafts'
-                ? 'bg-indigo-50 text-indigo-700'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#FBF1EC] text-[#C85A32]'
+                : 'text-[#5C6470] hover:text-[#111827]'
             }`}
           >
             <span className="sm:hidden">AI ({drafts.length})</span>
@@ -252,8 +223,8 @@ export default function OrdersPage() {
             onClick={() => setView('saved_drafts')}
             className={`tabular-nums rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition sm:px-4 sm:py-1.5 ${
               view === 'saved_drafts'
-                ? 'bg-indigo-50 text-indigo-700'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#FBF1EC] text-[#C85A32]'
+                : 'text-[#5C6470] hover:text-[#111827]'
             }`}
           >
             <span className="sm:hidden">Drafts ({savedDraftDocs.length})</span>
@@ -264,8 +235,8 @@ export default function OrdersPage() {
             onClick={() => setView('dispatched')}
             className={`tabular-nums rounded-lg px-2.5 py-2 text-center text-xs font-semibold transition sm:px-4 sm:py-1.5 ${
               view === 'dispatched'
-                ? 'bg-indigo-50 text-indigo-700'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#FBF1EC] text-[#C85A32]'
+                : 'text-[#5C6470] hover:text-[#111827]'
             }`}
           >
             <span className="sm:hidden">Sent ({docs.length})</span>
@@ -273,28 +244,34 @@ export default function OrdersPage() {
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setPasteModalOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100"
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <span className="inline-flex items-center gap-1.5 font-medium text-[#5C6470]">
+            <span className="h-2 w-2 rounded-full bg-emerald-600" />
+            WhatsApp Bot Live
+          </span>
+          {pricingEnabled && missingMrpCount > 0 && (
+            <Link
+              href="/stock?filter=missing_mrp"
+              className="inline-flex items-center gap-1 font-medium text-amber-700 hover:underline"
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              {missingMrpCount} missing MRP
+            </Link>
+          )}
+          <Link
+            href="/history"
+            className="font-semibold text-[#111827] underline decoration-[#E7E4DC] underline-offset-4 transition hover:text-[#C85A32]"
           >
-            <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
-            Paste / Test AI Order
-          </button>
-
-          {view === 'drafts' && (
+            History ({docs.length}) →
+          </Link>
+          {(view !== 'drafts' || drafts.length > 0) && (
             <button
               type="button"
-              onClick={() => setShowPdfPreview((prev) => !prev)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-                showPdfPreview
-                  ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
-                  : 'border-slate-200 bg-white text-slate-600'
-              }`}
+              onClick={() => setPasteModalOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E7E4DC] bg-white px-3 py-1.5 text-xs font-semibold text-[#111827] transition hover:bg-[#F3F1EB]"
             >
-              {showPdfPreview ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
-              Live PDF: {showPdfPreview ? 'ON' : 'OFF'}
+              <Sparkles className="h-3.5 w-3.5 text-[#C85A32]" />
+              Paste AI Order
             </button>
           )}
         </div>
@@ -329,7 +306,7 @@ export default function OrdersPage() {
           {savedDraftDocs.length === 0 ? (
             <div className="rounded-3xl border border-slate-200/80 bg-white p-10 text-center text-xs text-slate-500">
               No saved DC/Bill drafts yet. Use <strong>Save as Draft</strong> on the{' '}
-              <Link href="/new-order" className="font-semibold text-indigo-600 underline">
+              <Link href="/new-order" className="font-semibold text-[#C85A32] underline">
                 New Direct Order
               </Link>{' '}
               screen to hold orders without deducting stock yet.
@@ -417,7 +394,7 @@ export default function OrdersPage() {
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
                             doc.doc_type === 'invoice'
-                              ? 'bg-indigo-50 text-indigo-700'
+                              ? 'bg-[#F3F1EB] text-[#111827]'
                               : 'bg-slate-100 text-slate-700'
                           }`}
                         >

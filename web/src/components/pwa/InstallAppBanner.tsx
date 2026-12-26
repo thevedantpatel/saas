@@ -140,7 +140,7 @@ export function InstallAppBanner() {
   return (
     <>
       <div
-        className={`fixed inset-x-3 z-40 mx-auto max-w-md rounded-2xl border border-white/15 bg-[#0B1221] p-3 text-white shadow-2xl md:bottom-5 md:left-auto md:right-5 md:mx-0 ${
+        className={`fixed inset-x-3 z-40 mx-auto max-w-md rounded-2xl border border-white/15 bg-[#111827] p-3 text-white shadow-2xl md:bottom-5 md:left-auto md:right-5 md:mx-0 ${
           hasMobileDock ? 'bottom-24' : 'bottom-3'
         }`}
       >
@@ -148,10 +148,10 @@ export function InstallAppBanner() {
           <div className="flex min-w-0 items-center gap-2.5">
             <CounterSlateLogo variant="icon" theme="dark" size={30} />
             <div className="min-w-0">
-              <p className="truncate text-xs font-bold text-white">Install CounterSlate App</p>
+              <p className="truncate text-xs font-bold text-white">Install CounterSlate</p>
               <p className="truncate text-[11px] text-slate-300">
                 {isNativeReady
-                  ? '1-tap install on your phone'
+                  ? 'Install for faster 1-tap access'
                   : deviceMode?.startsWith('ios')
                     ? 'Add to your iPhone Home Screen'
                     : 'Add to your Android Home Screen'}
@@ -163,7 +163,7 @@ export function InstallAppBanner() {
             <button
               type="button"
               onClick={handleInstall}
-              className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl bg-sky-500 px-3 py-1.5 text-xs font-extrabold text-slate-950 shadow-sm hover:bg-sky-400"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl bg-[#C85A32] px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#B14C27]"
             >
               <Download className="h-3.5 w-3.5" />
               {isNativeReady ? 'Install' : 'Install App'}

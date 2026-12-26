@@ -197,20 +197,20 @@ export function DraftWorkbench({
   if (drafts.length === 0) {
     return (
       <div className="rounded-3xl border border-slate-200/80 bg-white p-10 text-center shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FBF1EC] text-[#C85A32]">
           <MessageSquare className="h-6 w-6" />
         </div>
-        <h3 className="mt-3 text-base font-bold text-slate-900">WhatsApp AI Inbox is Clear</h3>
-        <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">
+        <h3 className="mt-3 text-base font-bold text-[#111827]">WhatsApp AI Inbox is Clear</h3>
+        <p className="mx-auto mt-1 max-w-sm text-xs text-[#5C6470]">
           Forward any buyer message to your company WhatsApp SIM — or paste a sample order right
           now to test AI parsing &amp; slang learning.
         </p>
         <button
           type="button"
           onClick={onOpenPasteModal}
-          className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-indigo-600 to-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-indigo-600/25"
+          className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#111827] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#1E293B]"
         >
-          <Sparkles className="h-3.5 w-3.5" /> Paste / Test WhatsApp AI Order
+          <Sparkles className="h-3.5 w-3.5 text-[#C85A32]" /> Paste / Test WhatsApp AI Order
         </button>
       </div>
     );

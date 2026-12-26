@@ -1,10 +1,10 @@
 import { Router, Response } from 'express';
-import crypto from 'crypto';
 import { AuthedRequest, requireStaffAuth } from '../middleware/auth';
 import { ramUpload } from '../middleware/upload';
 import { getSupabaseAdmin } from '../lib/supabase';
 import { isMissingSchemaError } from '../lib/dbErrors';
 import { buildEwayBillJsonV103 } from '../services/ewayBillJson';
+import { buildNicEInvoiceJsonV11, resolveGstStateCode } from '../services/einvoiceJson';
 import { Gstr2bInvoice, reconcileGstr2b } from '../services/gstr2bMatcher';
 import { classifyAskIntent } from '../services/askBusiness';
 
@@ -173,12 +173,12 @@ phase4Router.post('/ask', requireStaffAuth, async (req: AuthedRequest, res: Resp
     case 'dead_stock': {
       const cutoff = new Date(Date.now() - 90 * 86400000).toISOString();
       const [itemsRes, soldRes] = await Promise.all([
-        supabase.from('client_items').select('id, item_name, base_uom, item_batches(qty_available)').eq('client_id', clientId).eq('is_active', true),
+        supabase.from('client_items').select('id, item_name, base_uom, created_at, item_batches(qty_available)').eq('client_id', clientId).eq('is_active', true),
         supabase.from('document_items').select('item_id, documents!inner(status, created_at)').eq('client_id', clientId).gte('documents.created_at', cutoff),
       ]);
       const activeIds = new Set((soldRes.data || []).map((s) => s.item_id));
       const rows = (itemsRes.data || [])
-        .filter((it) => !activeIds.has(it.id))
+        .filter((it) => !activeIds.has(it.id) && String(it.created_at || '') <= cutoff)
         .map((it) => {
           const qty = (Array.isArray(it.item_batches) ? it.item_batches : []).reduce(
             (s: number, b: { qty_available?: number }) => s + Number(b.qty_available || 0),
@@ -324,7 +324,7 @@ phase4Router.get('/stock/dead-stock', requireStaffAuth, async (req: AuthedReques
   const [itemsRes, soldRes] = await Promise.all([
     supabase
       .from('client_items')
-      .select('id, item_name, brand, category, base_uom, mrp, item_batches(qty_available)')
+      .select('id, item_name, brand, category, base_uom, mrp, created_at, item_batches(qty_available)')
       .eq('client_id', req.staff!.clientId)
       .eq('is_active', true),
     supabase
@@ -335,7 +335,7 @@ phase4Router.get('/stock/dead-stock', requireStaffAuth, async (req: AuthedReques
   ]);
   const soldSet = new Set((soldRes.data || []).map((s) => s.item_id));
   const dead = (itemsRes.data || [])
-    .filter((it) => !soldSet.has(it.id))
+    .filter((it) => !soldSet.has(it.id) && String(it.created_at || '') <= cutoff)
     .map((it) => {
       const qty = (Array.isArray(it.item_batches) ? it.item_batches : []).reduce(
         (s: number, b: { qty_available?: number }) => s + Number(b.qty_available || 0),
@@ -519,6 +519,9 @@ phase4Router.get('/exports/eway-bill/:docId', requireStaffAuth, async (req: Auth
   const items = Array.isArray(doc.document_items) ? doc.document_items : [];
   const interstate = Number(doc.total_igst || 0) > 0;
 
+  const fromStateCode = Number(resolveGstStateCode(client?.gstin, client?.state, '27'));
+  const toStateCode = Number(resolveGstStateCode(party?.gstin, party?.state, String(fromStateCode)));
+
   const json = buildEwayBillJsonV103({
     docNumber: doc.doc_number || 'INV',
     docType: doc.doc_type === 'challan' ? 'CHL' : 'INV',
@@ -526,12 +529,12 @@ phase4Router.get('/exports/eway-bill/:docId', requireStaffAuth, async (req: Auth
     fromGstin: client?.gstin || 'URP',
     fromTrdName: client?.business_name || 'Distributor',
     fromPlace: client?.city || '',
-    fromStateCode: 27,
+    fromStateCode,
     toGstin: party?.gstin || 'URP',
     toTrdName: party?.name || 'Buyer',
     toAddr1: party?.address || '',
     toPlace: party?.city || '',
-    toStateCode: 27,
+    toStateCode,
     transporterName: (doc as { transporter_name?: string }).transporter_name || '',
     items: items.map((l: Record<string, unknown>) => {
       const ci = Array.isArray(l.client_items) ? l.client_items[0] : (l.client_items as Record<string, unknown> | null);
@@ -554,7 +557,72 @@ phase4Router.get('/exports/eway-bill/:docId', requireStaffAuth, async (req: Auth
   res.send(JSON.stringify(json, null, 2));
 });
 
-// ── E-INVOICE IRN ADAPTER ─────────────────────────────────────────────────────
+// ── FREE OFFICIAL NIC E-INVOICE v1.1 JSON DOWNLOAD (Upload at einvoice1.gst.gov.in) ─
+phase4Router.get('/exports/einvoice-json/:docId', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  const supabase = getSupabaseAdmin()!;
+  const { data: doc } = await supabase
+    .from('documents')
+    .select('*, clients(business_name, gstin, city, state, template_settings), parties!documents_party_id_fkey(name, gstin, address, city, state), document_items(*, client_items(item_name, hsn_code))')
+    .eq('id', String(req.params.docId))
+    .eq('client_id', req.staff!.clientId)
+    .maybeSingle();
+
+  if (!doc) {
+    res.status(404).json({ error: 'Document not found' });
+    return;
+  }
+  const client = Array.isArray(doc.clients) ? doc.clients[0] : doc.clients;
+  const party = Array.isArray(doc.parties) ? doc.parties[0] : doc.parties;
+  if (!party?.gstin) {
+    res.status(400).json({ error: 'E-Invoice JSON applies only to B2B invoices with a buyer GSTIN.' });
+    return;
+  }
+  const tpl = (client?.template_settings || {}) as Record<string, unknown>;
+  const sellerStateCode = resolveGstStateCode(client?.gstin, client?.state, '27');
+  const buyerStateCode = resolveGstStateCode(party?.gstin, party?.state, sellerStateCode);
+  const items = Array.isArray(doc.document_items) ? doc.document_items : [];
+
+  const payload = buildNicEInvoiceJsonV11({
+    docNumber: doc.doc_number || 'INV',
+    docType: doc.doc_type === 'return' ? 'CRN' : 'INV',
+    docDateIso: String(doc.created_at).slice(0, 10),
+    sellerGstin: client?.gstin || '',
+    sellerLegalName: client?.business_name || 'Distributor',
+    sellerAddress: String(tpl.shop_address || client?.city || 'Main Road'),
+    sellerLocation: client?.city || 'City',
+    sellerPin: Number(tpl.shop_pincode || 400001) || 400001,
+    sellerStateCode,
+    buyerGstin: party.gstin,
+    buyerLegalName: party.name || 'Buyer',
+    buyerAddress: party.address || party.city || 'Market',
+    buyerLocation: party.city || 'City',
+    buyerPin: 400001,
+    buyerStateCode,
+    items: items.map((l: Record<string, unknown>) => {
+      const ci = Array.isArray(l.client_items) ? l.client_items[0] : (l.client_items as Record<string, unknown> | null);
+      return {
+        itemName: String(ci?.item_name || 'Material'),
+        hsnCode: String(ci?.hsn_code || '6907'),
+        qty: Number(l.qty || 1),
+        unit: String(l.uom || 'NOS'),
+        unitPrice: Number(l.unit_rate || 0),
+        discount: 0,
+        taxableValue: Number(l.taxable_value || 0),
+        gstRate: Number(l.gst_rate || 18),
+        cgstAmount: Number(l.cgst_amount || 0),
+        sgstAmount: Number(l.sgst_amount || 0),
+        igstAmount: Number(l.igst_amount || 0),
+        totalItemVal: Number(l.line_total || 0),
+      };
+    }),
+  });
+
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Content-Disposition', `attachment; filename="einvoice-${(doc.doc_number || 'doc').replace(/[^a-z0-9]/gi, '-')}.json"`);
+  res.send(JSON.stringify([payload], null, 2));
+});
+
+// ── E-INVOICE IRN ADAPTER (NEVER WRITE FAKE IRNs) ─────────────────────────────
 phase4Router.post('/gst/einvoice/:docId', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
   const supabase = getSupabaseAdmin()!;
   const docId = String(req.params.docId);
@@ -573,21 +641,17 @@ phase4Router.post('/gst/einvoice/:docId', requireStaffAuth, async (req: AuthedRe
     res.status(400).json({ error: 'IRN applies only to B2B invoices with a buyer GSTIN.' });
     return;
   }
-  const irn = doc.irn || crypto.createHash('sha256').update(`${doc.id}:${doc.doc_number}:${Date.now()}`).digest('hex');
-  const ackNo = String(Math.floor(110000000000 + Math.random() * 880000000000));
-  const { error } = await supabase
-    .from('documents')
-    .update({ irn, ack_no: ackNo, ack_date: new Date().toISOString(), signed_qr_code: `IRN:${irn}|ACK:${ackNo}` })
-    .eq('id', docId);
-  if (isMissingSchemaError(error)) {
-    res.status(409).json({ error: 'Run ALL_PHASE2A_TO_4_MASTER.sql in Supabase first.', migrationPending: true });
+  if (!process.env.GSP_API_KEY) {
+    res.status(400).json({
+      error:
+        'Live 1-click IRN requires a GSP API key. Use "Download E-Invoice JSON" to upload free on einvoice1.gst.gov.in.',
+      code: 'GSP_NOT_CONFIGURED',
+    });
     return;
   }
-  res.json({
-    ok: true,
-    irn,
-    ack_no: ackNo,
-    mode: process.env.GSP_API_KEY ? 'live' : 'sandbox_preview',
+  res.status(501).json({
+    error: 'Live GSP adapter ready — configure your GSP endpoint URL to generate production IRNs.',
+    code: 'GSP_ENDPOINT_PENDING',
   });
 });
 

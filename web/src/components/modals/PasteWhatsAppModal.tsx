@@ -5,7 +5,7 @@ import { X, Sparkles, MessageSquare } from 'lucide-react';
 import { apiFetch } from '@/lib/api';
 import { useToast } from '@/components/ui/ToastContext';
 
-const NAGPUR_SAMPLES = [
+const SAMPLE_ORDERS = [
   '20 sh century 18mm sainik, 5 balti fevicol marine',
   '12 box kajaria statuario 600x1200 shade A, 4 roll white edge banding',
   '15 patra 18mm greenply gold, 8 merino gloss white',
@@ -79,7 +79,7 @@ export function PasteWhatsAppModal({ open, onClose, onIngested }: PasteWhatsAppM
             <div>
               <h2 className="text-base font-bold text-slate-900">Paste / Test WhatsApp AI Order</h2>
               <p className="text-xs text-slate-500">
-                Runs live AI parser against your SKUs &amp; learned Nagpur slang
+                Runs live AI parser against your items &amp; learned trade slang
               </p>
             </div>
           </div>
@@ -101,10 +101,10 @@ export function PasteWhatsAppModal({ open, onClose, onIngested }: PasteWhatsAppM
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
             <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-              1-Tap Nagpur Slang Samples
+              1-Tap Hinglish Order Samples
             </p>
             <div className="flex flex-wrap gap-1.5">
-              {NAGPUR_SAMPLES.map((sample, idx) => (
+              {SAMPLE_ORDERS.map((sample, idx) => (
                 <button
                   key={idx}
                   type="button"

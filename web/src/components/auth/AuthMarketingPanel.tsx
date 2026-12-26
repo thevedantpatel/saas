@@ -94,8 +94,12 @@ export function AuthMarketingPanel() {
       </div>
 
       {/* Bottom Monospace Line */}
-      <p className="font-ledger mt-6 border-t border-white/15 pt-4 text-[11px] text-slate-400">
-        RAM-only AI · Tally Prime XML v2 · EN · हिं · मर · ગુજ
+      <p className="font-ledger mt-6 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-white/15 pt-4 text-[11px] text-slate-400">
+        <span>RAM-only AI</span>
+        <span>·</span>
+        <span>Tally Prime XML v2</span>
+        <span>·</span>
+        <span className="whitespace-nowrap">EN · हिं · मर · ગુજ</span>
       </p>
     </div>
   );

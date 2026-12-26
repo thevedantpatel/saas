@@ -32,30 +32,32 @@ export interface TemplateSettings {
   dc_prefix?: string;
   inv_prefix?: string;
   ret_prefix?: string;
+  gst_lock_until?: string | null;
 }
 
 export const DEFAULT_TEMPLATE_SETTINGS: Required<TemplateSettings> = {
-  shop_address: 'Ghat Road, Nagpur, Maharashtra',
+  shop_address: 'Main Market Road, Your City',
   shop_phone: '',
   bank_details: '',
   dc_title: 'DELIVERY CHALLAN (OUT)',
   dc_godown_location: 'GODOWN (A)',
   dc_receiver_declaration: 'We have received the above mentioned goods in good order and condition.',
   dc_terms: '',
-  invoice_terms: 'Subject to Nagpur jurisdiction. E. & O.E.',
+  invoice_terms: 'Subject to local jurisdiction. E. & O.E.',
   pricing_enabled: true,
   show_prices_on_dc: false,
   show_mrp_on_dc: false,
   show_discount_on_dc: false,
   show_hsn: true,
   show_shade: true,
-  auto_print_on_approve: true,
-  accent_color: '#4F46E5',
+  auto_print_on_approve: false,
+  accent_color: '#C85A32',
   logo_path: null,
   signature_path: null,
   dc_prefix: 'DC',
   inv_prefix: 'INV',
   ret_prefix: 'RET',
+  gst_lock_until: null,
 };
 
 function sanitizePrefix(val: string | undefined, fallback: string): string {
@@ -88,6 +90,7 @@ const updateTemplateSchema = z.object({
   dc_prefix: z.string().max(8).optional(),
   inv_prefix: z.string().max(8).optional(),
   ret_prefix: z.string().max(8).optional(),
+  gst_lock_until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   next_dc_number: z.number().int().min(1).max(999999).optional(),
   next_inv_number: z.number().int().min(1).max(999999).optional(),
   next_ret_number: z.number().int().min(1).max(999999).optional(),

@@ -211,3 +211,100 @@ exportsRouter.get('/tally', requireStaffAuth, async (req: AuthedRequest, res: Re
   res.setHeader('Content-Disposition', 'attachment; filename="tally-export.csv"');
   res.send(csv);
 });
+
+// GET /exports/gstr1?from=YYYY-MM-DD&to=YYYY-MM-DD — CA-ready GSTR-1 Excel workbook (B2B, B2CS, CDNR, HSN)
+exportsRouter.get('/gstr1', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  const fromDate = String(req.query.from || '');
+  const toDate = String(req.query.to || '');
+  const supabase = getSupabaseAdmin()!;
+  const { clientId } = req.staff!;
+
+  let q = supabase
+    .from('documents')
+    .select(
+      'doc_number, doc_type, book_type, created_at, subtotal_taxable, total_cgst, total_sgst, total_igst, total_amount, parties!documents_party_id_fkey(name, gstin, state), document_items(qty, uom, taxable_value, gst_rate, cgst_amount, sgst_amount, igst_amount, line_total, client_items(item_name, hsn_code))'
+    )
+    .eq('client_id', clientId)
+    .eq('status', 'approved')
+    .neq('book_type', 'memo')
+    .in('doc_type', ['invoice', 'return'])
+    .order('created_at', { ascending: true });
+
+  if (fromDate) q = q.gte('created_at', `${fromDate}T00:00:00Z`);
+  if (toDate) q = q.lte('created_at', `${toDate}T23:59:59Z`);
+
+  const { data, error } = await q;
+  if (error) {
+    res.status(500).json({ error: error.message });
+    return;
+  }
+
+  const wb = new ExcelJS.Workbook();
+  const b2b = wb.addWorksheet('B2B');
+  b2b.addRow(['GSTIN/UIN of Recipient', 'Receiver Name', 'Invoice Number', 'Invoice Date', 'Invoice Value', 'Place Of Supply', 'Taxable Value', 'IGST', 'CGST', 'SGST']);
+  b2b.getRow(1).font = { bold: true };
+
+  const b2cs = wb.addWorksheet('B2CS');
+  b2cs.addRow(['Invoice Number', 'Invoice Date', 'Place Of Supply', 'Taxable Value', 'IGST', 'CGST', 'SGST', 'Invoice Value']);
+  b2cs.getRow(1).font = { bold: true };
+
+  const cdnr = wb.addWorksheet('CDNR');
+  cdnr.addRow(['GSTIN/UIN', 'Receiver Name', 'Note Number', 'Note Date', 'Note Value', 'Taxable Value', 'IGST', 'CGST', 'SGST']);
+  cdnr.getRow(1).font = { bold: true };
+
+  const hsnMap = new Map<string, { hsn: string; uqc: string; qty: number; val: number; taxable: number; igst: number; cgst: number; sgst: number; rate: number }>();
+
+  for (const d of data || []) {
+    const p = Array.isArray(d.parties) ? d.parties[0] : d.parties;
+    const gstin = (p?.gstin || '').trim();
+    const dt = String(d.created_at).slice(0, 10);
+    const pos = p?.state || (gstin.length >= 2 ? gstin.slice(0, 2) : '');
+    if (d.doc_type === 'return') {
+      cdnr.addRow([gstin, p?.name || 'Customer', d.doc_number || '', dt, Number(d.total_amount || 0), Number(d.subtotal_taxable || 0), Number(d.total_igst || 0), Number(d.total_cgst || 0), Number(d.total_sgst || 0)]);
+    } else if (gstin) {
+      b2b.addRow([gstin, p?.name || 'Customer', d.doc_number || '', dt, Number(d.total_amount || 0), pos, Number(d.subtotal_taxable || 0), Number(d.total_igst || 0), Number(d.total_cgst || 0), Number(d.total_sgst || 0)]);
+    } else {
+      b2cs.addRow([d.doc_number || '', dt, pos, Number(d.subtotal_taxable || 0), Number(d.total_igst || 0), Number(d.total_cgst || 0), Number(d.total_sgst || 0), Number(d.total_amount || 0)]);
+    }
+
+    const sign = d.doc_type === 'return' ? -1 : 1;
+    const items = Array.isArray(d.document_items) ? d.document_items : [];
+    for (const l of items) {
+      const ci = Array.isArray(l.client_items) ? l.client_items[0] : l.client_items;
+      const hsn = ci?.hsn_code || '0000';
+      const rate = Number(l.gst_rate || 0);
+      const key = `${hsn}|${rate}`;
+      const cur = hsnMap.get(key) || { hsn, uqc: String(l.uom || 'NOS').toUpperCase(), qty: 0, val: 0, taxable: 0, igst: 0, cgst: 0, sgst: 0, rate };
+      cur.qty += sign * Number(l.qty || 0);
+      cur.val += sign * Number(l.line_total || 0);
+      cur.taxable += sign * Number(l.taxable_value || 0);
+      cur.igst += sign * Number(l.igst_amount || 0);
+      cur.cgst += sign * Number(l.cgst_amount || 0);
+      cur.sgst += sign * Number(l.sgst_amount || 0);
+      hsnMap.set(key, cur);
+    }
+  }
+
+  const hsnSheet = wb.addWorksheet('HSN Summary');
+  hsnSheet.addRow(['HSN', 'UQC', 'Total Quantity', 'Total Value', 'Rate %', 'Taxable Value', 'IGST', 'CGST', 'SGST']);
+  hsnSheet.getRow(1).font = { bold: true };
+  for (const h of hsnMap.values()) {
+    hsnSheet.addRow([
+      h.hsn,
+      h.uqc,
+      Math.round(h.qty * 100) / 100,
+      Math.round(h.val * 100) / 100,
+      h.rate,
+      Math.round(h.taxable * 100) / 100,
+      Math.round(h.igst * 100) / 100,
+      Math.round(h.cgst * 100) / 100,
+      Math.round(h.sgst * 100) / 100,
+    ]);
+  }
+
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', 'attachment; filename="counterslate-gstr1.xlsx"');
+  await wb.xlsx.write(res);
+  res.end();
+});
+

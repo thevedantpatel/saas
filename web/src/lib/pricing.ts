@@ -15,7 +15,9 @@ export function previewLinePricing(params: {
   party_default_discount_pct: number;
   party_rules: PartyPricingRule[];
   manual_discount_pct?: number | null;
+  manual_unit_rate?: number | null;
   is_interstate: boolean;
+  tax_inclusive?: boolean;
 }) {
   const mrp = Math.max(0, Number(params.mrp) || 0);
   const qty = Math.max(0, Number(params.qty) || 0);
@@ -24,7 +26,11 @@ export function previewLinePricing(params: {
   let discountPct = 0;
   let source = 'Full MRP';
 
-  if (params.manual_discount_pct !== undefined && params.manual_discount_pct !== null) {
+  if (params.manual_unit_rate !== undefined && params.manual_unit_rate !== null) {
+    const manualRate = Math.max(0, Number(params.manual_unit_rate));
+    discountPct = mrp > 0 ? round2(((mrp - manualRate) / mrp) * 100) : 0;
+    source = 'Manual Rate';
+  } else if (params.manual_discount_pct !== undefined && params.manual_discount_pct !== null) {
     discountPct = Math.min(100, Math.max(0, Number(params.manual_discount_pct)));
     source = 'Manual';
   } else {
@@ -63,12 +69,25 @@ export function previewLinePricing(params: {
     }
   }
 
-  const unitRate = round2(mrp * (1 - discountPct / 100));
+  const unitRate =
+    params.manual_unit_rate !== undefined && params.manual_unit_rate !== null
+      ? round2(Math.max(0, Number(params.manual_unit_rate)))
+      : round2(mrp * (1 - discountPct / 100));
   const mspViolation =
     params.min_selling_price != null && unitRate < Number(params.min_selling_price);
-  const taxable = round2(unitRate * qty);
-  const tax = round2((taxable * gstRate) / 100);
-  const lineTotal = round2(taxable + tax);
+
+  let taxable = 0;
+  let tax = 0;
+  let lineTotal = 0;
+  if (params.tax_inclusive) {
+    lineTotal = round2(unitRate * qty);
+    taxable = gstRate > 0 ? round2(lineTotal / (1 + gstRate / 100)) : lineTotal;
+    tax = round2(lineTotal - taxable);
+  } else {
+    taxable = round2(unitRate * qty);
+    tax = round2((taxable * gstRate) / 100);
+    lineTotal = round2(taxable + tax);
+  }
 
   return {
     discountPct: round2(discountPct),

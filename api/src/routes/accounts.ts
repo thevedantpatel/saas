@@ -3,6 +3,7 @@ import { Router, Response } from 'express';
 import { z } from 'zod';
 import { AuthedRequest, requireStaffAuth } from '../middleware/auth';
 import { getSupabaseAdmin } from '../lib/supabase';
+import { checkGstPeriodLock } from '../lib/gstLock';
 
 export const accountsRouter = Router();
 
@@ -154,7 +155,7 @@ accountsRouter.get('/summary', requireStaffAuth, async (req: AuthedRequest, res:
 
   const cashAccount = accounts.find((a) => a.account_type === 'cash') || accounts[0];
 
-  const [vouchersRes, handoversRes, prevClosingRes, todayClosingRes, docsRes] = await Promise.all([
+  const [vouchersRes, handoversRes, prevClosingRes, todayClosingRes, docsRes, dcLinksRes] = await Promise.all([
     supabase
       .from('vouchers')
       .select('*, parties(name, party_type), bank_accounts!vouchers_bank_account_id_fkey(account_name, account_type)')
@@ -190,7 +191,21 @@ accountsRouter.get('/summary', requireStaffAuth, async (req: AuthedRequest, res:
       .eq('client_id', clientId)
       .eq('status', 'approved')
       .in('doc_type', ['invoice', 'challan']),
+    supabase
+      .from('dc_invoice_links')
+      .select('dc_document_id, converted_amount')
+      .eq('client_id', clientId),
   ]);
+
+  const convertedByDc = new Map<string, number>();
+  if (!dcLinksRes.error && dcLinksRes.data) {
+    for (const lnk of dcLinksRes.data as Array<{ dc_document_id: string; converted_amount: number }>) {
+      convertedByDc.set(
+        lnk.dc_document_id,
+        (convertedByDc.get(lnk.dc_document_id) || 0) + Number(lnk.converted_amount || 0)
+      );
+    }
+  }
 
   const allVouchers = (vouchersRes.data || []) as Array<{
     id: string;
@@ -242,8 +257,9 @@ accountsRouter.get('/summary', requireStaffAuth, async (req: AuthedRequest, res:
 
   const expectedClosing = derivedOpeningCash + netTodayCashMovement;
 
-  // Receivables summary
+  // Receivables summary (subtracting converted DC amounts so clubbed DCs never double-count)
   const allDocs = (docsRes.data || []) as Array<{
+    id: string;
     book_type?: string;
     doc_type: string;
     total_amount: number;
@@ -253,14 +269,16 @@ accountsRouter.get('/summary', requireStaffAuth, async (req: AuthedRequest, res:
   let memoDue = 0;
   let unpaidCount = 0;
   for (const d of allDocs) {
-    const due = Math.max(0, Number(d.total_amount || 0) - Number(d.paid_amount || 0));
+    const converted = d.doc_type === 'challan' ? (convertedByDc.get(d.id) || 0) : 0;
+    const due = Math.max(0, Number(d.total_amount || 0) - converted - Number(d.paid_amount || 0));
     if (due > 0.01) {
       unpaidCount++;
-      const bType = d.book_type || (d.doc_type === 'challan' ? 'memo' : 'gst');
+      const bType = d.doc_type === 'challan' || d.book_type === 'memo' ? 'memo' : 'gst';
       if (bType === 'memo') memoDue += due;
       else gstDue += due;
     }
   }
+  const activeDue = book === 'gst' ? gstDue : book === 'memo' ? memoDue : gstDue + memoDue;
 
   const banksTotal = accounts
     .filter((a) => a.account_type !== 'cash')
@@ -278,9 +296,10 @@ accountsRouter.get('/summary', requireStaffAuth, async (req: AuthedRequest, res:
       cashBalance: Number(cashAccount.current_balance || 0),
     },
     receivables: {
-      gstDue,
-      memoDue,
-      totalDue: gstDue + memoDue,
+      gstDue: Math.round(gstDue * 100) / 100,
+      memoDue: Math.round(memoDue * 100) / 100,
+      totalDue: Math.round((gstDue + memoDue) * 100) / 100,
+      activeDue: Math.round(activeDue * 100) / 100,
       unpaidCount,
     },
     galla: {
@@ -445,6 +464,19 @@ accountsRouter.post('/vouchers', requireStaffAuth, async (req: AuthedRequest, re
   const b = parsed.data;
   const idempotencyKey = b.idempotency_key || crypto.randomUUID();
   const voucherDate = b.voucher_date || getIstDateString();
+  const lockCheck = await checkGstPeriodLock(
+    supabase,
+    clientId,
+    b.book_type === 'memo' ? 'memo' : 'gst',
+    voucherDate
+  );
+  if (lockCheck.locked) {
+    res.status(403).json({
+      error: `GST period is locked until ${lockCheck.lockUntil}. Unlock in Settings → CA & GST to post GST vouchers in this period.`,
+      code: 'GST_PERIOD_LOCKED',
+    });
+    return;
+  }
 
   let allocations = b.allocations || [];
 

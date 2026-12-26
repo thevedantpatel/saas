@@ -28,6 +28,7 @@ export interface TallyDocInput {
   total_igst: number;
   total_amount: number;
   narration?: string | null;
+  gst_rate?: number | null;
 }
 
 export interface TallyVoucherInput {
@@ -37,6 +38,7 @@ export interface TallyVoucherInput {
   voucher_date: string;
   party_name?: string | null;
   account_name: string;
+  contra_account_name?: string | null;
   expense_category?: string | null;
   amount: number;
   narration?: string | null;
@@ -106,6 +108,12 @@ export function buildTallyXmlV2(params: {
   purchases?: TallyPurchaseInput[];
 }): { xml: string; voucherCount: number; skippedMemoCount: number } {
   const blocks: string[] = [];
+  const ledgerParents = new Map<string, string>();
+  const registerLedger = (name: string, parent: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    if (!ledgerParents.has(clean)) ledgerParents.set(clean, parent);
+  };
   let skippedMemoCount = 0;
 
   for (const d of params.docs) {
@@ -125,10 +133,19 @@ export function buildTallyXmlV2(params: {
 
     const roundOff = r2(total - computedTotal);
     const isReturn = d.doc_type === 'return';
+    const rateSuffix = d.gst_rate && d.gst_rate > 0 ? ` ${d.gst_rate}%` : '';
+    const salesLedger = isReturn ? `Sales Returns GST${rateSuffix}` : `Sales GST${rateSuffix}`;
+
+    registerLedger(party, party === 'Cash Sales' ? 'Cash-in-Hand' : 'Sundry Debtors');
+    registerLedger(salesLedger, 'Sales Accounts');
+    if (cgst > 0) registerLedger('CGST Output', 'Duties & Taxes');
+    if (sgst > 0) registerLedger('SGST Output', 'Duties & Taxes');
+    if (igst > 0) registerLedger('IGST Output', 'Duties & Taxes');
+    if (Math.abs(roundOff) >= 0.01) registerLedger('Round Off', 'Indirect Expenses');
 
     const lines: LedgerLine[] = isReturn
       ? [
-          { ledgerName: 'Sales Returns GST', isDeemedPositive: 'Yes', amount: -taxable },
+          { ledgerName: salesLedger, isDeemedPositive: 'Yes', amount: -taxable },
           ...(cgst > 0 ? [{ ledgerName: 'CGST Output', isDeemedPositive: 'Yes' as const, amount: -cgst }] : []),
           ...(sgst > 0 ? [{ ledgerName: 'SGST Output', isDeemedPositive: 'Yes' as const, amount: -sgst }] : []),
           ...(igst > 0 ? [{ ledgerName: 'IGST Output', isDeemedPositive: 'Yes' as const, amount: -igst }] : []),
@@ -137,7 +154,7 @@ export function buildTallyXmlV2(params: {
         ]
       : [
           { ledgerName: party, isDeemedPositive: 'Yes', amount: -total },
-          { ledgerName: 'Sales GST', isDeemedPositive: 'No', amount: taxable },
+          { ledgerName: salesLedger, isDeemedPositive: 'No', amount: taxable },
           ...(cgst > 0 ? [{ ledgerName: 'CGST Output', isDeemedPositive: 'No' as const, amount: cgst }] : []),
           ...(sgst > 0 ? [{ ledgerName: 'SGST Output', isDeemedPositive: 'No' as const, amount: sgst }] : []),
           ...(igst > 0 ? [{ ledgerName: 'IGST Output', isDeemedPositive: 'No' as const, amount: igst }] : []),
@@ -164,8 +181,12 @@ export function buildTallyXmlV2(params: {
     const amt = r2(Number(v.amount || 0));
     if (amt <= 0) continue;
 
+    const accParent = /cash|galla/i.test(v.account_name) ? 'Cash-in-Hand' : 'Bank Accounts';
+    registerLedger(v.account_name, accParent);
+
     if (v.voucher_type === 'receipt') {
       const party = v.party_name || 'Sundry Debtors';
+      registerLedger(party, 'Sundry Debtors');
       blocks.push(
         renderVoucherBlock({
           vchType: 'Receipt',
@@ -184,6 +205,7 @@ export function buildTallyXmlV2(params: {
         v.voucher_type === 'expense'
           ? v.expense_category || 'Indirect Expenses'
           : v.party_name || 'Sundry Creditors';
+      registerLedger(debitLedger, v.voucher_type === 'expense' ? 'Indirect Expenses' : 'Sundry Creditors');
       blocks.push(
         renderVoucherBlock({
           vchType: 'Payment',
@@ -193,6 +215,22 @@ export function buildTallyXmlV2(params: {
           narration: v.narration,
           lines: [
             { ledgerName: debitLedger, isDeemedPositive: 'Yes', amount: -amt },
+            { ledgerName: v.account_name, isDeemedPositive: 'No', amount: amt },
+          ],
+        })
+      );
+    } else if (v.voucher_type === 'contra' && v.contra_account_name) {
+      const toParent = /cash|galla/i.test(v.contra_account_name) ? 'Cash-in-Hand' : 'Bank Accounts';
+      registerLedger(v.contra_account_name, toParent);
+      blocks.push(
+        renderVoucherBlock({
+          vchType: 'Contra',
+          date: v.voucher_date,
+          voucherNumber: v.voucher_number,
+          partyLedgerName: v.contra_account_name,
+          narration: v.narration || 'Cash / Bank transfer',
+          lines: [
+            { ledgerName: v.contra_account_name, isDeemedPositive: 'Yes', amount: -amt },
             { ledgerName: v.account_name, isDeemedPositive: 'No', amount: amt },
           ],
         })
@@ -209,6 +247,13 @@ export function buildTallyXmlV2(params: {
     const total = r2(Number(p.total_amount || computedTotal));
     if (total <= 0) continue;
     const roundOff = r2(total - computedTotal);
+
+    registerLedger(p.supplier_name, 'Sundry Creditors');
+    registerLedger('Purchase GST', 'Purchase Accounts');
+    if (cgst > 0) registerLedger('CGST Input', 'Duties & Taxes');
+    if (sgst > 0) registerLedger('SGST Input', 'Duties & Taxes');
+    if (igst > 0) registerLedger('IGST Input', 'Duties & Taxes');
+    if (Math.abs(roundOff) >= 0.01) registerLedger('Round Off', 'Indirect Expenses');
 
     blocks.push(
       renderVoucherBlock({
@@ -228,6 +273,15 @@ export function buildTallyXmlV2(params: {
     );
   }
 
+  const masterBlocks = Array.from(ledgerParents.entries()).map(
+    ([name, parent]) => `        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+          <LEDGER NAME="${escXml(name)}" ACTION="Create">
+            <NAME>${escXml(name)}</NAME>
+            <PARENT>${escXml(parent)}</PARENT>
+          </LEDGER>
+        </TALLYMESSAGE>`
+  );
+
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <ENVELOPE>
   <HEADER>
@@ -236,12 +290,13 @@ export function buildTallyXmlV2(params: {
   <BODY>
     <IMPORTDATA>
       <REQUESTDESC>
-        <REPORTNAME>Vouchers</REPORTNAME>
+        <REPORTNAME>All Masters</REPORTNAME>
         <STATICVARIABLES>
           <SVCURRENTCOMPANY>${escXml(params.companyName)}</SVCURRENTCOMPANY>
         </STATICVARIABLES>
       </REQUESTDESC>
       <REQUESTDATA>
+${masterBlocks.join('\n')}
 ${blocks.join('\n')}
       </REQUESTDATA>
     </IMPORTDATA>

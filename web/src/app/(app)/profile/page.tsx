@@ -18,7 +18,7 @@ export default function ProfileSettingsPage() {
   const [staffPhone, setStaffPhone] = useState(staff.phone_number || '');
   const [businessName, setBusinessName] = useState(client.business_name || '');
   const [gstin, setGstin] = useState(client.gstin || '');
-  const [city, setCity] = useState(client.city || 'Nagpur');
+  const [city, setCity] = useState(client.city || '');
   const [stateName, setStateName] = useState(client.state || 'Maharashtra');
   const [shopPhone, setShopPhone] = useState(String(tpl.shop_phone || ''));
   const [shopAddress, setShopAddress] = useState(String(tpl.shop_address || ''));
@@ -33,7 +33,7 @@ export default function ProfileSettingsPage() {
     setStaffPhone(staff.phone_number || '');
     setBusinessName(client.business_name || '');
     setGstin(client.gstin || '');
-    setCity(client.city || 'Nagpur');
+    setCity(client.city || '');
     setStateName(client.state || 'Maharashtra');
     setShopPhone(String(t.shop_phone || ''));
     setShopAddress(String(t.shop_address || ''));
@@ -207,7 +207,7 @@ export default function ProfileSettingsPage() {
             <input
               value={shopAddress}
               onChange={(e) => setShopAddress(e.target.value)}
-              placeholder="e.g. Near Lakadganj Police Station, Nagpur"
+              placeholder="e.g. Main Market Road, Your City"
               className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
             />
           </div>
@@ -218,7 +218,7 @@ export default function ProfileSettingsPage() {
               <input
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                placeholder="Nagpur"
+                placeholder="Your City"
                 className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
               />
             </div>

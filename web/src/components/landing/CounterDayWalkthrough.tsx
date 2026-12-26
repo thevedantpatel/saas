@@ -111,11 +111,11 @@ const BOOK_VIEW: Record<
   },
   memo: {
     label: 'Unbilled DC / Advance',
-    due: '−₹20,000',
+    due: '₹20,000 Advance (Cr)',
     explain: 'DC offset cleanly after billing; ₹20,000 advance sits clearly on record.',
     lines: [
       { ref: 'DC/26-27/0118', note: 'Moved into GST invoice #0042', tag: 'Offset', amt: 'Settled', cls: 'text-[#5C6470]' },
-      { ref: 'RCP/26-27/0041', note: 'Cash received in drawer', tag: 'Memo', amt: '−₹20,000', cls: 'text-emerald-700' },
+      { ref: 'RCP/26-27/0041', note: 'Cash received in drawer', tag: 'Memo', amt: '₹20,000 Cr', cls: 'text-emerald-700' },
     ],
   },
 };
@@ -175,7 +175,7 @@ export function CounterDayWalkthrough() {
 
           {/* Right: Live Interactive Artifact */}
           <div className="lg:col-span-7">
-            <div className="rounded-2xl border border-[#DEDAD0] bg-[#FAF9F6] p-5 sm:p-7">
+            <div className="rounded-2xl border border-[#DEDAD0] bg-[#FAF9F6] p-5 sm:p-7 lg:min-h-[420px] flex flex-col justify-between">
               {active === 'morning' && (
                 <div className="space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -210,24 +210,24 @@ export function CounterDayWalkthrough() {
                   </div>
 
                   <div className="rounded-xl border border-[#DEDAD0] bg-white p-4">
-                    <div className="flex items-center justify-between border-b border-[#F0EDE6] pb-3">
+                    <div className="flex items-center justify-between gap-2 border-b border-[#F0EDE6] pb-3">
                       <div>
                         <p className="font-ledger text-xs font-semibold text-[#111827]">{preset.docNo}</p>
                         <p className="text-xs text-[#5C6470]">{preset.party} · A4 2-copy sheet ready</p>
                       </div>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
-                        <Check className="h-3.5 w-3.5" /> Shade locked
+                      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-semibold text-emerald-700">
+                        <Check className="h-3.5 w-3.5" /> {preset.id === 'tiles' ? 'Shade locked' : 'Batch / Stock locked'}
                       </span>
                     </div>
 
                     <div className="divide-y divide-[#F0EDE6] py-1">
                       {preset.lines.map((l) => (
-                        <div key={l.item} className="flex items-center justify-between py-2.5 text-sm">
-                          <div>
+                        <div key={l.item} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                          <div className="min-w-0">
                             <p className="font-semibold text-[#111827]">{l.item}</p>
                             <p className="text-[11px] text-[#5C6470]">{l.meta}</p>
                           </div>
-                          <span className="font-ledger text-xs font-semibold text-[#111827]">{l.qty}</span>
+                          <span className="font-ledger shrink-0 whitespace-nowrap text-xs font-semibold text-[#111827]">{l.qty}</span>
                         </div>
                       ))}
                     </div>
@@ -238,8 +238,8 @@ export function CounterDayWalkthrough() {
                       </span>
                       <div className="flex items-center gap-3">
                         <span className="font-ledger text-sm font-semibold text-[#111827]">{preset.total}</span>
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-[#111827] px-2.5 py-1.5 text-[11px] font-semibold text-white">
-                          <Printer className="h-3 w-3 text-[#C85A32]" /> Print when ready
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-[#F3F1EB] px-2.5 py-1.5 text-[11px] font-semibold text-[#111827]">
+                          <Printer className="h-3 w-3 text-[#C85A32]" /> Ready for A4 print
                         </span>
                       </div>
                     </div>
@@ -336,7 +336,7 @@ export function CounterDayWalkthrough() {
                 <div className="space-y-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <span className="font-ledger text-[11px] uppercase tracking-[0.14em] text-[#5C6470]">
-                      Evening Drawer · Live Role Preview
+                      {godownMode ? 'Godown Dispatch View · Live Role Preview' : 'Evening Drawer · Live Role Preview'}
                     </span>
                     <div className="inline-flex rounded-lg border border-[#E7E4DC] bg-white p-1">
                       <button
@@ -387,27 +387,29 @@ export function CounterDayWalkthrough() {
                     </div>
                   ) : (
                     <div className="space-y-4 rounded-xl border border-[#DEDAD0] bg-white p-5">
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-sm font-bold text-[#111827]">Godown Dispatch Queue</p>
                         <span className="inline-flex items-center gap-1 font-ledger text-[11px] font-semibold text-[#C85A32]">
-                          <Lock className="h-3 w-3" /> Zero ₹ sent from API
+                          <Lock className="h-3 w-3" /> Zero prices or margins visible
                         </span>
                       </div>
                       <div className="divide-y divide-[#F0EDE6] text-sm">
-                        <div className="flex justify-between py-2.5">
+                        <div className="flex justify-between gap-3 py-2.5">
                           <span className="font-medium text-[#111827]">DC/26-27/0142 · Kajaria 2×2 B4</span>
-                          <span className="font-ledger font-semibold text-[#111827]">20 Box</span>
+                          <span className="font-ledger shrink-0 whitespace-nowrap font-semibold text-[#111827]">20 Box</span>
                         </div>
-                        <div className="flex justify-between py-2.5">
+                        <div className="flex justify-between gap-3 py-2.5">
                           <span className="font-medium text-[#111827]">DC/26-27/0143 · 18mm Marine Ply</span>
-                          <span className="font-ledger font-semibold text-[#111827]">25 Sheet</span>
+                          <span className="font-ledger shrink-0 whitespace-nowrap font-semibold text-[#111827]">25 Sheet</span>
                         </div>
                       </div>
-                      <div className="grid grid-cols-2 gap-2 pt-1 text-center text-xs font-bold">
-                        <div className="rounded-lg bg-[#111827] py-2.5 text-white">To Dispatch</div>
-                        <div className="rounded-lg border border-[#E7E4DC] bg-[#FAF9F6] py-2.5 text-[#111827]">
-                          Stock &amp; Breakage
-                        </div>
+                      <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-semibold">
+                        <span className="rounded-full bg-[#FBF1EC] px-3 py-1 text-[#C85A32]">
+                          Locked to 2 tabs: Orders &amp; Stock
+                        </span>
+                        <span className="rounded-full bg-[#F3F1EB] px-3 py-1 text-[#5C6470]">
+                          Cash, banks &amp; commissions hidden
+                        </span>
                       </div>
                     </div>
                   )}

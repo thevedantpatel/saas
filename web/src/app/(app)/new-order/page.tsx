@@ -62,6 +62,7 @@ export default function NewOrderPage() {
   const [cart, setCart] = useState<Record<string, number>>({});
   const [selectedBatchMap, setSelectedBatchMap] = useState<Record<string, string>>({});
   const [issueMode, setIssueMode] = useState<'challan' | 'invoice' | 'both'>('challan');
+  const [taxInclusive, setTaxInclusive] = useState(true);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [checkoutSheetOpen, setCheckoutSheetOpen] = useState(false);
@@ -182,6 +183,7 @@ export default function NewOrderPage() {
     const entries = Object.entries(cart).filter(([, qty]) => qty > 0);
     let grandTotal = 0;
     let totalTaxable = 0;
+    let totalTax = 0;
     let totalUnits = 0;
     let totalCommAmount = 0;
     const fallbackCommPct = selectedParty ? partyCommissions[selectedParty.id] || 0 : 0;
@@ -200,9 +202,11 @@ export default function NewOrderPage() {
         party_default_discount_pct: Number(selectedParty?.default_discount_pct ?? 0),
         party_rules: rules,
         is_interstate: false,
+        tax_inclusive: taxInclusive,
       });
       grandTotal += calc.lineTotal;
       totalTaxable += calc.taxable;
+      totalTax += calc.tax;
       totalUnits += qty;
 
       const lineComm = resolveLineCommissionPct({
@@ -222,11 +226,13 @@ export default function NewOrderPage() {
     return {
       lineCount: entries.length,
       totalUnits,
+      totalTaxable: Math.round(totalTaxable * 100) / 100,
+      totalTax: Math.round(totalTax * 100) / 100,
       grandTotal: Math.round(grandTotal * 100) / 100,
       commPct,
       commAmount,
     };
-  }, [cart, items, selectedParty, rules, partyCommissions, selectedCommRules]);
+  }, [cart, items, selectedParty, rules, partyCommissions, selectedCommRules, taxInclusive]);
 
   const updateCart = (itemId: string, delta: number) => {
     setCart((prev) => {
@@ -290,6 +296,7 @@ export default function NewOrderPage() {
             party_id: selectedParty.id,
             doc_type: backendDocType,
             idempotency_key: idempotencyKey,
+            tax_inclusive: taxInclusive,
             items: linePayload,
             commissions:
               cartSummary.commPct > 0
@@ -718,11 +725,48 @@ export default function NewOrderPage() {
               </button>
             </div>
 
-            <p className="tabular-nums text-2xl font-extrabold tracking-tight text-white">
-              {pricingEnabled
-                ? formatINR(cartSummary.grandTotal, true)
-                : `${cartSummary.totalUnits} ${cartSummary.totalUnits === 1 ? 'unit' : 'units'} (DC Only)`}
-            </p>
+            {pricingEnabled ? (
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-white/10 p-1 text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setTaxInclusive(true)}
+                    className={`rounded-lg py-1.5 transition ${
+                      taxInclusive ? 'bg-[#C85A32] text-white' : 'text-slate-300'
+                    }`}
+                  >
+                    Rates include GST
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTaxInclusive(false)}
+                    className={`rounded-lg py-1.5 transition ${
+                      !taxInclusive ? 'bg-[#C85A32] text-white' : 'text-slate-300'
+                    }`}
+                  >
+                    + GST Extra
+                  </button>
+                </div>
+                <div className="space-y-1 rounded-xl bg-white/5 px-3 py-2 text-xs text-slate-300 tabular-nums">
+                  <div className="flex justify-between">
+                    <span>Taxable Value</span>
+                    <span>{formatINR(cartSummary.totalTaxable, true)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>CGST + SGST</span>
+                    <span>{formatINR(cartSummary.totalTax, true)}</span>
+                  </div>
+                  <div className="flex justify-between border-t border-white/10 pt-1 text-base font-extrabold text-white">
+                    <span>Total</span>
+                    <span>{formatINR(cartSummary.grandTotal, true)}</span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p className="tabular-nums text-2xl font-extrabold tracking-tight text-white">
+                {`${cartSummary.totalUnits} ${cartSummary.totalUnits === 1 ? 'unit' : 'units'} (DC Only)`}
+              </p>
+            )}
 
             {pricingEnabled && cartSummary.commAmount > 0 && (
               <p className="tabular-nums mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300">
@@ -863,11 +907,56 @@ export default function NewOrderPage() {
           )}
 
           <div>
-            <p className="tabular-nums text-xl font-bold tracking-tight text-slate-900">
-              {pricingEnabled
-                ? formatINR(cartSummary.grandTotal, true)
-                : `${cartSummary.totalUnits} ${cartSummary.totalUnits === 1 ? 'unit' : 'units'} · A5 Challan`}
-            </p>
+            {pricingEnabled ? (
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-2 gap-1 rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-1 text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setTaxInclusive(true)}
+                    className={`rounded-lg py-1.5 transition ${
+                      taxInclusive
+                        ? 'bg-[#111827] text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    Rates incl. GST
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTaxInclusive(false)}
+                    className={`rounded-lg py-1.5 transition ${
+                      !taxInclusive
+                        ? 'bg-[#111827] text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    + GST Extra
+                  </button>
+                </div>
+                <div className="space-y-1 text-xs text-slate-600 tabular-nums">
+                  <div className="flex justify-between">
+                    <span>Taxable Value</span>
+                    <span className="font-medium text-slate-800">
+                      {formatINR(cartSummary.totalTaxable, true)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>CGST + SGST</span>
+                    <span className="font-medium text-slate-800">
+                      {formatINR(cartSummary.totalTax, true)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-t border-slate-100 pt-1.5 text-lg font-bold tracking-tight text-slate-900">
+                    <span>Grand Total</span>
+                    <span>{formatINR(cartSummary.grandTotal, true)}</span>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p className="tabular-nums text-xl font-bold tracking-tight text-slate-900">
+                {`${cartSummary.totalUnits} ${cartSummary.totalUnits === 1 ? 'unit' : 'units'} · 2-Copy A4 DC`}
+              </p>
+            )}
             {pricingEnabled && cartSummary.commAmount > 0 && (
               <p className="tabular-nums mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-amber-700">
                 <Lock className="h-3 w-3" /> Off-bill commission: {formatINR(cartSummary.commAmount)}

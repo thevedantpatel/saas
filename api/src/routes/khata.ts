@@ -470,12 +470,12 @@ khataRouter.get('/party/:partyId/pdf', requireStaffAuth, async (req: AuthedReque
         ? requestedBook
         : 'combined';
 
-  const [clientRes, partyRes, docsRes, vchRes] = await Promise.all([
+  const [clientRes, partyRes, docsRes, vchRes, dcLinksRes] = await Promise.all([
     supabase.from('clients').select('business_name, city, gstin').eq('id', clientId).maybeSingle(),
     supabase.from('parties').select('*').eq('id', partyId).eq('client_id', clientId).maybeSingle(),
     supabase
       .from('documents')
-      .select('doc_number, doc_type, book_type, total_amount, created_at, return_note')
+      .select('id, doc_number, doc_type, book_type, total_amount, created_at, return_note')
       .eq('client_id', clientId)
       .eq('party_id', partyId)
       .eq('status', 'approved')
@@ -487,6 +487,10 @@ khataRouter.get('/party/:partyId/pdf', requireStaffAuth, async (req: AuthedReque
       .eq('party_id', partyId)
       .eq('approval_status', 'approved')
       .order('voucher_date', { ascending: true }),
+    supabase
+      .from('dc_invoice_links')
+      .select('dc_document_id, converted_amount')
+      .eq('client_id', clientId),
   ]);
 
   if (!partyRes.data) {
@@ -494,16 +498,36 @@ khataRouter.get('/party/:partyId/pdf', requireStaffAuth, async (req: AuthedReque
     return;
   }
 
+  const convertedByDc = new Map<string, number>();
+  if (!isMissingSchemaError(dcLinksRes.error) && dcLinksRes.data) {
+    for (const lnk of dcLinksRes.data as Array<{ dc_document_id: string; converted_amount: number }>) {
+      convertedByDc.set(
+        lnk.dc_document_id,
+        (convertedByDc.get(lnk.dc_document_id) || 0) + Number(lnk.converted_amount || 0)
+      );
+    }
+  }
+
   const lines: Array<{ date: string; ref_number: string; narration: string; debit: number; credit: number; running_balance: number; ts: string }> = [];
   if (!isMissingSchemaError(docsRes.error)) {
     for (const d of docsRes.data || []) {
-      const dBook = d.book_type === 'memo' ? 'memo' : 'gst';
+      const dBook = d.doc_type === 'challan' || d.book_type === 'memo' ? 'memo' : 'gst';
       if (book !== 'combined' && dBook !== book) continue;
-      const amt = Number(d.total_amount || 0);
+      const converted = d.doc_type === 'challan' ? (convertedByDc.get(d.id) || 0) : 0;
+      const effectiveAmt = Math.max(0, Number(d.total_amount || 0) - converted);
+      if (d.doc_type === 'challan' && effectiveAmt <= 0.01) continue;
+      const amt = d.doc_type === 'challan' ? effectiveAmt : Number(d.total_amount || 0);
       lines.push({
         date: String(d.created_at).slice(0, 10),
         ref_number: d.doc_number || 'DOC',
-        narration: d.doc_type === 'invoice' ? 'GST Invoice' : d.doc_type === 'return' ? 'Return / Credit Note' : 'DC (Memo)',
+        narration:
+          d.doc_type === 'invoice'
+            ? 'GST Invoice'
+            : d.doc_type === 'return'
+              ? 'Return / Credit Note'
+              : converted > 0
+                ? 'DC (Memo, partly billed)'
+                : 'DC (Memo)',
         debit: d.doc_type === 'return' ? 0 : amt,
         credit: d.doc_type === 'return' ? amt : 0,
         running_balance: 0,

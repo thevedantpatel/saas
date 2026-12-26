@@ -46,25 +46,30 @@ export function PricingSection() {
             </h2>
           </div>
 
-          <div className="inline-flex w-fit items-center rounded-lg border border-[#E7E4DC] bg-white p-1">
-            <button
-              type="button"
-              onClick={() => setBilling('yearly')}
-              className={`rounded-md px-4 py-1.5 text-xs font-semibold transition ${
-                billing === 'yearly' ? 'bg-[#111827] text-white' : 'text-[#5C6470]'
-              }`}
-            >
-              Yearly · Save 25%
-            </button>
-            <button
-              type="button"
-              onClick={() => setBilling('monthly')}
-              className={`rounded-md px-4 py-1.5 text-xs font-semibold transition ${
-                billing === 'monthly' ? 'bg-[#111827] text-white' : 'text-[#5C6470]'
-              }`}
-            >
-              Monthly
-            </button>
+          <div className="flex flex-col items-start gap-2 sm:items-end">
+            <div className="inline-flex w-fit items-center rounded-lg border border-[#E7E4DC] bg-white p-1">
+              <button
+                type="button"
+                onClick={() => setBilling('yearly')}
+                className={`rounded-md px-4 py-1.5 text-xs font-semibold transition ${
+                  billing === 'yearly' ? 'bg-[#111827] text-white' : 'text-[#5C6470]'
+                }`}
+              >
+                Yearly · Save up to 25%
+              </button>
+              <button
+                type="button"
+                onClick={() => setBilling('monthly')}
+                className={`rounded-md px-4 py-1.5 text-xs font-semibold transition ${
+                  billing === 'monthly' ? 'bg-[#111827] text-white' : 'text-[#5C6470]'
+                }`}
+              >
+                Monthly
+              </button>
+            </div>
+            <p className="text-[11px] font-medium text-[#5C6470]">
+              14-day free trial · Prices exclude 18% GST · Cancel anytime
+            </p>
           </div>
         </div>
 

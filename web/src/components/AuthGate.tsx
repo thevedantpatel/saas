@@ -298,7 +298,19 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const pricingEnabled = client.template_settings?.pricing_enabled !== false;
+  const isGodown = staff.role === 'godown';
+  const GODOWN_BLOCKED_PREFIXES = ['/money', '/parties', '/settings', '/new-order', '/orders/new', '/history', '/profile'];
+  const isBlockedForGodown =
+    isGodown && GODOWN_BLOCKED_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+
+  if (isBlockedForGodown) {
+    if (typeof window !== 'undefined') {
+      window.location.replace('/orders');
+    }
+    return null;
+  }
+
+  const pricingEnabled = !isGodown && client.template_settings?.pricing_enabled !== false;
   const showPricesOnDc = pricingEnabled && client.template_settings?.show_prices_on_dc !== false;
   const effectiveMissingMrpCount = pricingEnabled ? missingMrpCount : 0;
 

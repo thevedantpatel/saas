@@ -180,3 +180,21 @@ test('Over-5 Cr E-Invoice Safeguard blocks B2B GST invoice but allows challan or
     true
   );
 });
+
+test('tax_inclusive back-calculates taxable value and GST from MRP without double-taxation', () => {
+  const res = calculateLinePricing({
+    item_id: 'tile-1',
+    category: 'tiles',
+    mrp: 2850,
+    gst_rate: 18,
+    qty: 1,
+    party_default_discount_pct: 0,
+    party_rules: [],
+    is_interstate: false,
+    tax_inclusive: true,
+  });
+  assert.equal(res.line_total, 2850);
+  assert.equal(res.taxable_value, 2415.25);
+  assert.equal(res.cgst_amount + res.sgst_amount, 434.75);
+  assert.equal(res.igst_amount, 0);
+});

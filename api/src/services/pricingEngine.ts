@@ -19,6 +19,7 @@ export interface LinePricingInput {
   manual_discount_pct?: number | null;
   manual_unit_rate?: number | null;
   is_interstate: boolean;
+  tax_inclusive?: boolean;
 }
 
 export interface LinePricingResult {
@@ -117,20 +118,34 @@ export function calculateLinePricing(input: LinePricingInput): LinePricingResult
     input.min_selling_price !== null &&
     unitRate < Number(input.min_selling_price);
 
-  const taxableValue = round2(unitRate * qty);
-  const totalTax = round2((taxableValue * gstRate) / 100);
-
+  let taxableValue = 0;
+  let totalTax = 0;
+  let lineTotal = 0;
   let cgst = 0;
   let sgst = 0;
   let igst = 0;
-  if (input.is_interstate) {
-    igst = totalTax;
-  } else {
-    cgst = round2(totalTax / 2);
-    sgst = round2(totalTax - cgst);
-  }
 
-  const lineTotal = round2(taxableValue + cgst + sgst + igst);
+  if (input.tax_inclusive) {
+    lineTotal = round2(unitRate * qty);
+    taxableValue = gstRate > 0 ? round2(lineTotal / (1 + gstRate / 100)) : lineTotal;
+    totalTax = round2(lineTotal - taxableValue);
+    if (input.is_interstate) {
+      igst = totalTax;
+    } else {
+      cgst = round2(totalTax / 2);
+      sgst = round2(totalTax - cgst);
+    }
+  } else {
+    taxableValue = round2(unitRate * qty);
+    totalTax = round2((taxableValue * gstRate) / 100);
+    if (input.is_interstate) {
+      igst = totalTax;
+    } else {
+      cgst = round2(totalTax / 2);
+      sgst = round2(totalTax - cgst);
+    }
+    lineTotal = round2(taxableValue + cgst + sgst + igst);
+  }
 
   return {
     mrp,

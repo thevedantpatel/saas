@@ -52,7 +52,7 @@ export function FaqSection() {
                 <button
                   type="button"
                   onClick={() => setOpenIdx(open ? null : idx)}
-                  className="flex w-full items-center justify-between gap-4 text-left"
+                  className="flex w-full items-center justify-between gap-4 rounded-xl px-2 py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C85A32]/40"
                   aria-expanded={open}
                 >
                   <span className="text-base font-semibold text-[#111827]">{item.q}</span>

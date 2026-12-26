@@ -642,14 +642,35 @@ export default function MoneyPage() {
         </div>
       )}
 
-      {/* 3 Calm Summary Cards */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      {/* 4 Calm Summary Cards */}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-[#E7E4DC] bg-white p-4">
-          <p className="text-xs font-medium text-[#5C6470]">Money In Today ({book.toUpperCase()})</p>
+          <p className="text-xs font-medium text-[#5C6470]">
+            Money In Today ({book === 'combined' ? 'All Books' : book === 'gst' ? 'GST / Pakka' : 'DC / Memo'})
+          </p>
           <p className="tabular-nums mt-1 text-2xl font-bold tracking-tight text-[#111827]">
             {formatINR(summary?.totals?.moneyInToday || 0)}
           </p>
           <p className="mt-1 text-xs font-medium text-[#0D7A52]">Cash, UPI, Bank &amp; Cheque</p>
+        </div>
+
+        <div className="rounded-2xl border border-[#E7E4DC] bg-white p-4">
+          <p className="text-xs font-medium text-[#5C6470]">
+            Pending Dues ({book === 'combined' ? 'All Books' : book === 'gst' ? 'GST / Pakka' : 'DC / Memo'})
+          </p>
+          <p className="tabular-nums mt-1 text-2xl font-bold tracking-tight text-[#C85A32]">
+            {formatINR(
+              summary?.receivables?.activeDue ??
+                (book === 'gst'
+                  ? summary?.receivables?.gstDue || 0
+                  : book === 'memo'
+                    ? summary?.receivables?.memoDue || 0
+                    : summary?.receivables?.totalDue || 0)
+            )}
+          </p>
+          <p className="mt-1 text-xs text-[#5C6470]">
+            GST {formatINR(summary?.receivables?.gstDue || 0)} · Memo {formatINR(summary?.receivables?.memoDue || 0)}
+          </p>
         </div>
 
         <div className="rounded-2xl border border-[#E7E4DC] bg-white p-4">

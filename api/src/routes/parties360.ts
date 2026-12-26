@@ -81,11 +81,28 @@ parties360Router.get('/:id/360', requireStaffAuth, async (req: AuthedRequest, re
   const notes = isMissingSchemaError(notesRes.error) ? [] : notesRes.data || [];
   const referredParties = isMissingSchemaError(referredRes.error) ? [] : referredRes.data || [];
 
+  const dcIds = docs.filter((d) => d.doc_type === 'challan').map((d) => d.id);
+  let dcLinks: Array<{ dc_document_id: string; invoice_document_id: string; converted_amount: number }> = [];
+  if (dcIds.length > 0) {
+    const lnkRes = await supabase
+      .from('dc_invoice_links')
+      .select('dc_document_id, invoice_document_id, converted_amount')
+      .eq('client_id', clientId)
+      .in('dc_document_id', dcIds);
+    if (!isMissingSchemaError(lnkRes.error) && lnkRes.data) {
+      dcLinks = lnkRes.data as Array<{
+        dc_document_id: string;
+        invoice_document_id: string;
+        converted_amount: number;
+      }>;
+    }
+  }
+
   const summary = computeDualBookSummary(
     docs.map((d) => ({
       id: d.id,
       doc_type: d.doc_type as 'challan' | 'invoice' | 'return',
-      book_type: d.book_type === 'memo' ? 'memo' : 'gst',
+      book_type: d.doc_type === 'challan' || d.book_type === 'memo' ? 'memo' : 'gst',
       total_amount: Number(d.total_amount || 0),
     })),
     vouchers.map((v) => ({
@@ -94,7 +111,7 @@ parties360Router.get('/:id/360', requireStaffAuth, async (req: AuthedRequest, re
       amount: Number(v.amount || 0),
       approval_status: v.approval_status,
     })),
-    [],
+    dcLinks,
     Number(party.opening_balance || 0)
   );
 

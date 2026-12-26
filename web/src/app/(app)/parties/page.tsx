@@ -70,7 +70,7 @@ export default function PartiesPage() {
   const [phone, setPhone] = useState('');
   const [gstin, setGstin] = useState('');
   const [address, setAddress] = useState('');
-  const [city, setCity] = useState('Nagpur');
+  const [city, setCity] = useState('');
   const [discountPct, setDiscountPct] = useState('0');
   const [saving, setSaving] = useState(false);
   const [fetchingGst, setFetchingGst] = useState(false);
@@ -207,7 +207,7 @@ export default function PartiesPage() {
     setPhone('');
     setGstin('');
     setAddress('');
-    setCity('Nagpur');
+    setCity('');
     setDiscountPct('0');
     setGstMeta(null);
     setModalOpen(true);
@@ -220,7 +220,7 @@ export default function PartiesPage() {
     setPhone(p.phone || '');
     setGstin(p.gstin || '');
     setAddress(p.address || '');
-    setCity(p.city || 'Nagpur');
+    setCity(p.city || '');
     setDiscountPct(String(p.default_discount_pct ?? 0));
     setGstMeta(null);
     setModalOpen(true);
@@ -765,7 +765,7 @@ export default function PartiesPage() {
                   <input
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    placeholder="Nagpur"
+                    placeholder="Your City"
                     className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
                   />
                 </div>
@@ -778,7 +778,7 @@ export default function PartiesPage() {
                 <input
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  placeholder="e.g. Dharampeth, Nagpur"
+                  placeholder="e.g. Main Market Road, Your City"
                   className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
                 />
               </div>

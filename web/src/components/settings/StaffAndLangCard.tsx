@@ -105,7 +105,7 @@ export function StaffAndLangCard() {
           <Globe className="w-4 h-4 text-[#C85A32]" /> App Language (Regional)
         </div>
         <p className="text-xs text-slate-500">
-          Numbers and GST codes (`GST`, `HSN`, `DC`, `UPI`) always stay crisp in standard format.
+          Numbers and GST codes (GST, HSN, DC, UPI) always stay crisp in standard format.
         </p>
         <div className="grid grid-cols-2 gap-2">
           {LANG_OPTIONS.map((opt) => (

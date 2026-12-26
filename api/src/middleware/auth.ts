@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import { getSupabaseAdmin } from '../lib/supabase';
+import { sanitizeForRole } from './rbac';
 
 export interface StaffContext {
   authUserId: string;
@@ -12,6 +13,8 @@ export interface StaffContext {
 export interface AuthedRequest extends Request {
   staff?: StaffContext;
 }
+
+const CA_READONLY_ALLOWED_POSTS = ['/ops/ask', '/gst/gstr2b/reconcile', '/ops/gst/gstr2b/reconcile'];
 
 /**
  * Verifies the Supabase Bearer JWT and resolves the active staff_users record.
@@ -53,12 +56,31 @@ export async function requireStaffAuth(
     return;
   }
 
+  const role = staff.role as StaffContext['role'];
   req.staff = {
     authUserId: userData.user.id,
     staffUserId: staff.id,
     clientId: staff.client_id,
-    role: staff.role as StaffContext['role'],
+    role,
     name: staff.name,
   };
+
+  // Enforce CA Read-Only write protection (allow read-only analysis POSTs)
+  const fullPath = `${req.baseUrl || ''}${req.path || ''}`;
+  if (
+    role === 'ca_readonly' &&
+    ['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method) &&
+    !CA_READONLY_ALLOWED_POSTS.some((p) => fullPath.endsWith(p))
+  ) {
+    res.status(403).json({ error: 'CA Read-Only account cannot modify records', code: 'CA_READONLY' });
+    return;
+  }
+
+  // Enforce mandatory DTO sanitization per role before sending JSON responses
+  if (role !== 'owner') {
+    const origJson = res.json.bind(res);
+    res.json = ((body: unknown) => origJson(sanitizeForRole(role, body))) as Response['json'];
+  }
+
   next();
 }

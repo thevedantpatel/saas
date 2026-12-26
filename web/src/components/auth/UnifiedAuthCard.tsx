@@ -18,9 +18,9 @@ import { useToast } from '@/components/ui/ToastContext';
 const VERTICAL_OPTIONS = [
   { id: 'tiles', label: 'Tiles', swatch: 'from-slate-100 to-stone-300' },
   { id: 'plywood', label: 'Plywood', swatch: 'from-amber-200 to-amber-300' },
-  { id: 'laminates', label: 'Laminates', swatch: 'from-zinc-100 to-indigo-100' },
+  { id: 'laminates', label: 'Laminates', swatch: 'from-zinc-100 to-amber-100' },
   { id: 'doors', label: 'Doors', swatch: 'from-orange-200 to-stone-300' },
-  { id: 'glue', label: 'Glue & Tapes', swatch: 'from-blue-500 to-indigo-600' },
+  { id: 'glue', label: 'Glue & Tapes', swatch: 'from-[#111827] to-[#C85A32]' },
   { id: 'hardware', label: 'Hardware', swatch: 'from-yellow-100 to-amber-200' },
 ];
 
@@ -272,7 +272,7 @@ export function UnifiedAuthCard({
         method: 'POST',
       });
       showToast(
-        res.imported > 0 ? `Loaded ${res.imported} Nagpur SKUs & stock!` : 'Workspace ready!',
+        res.imported > 0 ? `Loaded ${res.imported} sample items & stock!` : 'Workspace ready!',
         'success'
       );
       if (onAuthenticated) await onAuthenticated();
@@ -319,7 +319,7 @@ export function UnifiedAuthCard({
                 <label className="mb-1.5 block text-xs font-semibold text-slate-700">
                   Mobile Number
                 </label>
-                <div className="flex h-12 items-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/50 focus-within:border-indigo-500 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-500/15">
+                <div className="flex h-12 items-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50/50 focus-within:border-[#C85A32] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#C85A32]/15">
                   <span className="tabular-nums flex h-full items-center border-r border-slate-200 bg-slate-100/70 px-3.5 text-sm font-bold text-slate-700">
                     +91
                   </span>
@@ -339,7 +339,7 @@ export function UnifiedAuthCard({
               <button
                 type="submit"
                 disabled={loading || phone.length < 10}
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-sm font-bold text-white shadow-md shadow-indigo-600/25 transition hover:from-indigo-700 hover:to-blue-700 disabled:cursor-not-allowed disabled:bg-none disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#C85A32] text-sm font-bold text-white shadow-md shadow-[#C85A32]/20 transition hover:bg-[#B24D28] disabled:cursor-not-allowed disabled:bg-none disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none"
               >
                 {loading ? 'Sending OTP...' : 'Continue with OTP'}
                 <ArrowRight className="h-4 w-4" />
@@ -353,7 +353,7 @@ export function UnifiedAuthCard({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Owner / Accountant email"
-                className="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50/50 px-3.5 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
+                className="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50/50 px-3.5 text-sm focus:border-[#C85A32] focus:bg-white focus:outline-none"
               />
               <input
                 type="password"
@@ -362,7 +362,7 @@ export function UnifiedAuthCard({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Password (min 6 chars)"
-                className="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50/50 px-3.5 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
+                className="h-12 w-full rounded-2xl border border-slate-200 bg-slate-50/50 px-3.5 text-sm focus:border-[#C85A32] focus:bg-white focus:outline-none"
               />
               {!emailIsSignup && (
                 <div className="flex justify-end">
@@ -370,7 +370,7 @@ export function UnifiedAuthCard({
                     type="button"
                     disabled={loading}
                     onClick={handleForgotPassword}
-                    className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 disabled:opacity-50"
+                    className="text-xs font-semibold text-[#C85A32] hover:text-[#C85A32] disabled:opacity-50"
                   >
                     Forgot password?
                   </button>
@@ -379,7 +379,7 @@ export function UnifiedAuthCard({
               <button
                 type="submit"
                 disabled={loading}
-                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-sm font-bold text-white shadow-md shadow-indigo-600/25 disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#C85A32] text-sm font-bold text-white shadow-md shadow-[#C85A32]/20 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {loading
                   ? 'Please wait...'
@@ -394,7 +394,7 @@ export function UnifiedAuthCard({
                   setEmailIsSignup(!emailIsSignup);
                   setErrorMsg(null);
                 }}
-                className="flex min-h-[44px] w-full items-center justify-center text-center text-xs font-semibold text-slate-500 hover:text-indigo-600"
+                className="flex min-h-[44px] w-full items-center justify-center text-center text-xs font-semibold text-slate-500 hover:text-[#C85A32]"
               >
                 {emailIsSignup ? 'Already registered? Sign in' : 'New email? Create account'}
               </button>
@@ -408,7 +408,7 @@ export function UnifiedAuthCard({
                 setEntryMode(entryMode === 'phone' ? 'email' : 'phone');
                 setErrorMsg(null);
               }}
-              className="inline-flex min-h-[44px] items-center justify-center px-3 text-xs font-semibold text-slate-600 transition hover:text-indigo-600"
+              className="inline-flex min-h-[44px] items-center justify-center px-3 text-xs font-semibold text-slate-600 transition hover:text-[#C85A32]"
             >
               {entryMode === 'phone'
                 ? 'Sign in with Email instead'
@@ -441,14 +441,14 @@ export function UnifiedAuthCard({
           </div>
 
           {pilotOtp && (
-            <div className="flex items-center justify-between rounded-2xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs text-indigo-900">
+            <div className="flex items-center justify-between rounded-2xl border border-[#F2D5C8] bg-[#FBF1EC] px-3.5 py-2.5 text-xs text-[#111827]">
               <span>
                 Pilot Mode OTP: <strong className="tabular-nums text-sm">{pilotOtp}</strong>
               </span>
               <button
                 type="button"
                 onClick={() => setOtpDigits(pilotOtp.split(''))}
-                className="rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                className="rounded-lg bg-[#C85A32] px-2.5 py-1 text-[11px] font-bold text-white"
               >
                 Auto-Fill
               </button>
@@ -468,7 +468,7 @@ export function UnifiedAuthCard({
                 value={digit}
                 onChange={(e) => handleOtpChange(idx, e.target.value)}
                 onKeyDown={(e) => handleOtpKeyDown(idx, e)}
-                className="tabular-nums h-12 w-full rounded-2xl border border-slate-200 bg-slate-50/50 text-center text-lg font-extrabold text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/15"
+                className="tabular-nums h-12 w-full rounded-2xl border border-slate-200 bg-slate-50/50 text-center text-lg font-extrabold text-slate-900 focus:border-[#C85A32] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#C85A32]/15"
               />
             ))}
           </div>
@@ -476,7 +476,7 @@ export function UnifiedAuthCard({
           <button
             type="submit"
             disabled={loading || otpDigits.join('').length !== 6}
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-sm font-bold text-white shadow-md shadow-indigo-600/25 disabled:opacity-50"
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#C85A32] text-sm font-bold text-white shadow-md shadow-[#C85A32]/20 disabled:opacity-50"
           >
             {loading ? 'Verifying...' : 'Verify & Continue'}
             <ArrowRight className="h-4 w-4" />
@@ -506,7 +506,7 @@ export function UnifiedAuthCard({
                 value={shopName}
                 onChange={(e) => setShopName(e.target.value)}
                 placeholder="e.g. Vidarbha Ply & Tiles"
-                className="h-11 w-full rounded-2xl border border-slate-200 bg-slate-50/50 px-3.5 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
+                className="h-11 w-full rounded-2xl border border-slate-200 bg-slate-50/50 px-3.5 text-sm focus:border-[#C85A32] focus:bg-white focus:outline-none"
               />
             </div>
             <div>
@@ -515,7 +515,7 @@ export function UnifiedAuthCard({
                 value={ownerName}
                 onChange={(e) => setOwnerName(e.target.value)}
                 placeholder="Owner name"
-                className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 text-sm focus:border-[#C85A32] focus:bg-white focus:outline-none"
               />
             </div>
             <div>
@@ -527,7 +527,7 @@ export function UnifiedAuthCard({
                 value={phone}
                 onChange={(e) => setPhone(e.target.value.replace(/[^\d]/g, '').slice(0, 10))}
                 placeholder="10-digit number"
-                className="tabular-nums h-10 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
+                className="tabular-nums h-10 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 text-sm focus:border-[#C85A32] focus:bg-white focus:outline-none"
               />
             </div>
           </div>
@@ -547,7 +547,7 @@ export function UnifiedAuthCard({
                     onClick={() => toggleVertical(v.id)}
                     className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                       active
-                        ? 'border-indigo-600 bg-indigo-50 text-indigo-800'
+                        ? 'border-[#C85A32] bg-[#FBF1EC] text-[#9A3F1F]'
                         : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                     }`}
                   >
@@ -606,7 +606,7 @@ export function UnifiedAuthCard({
           <button
             type="submit"
             disabled={loading || !shopName.trim()}
-            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 text-sm font-bold text-white shadow-md shadow-indigo-600/25 disabled:opacity-50"
+            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#C85A32] text-sm font-bold text-white shadow-md shadow-[#C85A32]/20 disabled:opacity-50"
           >
             {loading ? 'Creating Workspace...' : 'Create My Workspace'}
             <ArrowRight className="h-4 w-4" />
@@ -628,7 +628,7 @@ export function UnifiedAuthCard({
       {step === 'launchpad' && (
         <div className="space-y-4">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FBF1EC] px-2.5 py-1 text-[11px] font-bold text-[#C85A32]">
               <Sparkles className="h-3.5 w-3.5" /> Workspace Live • Day-1 Launchpad
             </span>
             <h2 className="mt-2 text-xl font-extrabold tracking-tight text-slate-900">
@@ -644,9 +644,9 @@ export function UnifiedAuthCard({
             type="button"
             disabled={loading}
             onClick={handleLaunchpadScan}
-            className="flex w-full items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-left transition hover:border-indigo-400 hover:bg-indigo-50/40"
+            className="flex w-full items-start gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 text-left transition hover:border-[#C85A32] hover:bg-[#FBF1EC]"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-indigo-600 shadow-sm">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#C85A32] shadow-sm">
               <FileUp className="h-5 w-5" />
             </div>
             <div>
@@ -661,7 +661,7 @@ export function UnifiedAuthCard({
             type="button"
             disabled={loading}
             onClick={handleLaunchpadSamples}
-            className="flex w-full items-start gap-3 rounded-2xl border border-indigo-200 bg-gradient-to-r from-indigo-600 to-blue-600 p-4 text-left text-white shadow-md shadow-indigo-600/25 transition hover:from-indigo-700 hover:to-blue-700 disabled:opacity-50"
+            className="flex w-full items-start gap-3 rounded-2xl border border-[#F2D5C8] bg-[#C85A32] p-4 text-left text-white shadow-md shadow-[#C85A32]/20 transition hover:bg-[#B24D28] disabled:opacity-50"
           >
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white">
               <Sparkles className="h-5 w-5" />
@@ -670,10 +670,22 @@ export function UnifiedAuthCard({
               <p className="text-sm font-bold">
                 {loading ? 'Loading 43 Master SKUs...' : 'Load 43 Master Interior SKUs'}
               </p>
-              <p className="mt-0.5 text-xs text-indigo-100">
+              <p className="mt-0.5 text-xs text-orange-100">
                 Test WhatsApp AI orders, tile shade locking &amp; PDFs in 10 seconds
               </p>
             </div>
+          </button>
+
+          <button
+            type="button"
+            disabled={loading}
+            onClick={async () => {
+              if (onAuthenticated) await onAuthenticated();
+              else router.push('/orders');
+            }}
+            className="w-full rounded-xl border border-[#E7E4DC] bg-white py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-[#FAF9F6] hover:text-[#111827]"
+          >
+            Skip — Start with Empty Shop
           </button>
         </div>
       )}

@@ -11,6 +11,7 @@ import {
 import { generateDocumentPdfBuffer } from '../services/pdfGenerator';
 import { sendStaffWhatsAppLink } from './whatsapp';
 import { isMissingSchemaError } from '../lib/dbErrors';
+import { checkGstPeriodLock } from '../lib/gstLock';
 import crypto from 'crypto';
 
 export const ordersRouter = Router();
@@ -27,6 +28,7 @@ const createOrderSchema = z.object({
   idempotency_key: z.string().uuid(),
   wa_draft_id: z.string().uuid().nullable().optional(),
   allow_msp_override: z.boolean().optional(),
+  tax_inclusive: z.boolean().optional(),
   items: z
     .array(
       z.object({
@@ -132,6 +134,15 @@ ordersRouter.post('/', requireStaffAuth, async (req: AuthedRequest, res: Respons
   const supabase = getSupabaseAdmin()!;
   const { clientId, staffUserId } = req.staff!;
   const body = parsed.data;
+  const orderBook = body.doc_type === 'challan' ? 'memo' : 'gst';
+  const lockCheck = await checkGstPeriodLock(supabase, clientId, orderBook, new Date().toISOString().slice(0, 10));
+  if (lockCheck.locked) {
+    res.status(403).json({
+      error: `GST period is locked until ${lockCheck.lockUntil}. Unlock in Settings → CA & GST to create GST bills.`,
+      code: 'GST_PERIOD_LOCKED',
+    });
+    return;
+  }
 
   // Check idempotency hard block first
   const { data: existingDoc } = await supabase
@@ -248,6 +259,7 @@ ordersRouter.post('/', requireStaffAuth, async (req: AuthedRequest, res: Respons
       manual_discount_pct: line.manual_discount_pct,
       manual_unit_rate: line.manual_unit_rate,
       is_interstate: isInterstate,
+      tax_inclusive: body.tax_inclusive,
     });
 
     if (pricing.msp_violation && !body.allow_msp_override) {
@@ -289,6 +301,7 @@ ordersRouter.post('/', requireStaffAuth, async (req: AuthedRequest, res: Respons
     .insert({
       client_id: clientId,
       doc_type: body.doc_type,
+      book_type: body.doc_type === 'challan' ? 'memo' : 'gst',
       status: 'draft',
       party_id: body.party_id,
       referrer_party_id: body.referrer_party_id || null,
@@ -366,6 +379,25 @@ ordersRouter.post('/approve', requireStaffAuth, async (req: AuthedRequest, res: 
   const supabase = getSupabaseAdmin()!;
   const { clientId, staffUserId } = req.staff!;
   const { document_id } = parsed.data;
+
+  const { data: docMeta } = await supabase
+    .from('documents')
+    .select('doc_type, book_type, created_at')
+    .eq('id', document_id)
+    .eq('client_id', clientId)
+    .maybeSingle();
+
+  if (docMeta) {
+    const docBook = docMeta.doc_type === 'challan' || docMeta.book_type === 'memo' ? 'memo' : 'gst';
+    const lockCheck = await checkGstPeriodLock(supabase, clientId, docBook, String(docMeta.created_at || ''));
+    if (lockCheck.locked) {
+      res.status(403).json({
+        error: `GST period is locked until ${lockCheck.lockUntil}. Unlock in Settings → CA & GST to approve this GST bill.`,
+        code: 'GST_PERIOD_LOCKED',
+      });
+      return;
+    }
+  }
 
   const { data: rpcResult, error: rpcErr } = await supabase.rpc('deduct_stock_atomic', {
     p_client_id: clientId,

@@ -158,15 +158,15 @@ export default function MarketingHomePage() {
                     </div>
 
                     <div className="mt-3 divide-y divide-[#F0EDE6] border-y border-[#E7E4DC] text-[11px]">
-                      <div className="flex justify-between py-2">
+                      <div className="flex items-center justify-between gap-2 py-2">
                         <span className="font-medium text-[#111827]">
                           Kajaria 2×2 GVT Ivory <span className="text-[#5C6470]">(B4)</span>
                         </span>
-                        <span className="font-ledger font-semibold text-[#111827]">20 Box</span>
+                        <span className="font-ledger shrink-0 whitespace-nowrap font-semibold text-[#111827]">20 Box</span>
                       </div>
-                      <div className="flex justify-between py-2">
+                      <div className="flex items-center justify-between gap-2 py-2">
                         <span className="font-medium text-[#111827]">Fevicol Marine 20kg</span>
-                        <span className="font-ledger font-semibold text-[#111827]">4 Bucket</span>
+                        <span className="font-ledger shrink-0 whitespace-nowrap font-semibold text-[#111827]">4 Bucket</span>
                       </div>
                     </div>
 
@@ -184,7 +184,7 @@ export default function MarketingHomePage() {
                   {/* Real A4 Perforation Cut Line */}
                   <div className="relative flex items-center bg-[#FAF9F6] px-4 py-1.5">
                     <div className="flex-1 border-t border-dashed border-[#9CA3AF]" />
-                    <span className="font-ledger mx-2.5 text-[9px] uppercase tracking-[0.18em] text-[#5C6470]">
+                    <span className="font-ledger mx-2.5 whitespace-nowrap text-[9px] uppercase tracking-[0.18em] text-[#5C6470]">
                       ✂ Tear along dotted line ✂
                     </span>
                     <div className="flex-1 border-t border-dashed border-[#9CA3AF]" />
@@ -203,10 +203,10 @@ export default function MarketingHomePage() {
 
                     <div className="mt-3 flex items-end justify-between gap-3">
                       <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#C85A32]">
-                        <Lock className="h-3 w-3" /> ₹1,480 arch. comm. kept private
+                        <Lock className="h-3 w-3 shrink-0" /> ₹1,480 arch. comm. kept private
                       </span>
-                      <div className="text-right">
-                        <p className="text-[10px] font-bold uppercase tracking-wide text-[#111827]">
+                      <div className="shrink-0 text-right">
+                        <p className="whitespace-nowrap text-[10px] font-bold uppercase tracking-wide text-[#111827]">
                           for Mehta Traders
                         </p>
                         <p className="mt-2.5 text-[9px] text-[#5C6470]">Authorised Signatory</p>
@@ -269,7 +269,8 @@ export default function MarketingHomePage() {
               </h2>
             </div>
 
-            <div className="mt-12 overflow-x-auto">
+            {/* Desktop ruled ledger table */}
+            <div className="mt-12 hidden overflow-x-auto md:block">
               <table className="w-full min-w-[660px] border-collapse text-left">
                 <thead>
                   <tr className="border-b-2 border-[#111827]">
@@ -301,6 +302,31 @@ export default function MarketingHomePage() {
                 </tbody>
               </table>
             </div>
+
+            {/* Mobile stacked comparison cards so CounterSlate is never cut off */}
+            <div className="mt-10 space-y-3 md:hidden">
+              {LEDGER_ROWS.map((r) => (
+                <div key={r.job} className="rounded-2xl border border-[#DEDAD0] bg-white p-4 space-y-2.5">
+                  <h3 className="text-sm font-bold text-[#111827]">{r.job}</h3>
+                  <div className="rounded-xl border border-[#F2D5C8] bg-[#FBF1EC] px-3 py-2">
+                    <p className="font-ledger text-[10px] font-semibold uppercase tracking-wider text-[#C85A32]">
+                      CounterSlate
+                    </p>
+                    <p className="mt-0.5 text-xs font-semibold text-[#111827]">{r.cs}</p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 pt-0.5 text-[11px] text-[#5C6470]">
+                    <div>
+                      <p className="font-semibold uppercase tracking-wide text-[9px] text-slate-400">Paper diaries</p>
+                      <p className="mt-0.5">{r.diary}</p>
+                    </div>
+                    <div>
+                      <p className="font-semibold uppercase tracking-wide text-[9px] text-slate-400">Tally / Vyapar / Busy</p>
+                      <p className="mt-0.5">{r.legacy}</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
 
@@ -331,17 +357,22 @@ export default function MarketingHomePage() {
 
       <footer className="border-t border-[#E7E4DC] bg-white py-10">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 sm:flex-row sm:px-6">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
             <CounterSlateLogo variant="full" theme="light" size={28} />
-            <span className="text-xs text-[#5C6470]">· Built for Indian distributors</span>
+            <span className="text-xs text-[#5C6470]">· Made in India for building-material distributors</span>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-6 text-xs font-medium text-[#5C6470]">
+          <div className="flex flex-wrap items-center justify-center gap-5 text-xs font-medium text-[#5C6470]">
             <a href="#day" className="hover:text-[#111827]">A Day on CounterSlate</a>
             <a href="#compare" className="hover:text-[#111827]">Compare</a>
             <a href="#pricing" className="hover:text-[#111827]">Pricing</a>
             <a href="#faq" className="hover:text-[#111827]">FAQ</a>
+            <a href="mailto:support@counterslate.in" className="hover:text-[#111827]">support@counterslate.in</a>
             <Link href="/login" className="font-semibold text-[#111827]">Sign In</Link>
           </div>
+        </div>
+        <div className="mx-auto mt-6 flex max-w-6xl flex-wrap items-center justify-center gap-4 border-t border-[#F0EDE6] px-4 pt-5 text-[11px] text-[#5C6470] sm:justify-between sm:px-6">
+          <span>© {new Date().getFullYear()} CounterSlate · RAM-only AI processing · Zero ad tracking</span>
+          <span>GST &amp; Tally Prime XML v2 compatible · Privacy &amp; Terms available on request</span>
         </div>
       </footer>
     </div>

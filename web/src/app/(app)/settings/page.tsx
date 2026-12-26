@@ -189,6 +189,7 @@ export default function SettingsTemplatePage() {
     showPricesInPreview && (effectivePreviewType === 'invoice' || settings.show_discount_on_dc);
 
   return (
+    <div className="space-y-6">
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
       {/* Left: Template & Series Editor */}
       <form onSubmit={handleSave} className="space-y-4 lg:col-span-7">
@@ -730,7 +731,7 @@ export default function SettingsTemplatePage() {
                       <div className="min-w-0">
                         <p className="font-extrabold uppercase text-slate-900">{businessName}</p>
                         <p className="mt-0.5 uppercase text-slate-600">
-                          {settings.shop_address || 'NAGPUR, MAHARASHTRA'}
+                          {settings.shop_address || 'MAIN MARKET ROAD, YOUR CITY'}
                         </p>
                         {settings.shop_phone && (
                           <p className="mt-0.5 font-semibold text-slate-800">{settings.shop_phone}</p>
@@ -900,7 +901,7 @@ export default function SettingsTemplatePage() {
                 <div className="col-span-7 border-r border-slate-700 p-2 leading-tight">
                   <p className="text-[8px] text-slate-500">Buyer (Bill To)</p>
                   <p className="font-bold uppercase">SHARMA INTERIORS (SAMPLE)</p>
-                  <p className="text-slate-600">Dharampeth, Nagpur · State: Maharashtra (27)</p>
+                  <p className="text-slate-600">Market Road, Your City · State: Maharashtra (27)</p>
                 </div>
                 <div className="col-span-5 p-2 leading-tight">
                   <p className="text-[8px] text-slate-500">Consignee (Ship To)</p>
@@ -1046,10 +1047,13 @@ export default function SettingsTemplatePage() {
           )}
         </div>
       </div>
+      </div>
 
-      <TallyExportV2Card />
-      <StaffAndLangCard />
-      <Gstr2bCard />
+      <div className="space-y-6">
+        <TallyExportV2Card />
+        <StaffAndLangCard />
+        <Gstr2bCard />
+      </div>
     </div>
   );
 }

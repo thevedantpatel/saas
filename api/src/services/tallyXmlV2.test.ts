@@ -82,4 +82,43 @@ test('Tally XML v2 balances every voucher to 0.00, escapes XML entities, and exc
     const sum = Math.round(amounts.reduce((a, b) => a + b, 0) * 100) / 100;
     assert.equal(sum, 0);
   }
+  assert.ok(xml.includes('<LEDGER NAME="Sharma &amp; Co." ACTION="Create">'));
+  assert.ok(xml.includes('<PARENT>Sundry Debtors</PARENT>'));
+  assert.ok(xml.includes('<PARENT>Duties &amp; Taxes</PARENT>'));
+});
+
+test('Tally XML v2 supports Contra vouchers and rate-wise Sales GST ledgers', () => {
+  const { xml, voucherCount } = buildTallyXmlV2({
+    companyName: 'Apex Ceramics',
+    docs: [
+      {
+        doc_number: 'INV/26-27/0001',
+        doc_type: 'invoice',
+        book_type: 'gst',
+        created_at: '2026-12-26T10:00:00Z',
+        party_name: 'Mehta Traders',
+        subtotal_taxable: 1000,
+        total_cgst: 90,
+        total_sgst: 90,
+        total_igst: 0,
+        total_amount: 1180,
+        gst_rate: 18,
+      },
+    ],
+    vouchers: [
+      {
+        voucher_number: 'CNT/26-27/0001',
+        voucher_type: 'contra',
+        book_type: 'gst',
+        voucher_date: '2026-12-26',
+        account_name: 'Cash Counter (Galla)',
+        contra_account_name: 'HDFC Current',
+        amount: 15000,
+      },
+    ],
+  });
+  assert.equal(voucherCount, 2);
+  assert.ok(xml.includes('<LEDGERNAME>Sales GST 18%</LEDGERNAME>'));
+  assert.ok(xml.includes('VCHTYPE="Contra"'));
+  assert.ok(xml.includes('<PARENT>Bank Accounts</PARENT>'));
 });

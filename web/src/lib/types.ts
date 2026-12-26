@@ -229,6 +229,7 @@ export interface AccountsSummaryResponse {
     gstDue: number;
     memoDue: number;
     totalDue: number;
+    activeDue?: number;
     unpaidCount: number;
   };
   galla?: GallaSnapshot;

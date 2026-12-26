@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { z } from 'zod';
 import { AuthedRequest, requireStaffAuth } from '../middleware/auth';
 import { getSupabaseAdmin } from '../lib/supabase';
+import { checkGstPeriodLock } from '../lib/gstLock';
 
 export const returnsRouter = Router();
 
@@ -39,7 +40,7 @@ returnsRouter.post('/', requireStaffAuth, async (req: AuthedRequest, res: Respon
 
   const { data: parentDoc } = await supabase
     .from('documents')
-    .select('id, party_id, total_igst')
+    .select('id, party_id, doc_type, book_type, subtotal_taxable, total_igst')
     .eq('id', parent_document_id)
     .eq('client_id', clientId)
     .single();
@@ -87,11 +88,29 @@ returnsRouter.post('/', requireStaffAuth, async (req: AuthedRequest, res: Respon
     };
   });
 
+  const inheritedBookType =
+    parentDoc.book_type === 'memo' || parentDoc.doc_type === 'challan' ? 'memo' : 'gst';
+
+  const lockCheck = await checkGstPeriodLock(
+    supabase,
+    clientId,
+    inheritedBookType,
+    new Date().toISOString().slice(0, 10)
+  );
+  if (lockCheck.locked) {
+    res.status(403).json({
+      error: `GST period is locked until ${lockCheck.lockUntil}. Unlock in Settings → CA & GST to issue GST credit notes.`,
+      code: 'GST_PERIOD_LOCKED',
+    });
+    return;
+  }
+
   const { data: returnDoc, error: docErr } = await supabase
     .from('documents')
     .insert({
       client_id: clientId,
       doc_type: 'return',
+      book_type: inheritedBookType,
       status: 'draft',
       party_id: parentDoc.party_id,
       parent_document_id,
@@ -134,6 +153,31 @@ returnsRouter.post('/', requireStaffAuth, async (req: AuthedRequest, res: Respon
   if (rpcErr) {
     res.status(409).json({ error: rpcErr.message });
     return;
+  }
+
+  // Proportional commission clawback on parent document returns
+  const parentSubtotal = Number(parentDoc.subtotal_taxable || 0);
+  if (parentSubtotal > 0 && subtotal > 0) {
+    const ratio = Math.min(1, subtotal / parentSubtotal);
+    const { data: parentComms } = await supabase
+      .from('commission_ledger')
+      .select('beneficiary_party_id, beneficiary_role, calc_mode, rate_value, commission_amount')
+      .eq('client_id', clientId)
+      .eq('document_id', parent_document_id)
+      .gt('commission_amount', 0);
+
+    if (parentComms && parentComms.length > 0) {
+      const clawbacks = parentComms.map((c) => ({
+        client_id: clientId,
+        document_id: returnDoc.id,
+        beneficiary_party_id: c.beneficiary_party_id,
+        beneficiary_role: c.beneficiary_role,
+        calc_mode: c.calc_mode,
+        rate_value: c.rate_value,
+        commission_amount: -Math.round(Number(c.commission_amount || 0) * ratio * 100) / 100,
+      }));
+      await supabase.from('commission_ledger').insert(clawbacks);
+    }
   }
 
   res.json({ ok: true, return_doc_id: returnDoc.id, result: rpcResult });

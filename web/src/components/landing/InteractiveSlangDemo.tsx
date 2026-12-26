@@ -52,7 +52,7 @@ const DEMO_ORDERS: DemoOrder[] = [
     id: 'tiles-shade',
     label: 'Tiles + Shade Lock',
     rawMessage: '18 box kajaria 2x4 statuario shade A, 4 bag roff t02 tile chemical',
-    party: 'Nagpur Buildcon',
+    party: 'Shree Buildcon',
     discountPct: 15,
     commissionPct: 4,
     docNumber: 'INV/26-27/0308',

@@ -105,7 +105,7 @@ function renderA5GodownChallan(
     .font('Helvetica')
     .fontSize(8)
     .fillColor(textMuted)
-    .text((cfg.shop_address || input.businessCity || 'NAGPUR').toUpperCase(), leftTextX, doc.y + 3, {
+    .text((cfg.shop_address || input.businessCity || '').toUpperCase(), leftTextX, doc.y + 3, {
       width: leftTextW,
     });
   if (cfg.shop_phone) {
@@ -440,7 +440,7 @@ function renderTallyTaxInvoice(
     .font('Helvetica')
     .fontSize(8)
     .fillColor(textMuted)
-    .text(cfg.shop_address || input.businessCity || 'Nagpur, Maharashtra', sx, doc.y + 2, {
+    .text(cfg.shop_address || input.businessCity || '', sx, doc.y + 2, {
       width: sw,
     });
   if (input.businessGstin) {
@@ -484,7 +484,7 @@ function renderTallyTaxInvoice(
     .fillColor(textMuted)
     .font('Helvetica')
     .fontSize(8)
-    .text(input.partyAddress || 'Nagpur, Maharashtra', marginX + 8, doc.y + 2, { width: leftW - 16 });
+    .text(input.partyAddress || '', marginX + 8, doc.y + 2, { width: leftW - 16 });
   doc.text(
     `State: Maharashtra (Code: ${buyerStateCode})${input.partyPhone ? `  |  Ph: ${input.partyPhone}` : ''}`,
     marginX + 8,
@@ -921,7 +921,7 @@ export function generateDocumentPdfBuffer(input: DocumentPdfInput): Promise<Buff
       .font('Helvetica')
       .fillColor('#475569')
       .text(
-        `${cfg.shop_address || input.businessCity || 'Nagpur, Maharashtra'}${
+        `${cfg.shop_address || input.businessCity || ''}${
           cfg.shop_phone ? `  |  Ph: ${cfg.shop_phone}` : ''
         }`,
         textStartX

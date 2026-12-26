@@ -27,13 +27,28 @@ export function TallyExportV2Card() {
     }
   };
 
+  const handleGstr1 = async () => {
+    setBusy(true);
+    try {
+      const qs = new URLSearchParams();
+      if (fromDate) qs.set('from', fromDate);
+      if (toDate) qs.set('to', toDate);
+      await apiDownloadFile(`/exports/gstr1?${qs.toString()}`, 'counterslate-gstr1.xlsx');
+      showToast('Downloaded counterslate-gstr1.xlsx (B2B, B2CS, CDNR, HSN)', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'GSTR-1 export failed', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="rounded-2xl border border-[#E7E4DC] bg-white p-5 space-y-3">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
-          <h3 className="text-sm font-bold text-[#111827]">CA Export — Tally Prime XML v2</h3>
+          <h3 className="text-sm font-bold text-[#111827]">CA Export — Tally Prime XML v2 &amp; GSTR-1</h3>
           <p className="text-xs text-slate-500">
-            Includes Sales, Credit Note, Receipt &amp; Payment vouchers with double-entry zero-sum verification.
+            Includes Tally Ledger Masters, Sales, Credit Notes, Receipts, Payments &amp; Contra vouchers — zero-sum verified.
           </p>
         </div>
         <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-[10px] font-bold text-emerald-700">
@@ -62,6 +77,14 @@ export function TallyExportV2Card() {
           className="inline-flex items-center gap-1.5 rounded-xl bg-[#111827] text-white px-3.5 py-2 text-xs font-semibold"
         >
           <Download className="w-3.5 h-3.5" /> Tally XML v2
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void handleGstr1()}
+          className="inline-flex items-center gap-1.5 rounded-xl bg-[#C85A32] text-white px-3.5 py-2 text-xs font-semibold hover:bg-[#B24D28]"
+        >
+          <Download className="w-3.5 h-3.5" /> GSTR-1 Excel
         </button>
         <button
           type="button"

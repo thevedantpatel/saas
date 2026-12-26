@@ -80,10 +80,10 @@ export function CommandPalette({ open, onClose, items }: CommandPaletteProps) {
             <button
               type="button"
               onClick={() => go('/new-order')}
-              className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 text-left text-xs font-semibold text-slate-800 transition hover:border-indigo-300 hover:bg-indigo-50/60"
+              className="flex items-center justify-between rounded-2xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 text-left text-xs font-semibold text-slate-800 transition hover:border-[#E6B8A2] hover:bg-[#FBF1EC]"
             >
               <span className="flex items-center gap-2">
-                <PlusCircle className="h-4 w-4 text-indigo-600" />
+                <PlusCircle className="h-4 w-4 text-[#C85A32]" />
                 Create New Direct Order
               </span>
               <ArrowRight className="h-3.5 w-3.5 text-slate-400" />

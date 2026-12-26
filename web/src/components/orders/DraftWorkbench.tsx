@@ -352,7 +352,7 @@ export function DraftWorkbench({
               }}
               className={`w-full rounded-2xl border p-3.5 text-left transition ${
                 isSelected
-                  ? 'border-indigo-500 bg-white shadow-[0_4px_20px_rgba(79,70,229,0.1)] ring-2 ring-indigo-500/15'
+                  ? 'border-[#C85A32] bg-white shadow-[0_4px_20px_rgba(79,70,229,0.1)] ring-2 ring-[#C85A32]/15'
                   : 'border-slate-200/80 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] hover:border-slate-300'
               }`}
             >
@@ -430,7 +430,7 @@ export function DraftWorkbench({
                   <Sparkles className="h-3 w-3" /> AI Parsed WhatsApp Forward
                 </span>
                 <div className="flex items-center gap-2">
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[#F2D5C8] bg-[#FBF1EC] px-2.5 py-1 text-[11px] font-semibold text-[#C85A32]">
                     <Brain className="h-3 w-3" />
                     <input
                       type="checkbox"
@@ -484,7 +484,7 @@ export function DraftWorkbench({
                   className={`flex-1 rounded-2xl border px-3.5 py-2.5 text-sm font-medium transition focus:outline-none ${
                     !selectedPartyId
                       ? 'border-amber-400 bg-amber-50/60 text-amber-950 ring-2 ring-amber-400/25'
-                      : 'border-slate-200 bg-white text-slate-900 focus:border-indigo-500'
+                      : 'border-slate-200 bg-white text-slate-900 focus:border-[#C85A32]'
                   }`}
                 >
                   <option value="">-- Pick Buyer Party (Required before Approval) --</option>
@@ -528,7 +528,7 @@ export function DraftWorkbench({
                               </span>
                             )}
                             {row.wasCorrected && teachAiEnabled && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[#FBF1EC] px-2 py-0.5 text-[10px] font-bold text-[#C85A32]">
                                 <Brain className="h-2.5 w-2.5" /> Will learn slang
                               </span>
                             )}
@@ -540,7 +540,7 @@ export function DraftWorkbench({
                             onChange={(e) =>
                               setSkuOverrides((prev) => ({ ...prev, [row.key]: e.target.value }))
                             }
-                            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900 focus:border-indigo-500 focus:outline-none"
+                            className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900 focus:border-[#C85A32] focus:outline-none"
                           >
                             <option value="">-- Map to Catalog SKU (teaches AI!) --</option>
                             {items.map((it) => (
@@ -574,7 +574,7 @@ export function DraftWorkbench({
                               [row.key]: Math.max(0.01, Number(e.target.value) || 0.01),
                             }))
                           }
-                          className="tabular-nums w-20 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-right text-sm font-bold text-slate-900 focus:border-indigo-500 focus:outline-none"
+                          className="tabular-nums w-20 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-right text-sm font-bold text-slate-900 focus:border-[#C85A32] focus:outline-none"
                         />
                         {pricingEnabled ? (
                           <div className="tabular-nums w-24 text-right text-sm font-extrabold text-slate-900">
@@ -601,7 +601,7 @@ export function DraftWorkbench({
                               }
                               className={`tabular-nums rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
                                 isCurrent
-                                  ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
+                                  ? 'border-[#C85A32] bg-[#FBF1EC] text-[#C85A32]'
                                   : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
                               }`}
                             >
@@ -704,7 +704,7 @@ export function DraftWorkbench({
                   type="button"
                   disabled={!selectedParty || approving}
                   onClick={handleApprove}
-                  className="rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 px-5 py-3 text-xs font-bold text-white shadow-md shadow-indigo-600/25 transition hover:from-indigo-700 hover:to-blue-700 disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none"
+                  className="rounded-2xl bg-[#C85A32] px-5 py-3 text-xs font-bold text-white shadow-md shadow-[#C85A32]/20 transition hover:bg-[#B24D28] disabled:cursor-not-allowed disabled:from-slate-300 disabled:to-slate-300 disabled:shadow-none"
                 >
                   {approveLabel}
                 </button>

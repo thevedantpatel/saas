@@ -22,13 +22,13 @@ const SWATCH_MAP: Record<
     label: 'PW',
   },
   glue: {
-    bg: 'bg-gradient-to-br from-blue-600 via-blue-500 to-indigo-600 border-blue-700 text-white',
+    bg: 'bg-gradient-to-br from-blue-600 via-blue-500 to-[#C85A32] border-blue-700 text-white',
     dot: 'bg-white',
     label: 'GL',
   },
   laminates: {
-    bg: 'bg-gradient-to-br from-zinc-100 via-slate-50 to-indigo-50 border-slate-300',
-    dot: 'bg-indigo-500',
+    bg: 'bg-gradient-to-br from-zinc-100 via-slate-50 to-amber-50 border-slate-300',
+    dot: 'bg-[#C85A32]',
     label: 'LM',
   },
   doors: {
@@ -60,8 +60,8 @@ export function MaterialSwatch({ category, size = 'md' }: MaterialSwatchProps) {
         .toUpperCase() || key.slice(0, 2).toUpperCase()
     : 'IT';
   const style = matched || {
-    bg: 'bg-gradient-to-br from-indigo-50 via-white to-slate-200 border-indigo-200',
-    dot: 'bg-indigo-500',
+    bg: 'bg-gradient-to-br from-[#FBF1EC] via-white to-slate-200 border-[#F2D5C8]',
+    dot: 'bg-[#C85A32]',
     label: fallbackLabel,
   };
   const dims = size === 'sm' ? 'h-8 w-8 rounded-lg text-[10px]' : 'h-10 w-10 rounded-xl text-[11px]';

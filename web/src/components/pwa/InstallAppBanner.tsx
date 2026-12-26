@@ -216,7 +216,7 @@ export function InstallAppBanner() {
                   </span>
                 </li>
                 <li className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#F6DFD5] text-[#C85A32]">
                     <PlusSquare className="h-4 w-4" />
                   </span>
                   <span>
@@ -237,7 +237,7 @@ export function InstallAppBanner() {
                   </span>
                 </li>
                 <li className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#F6DFD5] text-[#C85A32]">
                     <PlusSquare className="h-4 w-4" />
                   </span>
                   <span>
@@ -259,7 +259,7 @@ export function InstallAppBanner() {
                   </span>
                 </li>
                 <li className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#F6DFD5] text-[#C85A32]">
                     <PlusSquare className="h-4 w-4" />
                   </span>
                   <span>
@@ -280,7 +280,7 @@ export function InstallAppBanner() {
                   </span>
                 </li>
                 <li className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#F6DFD5] text-[#C85A32]">
                     <Download className="h-4 w-4" />
                   </span>
                   <span>
@@ -303,7 +303,7 @@ export function InstallAppBanner() {
                   </span>
                 </li>
                 <li className="flex items-center gap-3 rounded-2xl bg-slate-50 p-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-indigo-100 text-indigo-700">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#F6DFD5] text-[#C85A32]">
                     <Download className="h-4 w-4" />
                   </span>
                   <span>

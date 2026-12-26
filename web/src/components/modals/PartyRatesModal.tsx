@@ -345,7 +345,7 @@ export function PartyRateRulesSection({
       <select
         value={target}
         onChange={(e) => setTarget(e.target.value)}
-        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#C85A32] focus:outline-none"
       >
         {scope === 'category' &&
           categories.map((c) => (
@@ -386,7 +386,7 @@ export function PartyRateRulesSection({
             value={discInput}
             onChange={(e) => setDiscInput(e.target.value)}
             placeholder="e.g. 12"
-            className="tabular-nums w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+            className="tabular-nums w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-sm text-slate-900 focus:border-[#C85A32] focus:outline-none"
           />
         </div>
         <div className="col-span-5">
@@ -409,7 +409,7 @@ export function PartyRateRulesSection({
             type="button"
             disabled={saving || !target}
             onClick={handleAddRule}
-            className="inline-flex h-[38px] w-full items-center justify-center rounded-xl bg-indigo-600 text-xs font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+            className="inline-flex h-[38px] w-full items-center justify-center rounded-xl bg-[#C85A32] text-xs font-semibold text-white transition hover:bg-[#B24D28] disabled:opacity-50"
             title="Add rule"
           >
             <Plus className="h-4 w-4" />

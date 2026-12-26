@@ -1,15 +1,40 @@
 'use client';
 
-import { useState } from 'react';
-import { Download, ShieldCheck } from 'lucide-react';
-import { apiDownloadFile } from '@/lib/api';
+import { useEffect, useState } from 'react';
+import { Download, Lock, ShieldCheck } from 'lucide-react';
+import { apiDownloadFile, apiFetch } from '@/lib/api';
 import { useToast } from '@/components/ui/ToastContext';
 
 export function TallyExportV2Card() {
   const { showToast } = useToast();
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [lockUntil, setLockUntil] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    apiFetch<{ settings?: { gst_lock_until?: string | null } }>('/settings/template')
+      .then((res) => setLockUntil(res.settings?.gst_lock_until || ''))
+      .catch(() => {});
+  }, []);
+
+  const handleSaveLock = async () => {
+    setBusy(true);
+    try {
+      await apiFetch('/settings/template', {
+        method: 'PUT',
+        body: JSON.stringify({ gst_lock_until: lockUntil || null }),
+      });
+      showToast(
+        lockUntil ? `GST period locked through ${lockUntil}` : 'GST period lock cleared',
+        'success'
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not update GST lock', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const handleDownload = async (format: 'xml' | 'csv') => {
     setBusy(true);
@@ -43,7 +68,7 @@ export function TallyExportV2Card() {
   };
 
   return (
-    <div className="rounded-2xl border border-[#E7E4DC] bg-white p-5 space-y-3">
+    <div className="rounded-2xl border border-[#E7E4DC] bg-white p-5 space-y-4">
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div>
           <h3 className="text-sm font-bold text-[#111827]">CA Export — Tally Prime XML v2 &amp; GSTR-1</h3>
@@ -94,6 +119,33 @@ export function TallyExportV2Card() {
         >
           CSV
         </button>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F0EDE6] pt-3.5">
+        <div>
+          <p className="flex items-center gap-1.5 text-xs font-bold text-[#111827]">
+            <Lock className="h-3.5 w-3.5 text-[#C85A32]" /> GST Period Lock (After Filing)
+          </p>
+          <p className="text-[11px] text-slate-500">
+            Blocks creating, cancelling, or posting GST entries on or before this date. Memo/DC stays unlocked.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="date"
+            value={lockUntil}
+            onChange={(e) => setLockUntil(e.target.value)}
+            className="rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] px-3 py-1.5 text-xs"
+          />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void handleSaveLock()}
+            className="rounded-xl border border-[#E7E4DC] bg-white px-3 py-1.5 text-xs font-semibold text-[#111827] hover:bg-[#FAF9F6]"
+          >
+            {lockUntil ? 'Save Lock' : 'Clear Lock'}
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { MessageSquare, Plus, Wallet, History, Boxes } from 'lucide-react';
+import { useI18n } from '@/lib/i18n';
 
 interface MobileGlassDockProps {
   pendingDraftCount: number;
@@ -12,6 +13,7 @@ interface MobileGlassDockProps {
 
 export function MobileGlassDock({ pendingDraftCount, missingMrpCount, isGodown }: MobileGlassDockProps) {
   const pathname = usePathname();
+  const { t } = useI18n();
 
   const isOrders = pathname === '/orders';
   const isNew = pathname.startsWith('/new-order') || pathname.startsWith('/orders/new');
@@ -34,7 +36,7 @@ export function MobileGlassDock({ pendingDraftCount, missingMrpCount, isGodown }
             }`}
           >
             <MessageSquare className="h-5 w-5" />
-            <span>To Dispatch</span>
+            <span>{t('to_dispatch', 'To Dispatch')}</span>
           </Link>
           <Link
             prefetch
@@ -44,7 +46,7 @@ export function MobileGlassDock({ pendingDraftCount, missingMrpCount, isGodown }
             }`}
           >
             <Boxes className="h-5 w-5" />
-            <span>Stock &amp; Breakage</span>
+            <span>{t('stock_breakage', 'Stock & Breakage')}</span>
           </Link>
         </div>
       </nav>
@@ -72,7 +74,7 @@ export function MobileGlassDock({ pendingDraftCount, missingMrpCount, isGodown }
               </span>
             )}
           </div>
-          <span>Inbox</span>
+          <span>{t('inbox', 'Inbox')}</span>
         </Link>
 
         <Link
@@ -91,7 +93,7 @@ export function MobileGlassDock({ pendingDraftCount, missingMrpCount, isGodown }
           >
             <Plus className="h-4 w-4 stroke-[2.5]" />
           </span>
-          <span>New</span>
+          <span>{t('new_order', 'New')}</span>
         </Link>
 
         <Link
@@ -102,7 +104,7 @@ export function MobileGlassDock({ pendingDraftCount, missingMrpCount, isGodown }
           }`}
         >
           <Wallet className="h-5 w-5" />
-          <span>Money</span>
+          <span>{t('money', 'Money')}</span>
         </Link>
 
         <Link

@@ -604,3 +604,82 @@ ordersRouter.get('/:id/pdf', requireStaffAuth, async (req: AuthedRequest, res: R
 
   res.json({ ok: true, doc_number: doc.doc_number, pdf_url: signed.signedUrl });
 });
+
+// POST /orders/:id/cancel — Owner cancels an approved bill/DC, restores batch stock, and clears pending commission
+ordersRouter.post('/:id/cancel', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  if (req.staff!.role !== 'owner') {
+    res.status(403).json({ error: 'Only Owner can cancel an approved bill or challan' });
+    return;
+  }
+  const supabase = getSupabaseAdmin()!;
+  const { clientId } = req.staff!;
+  const docId = String(req.params.id);
+
+  const { data: doc, error: fetchErr } = await supabase
+    .from('documents')
+    .select('id, doc_type, book_type, status, created_at, document_items(item_id, batch_id, qty)')
+    .eq('id', docId)
+    .eq('client_id', clientId)
+    .maybeSingle();
+
+  if (fetchErr || !doc) {
+    res.status(404).json({ error: 'Document not found' });
+    return;
+  }
+  if (doc.status === 'cancelled') {
+    res.status(400).json({ error: 'Document is already cancelled' });
+    return;
+  }
+
+  const docBook = doc.doc_type === 'challan' || doc.book_type === 'memo' ? 'memo' : 'gst';
+  const lockCheck = await checkGstPeriodLock(supabase, clientId, docBook, String(doc.created_at || ''));
+  if (lockCheck.locked) {
+    res.status(403).json({
+      error: `GST period is locked until ${lockCheck.lockUntil}. Cannot cancel locked GST bill.`,
+      code: 'GST_PERIOD_LOCKED',
+    });
+    return;
+  }
+
+  // Restore stock for approved sales/challans
+  if (doc.status === 'approved' && (doc.doc_type === 'invoice' || doc.doc_type === 'challan')) {
+    const items = Array.isArray(doc.document_items) ? doc.document_items : [];
+    for (const line of items as Array<{ item_id: string; batch_id: string | null; qty: number }>) {
+      if (line.batch_id) {
+        const { data: b } = await supabase
+          .from('item_batches')
+          .select('id, qty_available')
+          .eq('id', line.batch_id)
+          .eq('client_id', clientId)
+          .maybeSingle();
+        if (b) {
+          await supabase
+            .from('item_batches')
+            .update({ qty_available: Math.round((Number(b.qty_available || 0) + Number(line.qty || 0)) * 1000) / 1000 })
+            .eq('id', b.id);
+        }
+      }
+    }
+  }
+
+  // Delete unpaid pending commissions linked to this cancelled bill
+  await supabase
+    .from('commission_ledger')
+    .delete()
+    .eq('client_id', clientId)
+    .eq('document_id', docId)
+    .eq('payout_status', 'pending');
+
+  const { error: updErr } = await supabase
+    .from('documents')
+    .update({ status: 'cancelled' })
+    .eq('id', docId)
+    .eq('client_id', clientId);
+
+  if (updErr) {
+    res.status(500).json({ error: updErr.message });
+    return;
+  }
+
+  res.json({ ok: true, cancelledId: docId });
+});

@@ -413,7 +413,7 @@ function StockPageContent() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search brand, SKU, or slang (e.g. balti)..."
-            className="h-10 w-full rounded-2xl border border-slate-200/80 bg-white pl-10 pr-4 text-sm shadow-[0_1px_3px_rgba(15,23,42,0.04)] focus:border-indigo-500 focus:outline-none"
+            className="h-10 w-full rounded-2xl border border-slate-200/80 bg-white pl-10 pr-4 text-sm shadow-[0_1px_3px_rgba(15,23,42,0.04)] focus:border-[#C85A32] focus:outline-none"
           />
         </div>
 
@@ -423,13 +423,13 @@ function StockPageContent() {
             onClick={() => setPdfModalOpen(true)}
             className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
           >
-            <Camera className="h-3.5 w-3.5 text-indigo-600" />
+            <Camera className="h-3.5 w-3.5 text-[#C85A32]" />
             Scan Bill
           </button>
           <button
             type="button"
             onClick={() => setAddModalOpen(true)}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 px-4 text-xs font-semibold text-white shadow-md shadow-indigo-600/25 hover:from-indigo-700 hover:to-blue-700"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#C85A32] px-4 text-xs font-semibold text-white shadow-md shadow-[#C85A32]/20 hover:bg-[#B24D28]"
           >
             <Plus className="h-3.5 w-3.5" />
             Add SKU
@@ -497,7 +497,7 @@ function StockPageContent() {
                           {it.category}
                         </span>
                         {it.track_batch_shade && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#FBF1EC] px-2 py-0.5 text-[10px] font-semibold text-[#C85A32]">
                             <Lock className="h-2.5 w-2.5" /> Shade Lock
                           </span>
                         )}
@@ -599,7 +599,7 @@ function StockPageContent() {
                             }));
                           }}
                           title="Click to edit MRP"
-                          className="tabular-nums min-w-[78px] rounded-xl px-2 py-1 text-right transition hover:bg-indigo-50"
+                          className="tabular-nums min-w-[78px] rounded-xl px-2 py-1 text-right transition hover:bg-[#FBF1EC]"
                         >
                           <p className="text-sm font-extrabold text-slate-900">{formatINR(it.mrp)}</p>
                           <p className="text-[10px] text-slate-400">per {it.base_uom} • edit</p>
@@ -623,7 +623,7 @@ function StockPageContent() {
                     <button
                       type="button"
                       onClick={() => openLedger(it)}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-[#E6B8A2] hover:bg-[#FBF1EC] hover:text-[#C85A32]"
                       title="Stock History"
                       aria-label={`Stock history for ${it.item_name}`}
                     >
@@ -633,7 +633,7 @@ function StockPageContent() {
                     <button
                       type="button"
                       onClick={() => setEditingItem(it)}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600"
+                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-[#E6B8A2] hover:bg-[#FBF1EC] hover:text-[#C85A32]"
                       title="Edit SKU"
                       aria-label={`Edit ${it.item_name}`}
                     >
@@ -815,7 +815,7 @@ function StockPageContent() {
                 type="submit"
                 className={`flex-1 rounded-xl py-2.5 text-sm font-semibold text-white shadow-md ${
                   stockAdjustMode === 'add'
-                    ? 'bg-gradient-to-r from-indigo-600 to-blue-600 shadow-indigo-600/25'
+                    ? 'bg-[#C85A32] shadow-[#C85A32]/20'
                     : stockAdjustMode === 'damaged'
                       ? 'bg-amber-600 hover:bg-amber-700'
                       : 'bg-slate-900 hover:bg-slate-800'
@@ -947,8 +947,8 @@ function StockPageContent() {
 
             <form onSubmit={handleScanBill} className="space-y-3">
               <div className="grid grid-cols-2 gap-2.5">
-                <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-indigo-300 bg-indigo-50/50 px-3 py-5 text-center transition hover:border-indigo-500 hover:bg-indigo-50">
-                  <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
+                <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-[#E6B8A2] bg-[#FBF1EC] px-3 py-5 text-center transition hover:border-[#C85A32] hover:bg-[#FBF1EC]">
+                  <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-[#C85A32] text-white shadow-sm">
                     <Camera className="h-5 w-5" />
                   </div>
                   <span className="text-xs font-bold text-slate-900">Take Photo</span>
@@ -967,8 +967,8 @@ function StockPageContent() {
                   />
                 </label>
 
-                <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 px-3 py-5 text-center transition hover:border-indigo-400 hover:bg-indigo-50/40">
-                  <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-white text-indigo-600 shadow-sm ring-1 ring-slate-200">
+                <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 px-3 py-5 text-center transition hover:border-[#C85A32] hover:bg-[#FBF1EC]">
+                  <div className="mb-2 flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#C85A32] shadow-sm ring-1 ring-slate-200">
                     <FileUp className="h-5 w-5" />
                   </div>
                   <span className="text-xs font-bold text-slate-900">Upload PDF / Photo</span>
@@ -1012,12 +1012,12 @@ function StockPageContent() {
                 value={billText}
                 onChange={(e) => setBillText(e.target.value)}
                 placeholder="Or paste purchase bill text here..."
-                className="w-full rounded-xl border border-slate-200 p-3 text-xs focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 p-3 text-xs focus:border-[#C85A32] focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={scanning || (!billFile && !billText.trim())}
-                className="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 py-2.5 text-xs font-bold text-white disabled:opacity-40"
+                className="w-full rounded-xl bg-[#C85A32] py-2.5 text-xs font-bold text-white disabled:opacity-40"
               >
                 {scanning ? 'Reading Bill with AI...' : 'Extract SKUs from Bill'}
               </button>
@@ -1037,7 +1037,7 @@ function StockPageContent() {
                       <strong>{row.brand}</strong> {row.item_name} — {row.qty} {row.base_uom}
                     </div>
                     {pricingEnabled && typeof row.mrp === 'number' && row.mrp > 0 && (
-                      <span className="tabular-nums shrink-0 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700">
+                      <span className="tabular-nums shrink-0 rounded-full bg-[#FBF1EC] px-2 py-0.5 text-[11px] font-bold text-[#C85A32]">
                         {formatINR(row.mrp)}
                       </span>
                     )}

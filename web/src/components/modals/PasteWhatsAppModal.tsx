@@ -109,7 +109,7 @@ export function PasteWhatsAppModal({ open, onClose, onIngested }: PasteWhatsAppM
                   key={idx}
                   type="button"
                   onClick={() => setRawText(sample)}
-                  className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                  className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:border-[#E6B8A2] hover:bg-[#FBF1EC] hover:text-[#C85A32]"
                 >
                   Sample #{idx + 1}
                 </button>
@@ -123,20 +123,20 @@ export function PasteWhatsAppModal({ open, onClose, onIngested }: PasteWhatsAppM
             value={rawText}
             onChange={(e) => setRawText(e.target.value)}
             placeholder='Paste buyer WhatsApp text here, e.g. "20 sh century 18mm, 5 balti fevicol"'
-            className="w-full rounded-2xl border border-slate-200 bg-slate-50/50 p-3.5 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
+            className="w-full rounded-2xl border border-slate-200 bg-slate-50/50 p-3.5 text-sm focus:border-[#C85A32] focus:bg-white focus:outline-none"
           />
 
           <input
             value={senderPhone}
             onChange={(e) => setSenderPhone(e.target.value)}
             placeholder="Forwarding staff phone (optional)"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2 text-xs focus:border-indigo-500 focus:bg-white focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2 text-xs focus:border-[#C85A32] focus:bg-white focus:outline-none"
           />
 
           <button
             type="submit"
             disabled={parsing || !rawText.trim()}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-600/25 disabled:opacity-40"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#C85A32] py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C85A32]/20 disabled:opacity-40"
           >
             <Sparkles className="h-4 w-4" />
             {parsing ? 'Parsing with AI...' : 'Parse into Draft Queue'}

@@ -453,7 +453,7 @@ export function NotificationBell({
       case 'draft':
         return <MessageSquare className="h-4 w-4 text-emerald-600" />;
       case 'approved':
-        return <CheckCircle2 className="h-4 w-4 text-indigo-600" />;
+        return <CheckCircle2 className="h-4 w-4 text-[#C85A32]" />;
       case 'return':
         return <RotateCcw className="h-4 w-4 text-rose-600" />;
       case 'low_stock':
@@ -472,7 +472,7 @@ export function NotificationBell({
         aria-label="Notifications"
         title="Live Notifications"
       >
-        {unreadCount > 0 ? <BellRing className="h-4 w-4 text-indigo-600" /> : <Bell className="h-4 w-4" />}
+        {unreadCount > 0 ? <BellRing className="h-4 w-4 text-[#C85A32]" /> : <Bell className="h-4 w-4" />}
         {unreadCount > 0 && (
           <span className="tabular-nums absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-extrabold text-white ring-2 ring-white">
             {unreadCount > 9 ? '9+' : unreadCount}
@@ -492,7 +492,7 @@ export function NotificationBell({
                 <button
                   type="button"
                   onClick={markAllRead}
-                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50"
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#C85A32] hover:bg-[#FBF1EC]"
                 >
                   <CheckCheck className="h-3.5 w-3.5" /> Read all
                 </button>
@@ -509,14 +509,14 @@ export function NotificationBell({
           </div>
 
           {permission === 'default' && (
-            <div className="flex items-center justify-between gap-2 border-b border-indigo-100 bg-indigo-50/70 px-4 py-2.5">
-              <p className="text-[11px] font-semibold text-indigo-900">
+            <div className="flex items-center justify-between gap-2 border-b border-[#F2D5C8] bg-[#FBF1EC] px-4 py-2.5">
+              <p className="text-[11px] font-semibold text-[#111827]">
                 Turn on instant pop-up alerts on this device
               </p>
               <button
                 type="button"
                 onClick={handleEnableBrowserAlerts}
-                className="shrink-0 rounded-lg bg-indigo-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-indigo-700"
+                className="shrink-0 rounded-lg bg-[#C85A32] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#B24D28]"
               >
                 Enable
               </button>
@@ -564,7 +564,7 @@ export function NotificationBell({
                   type="button"
                   onClick={() => handleOpenItem(n)}
                   className={`flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-slate-50 ${
-                    !n.read ? 'bg-indigo-50/35' : ''
+                    !n.read ? 'bg-[#FBF1EC]/35' : ''
                   }`}
                 >
                   <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100">
@@ -573,7 +573,7 @@ export function NotificationBell({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
                       <p className="truncate text-xs font-bold text-slate-900">{n.title}</p>
-                      {!n.read && <span className="h-2 w-2 shrink-0 rounded-full bg-indigo-600" />}
+                      {!n.read && <span className="h-2 w-2 shrink-0 rounded-full bg-[#C85A32]" />}
                     </div>
                     <p className="mt-0.5 line-clamp-2 text-[11px] text-slate-600">{n.body}</p>
                   </div>

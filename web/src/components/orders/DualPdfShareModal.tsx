@@ -170,7 +170,7 @@ export function DualPdfShareModal({ payload, onClose }: DualPdfShareModalProps) 
       onClick={onClose}
     >
       <div
-        className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-t-3xl border border-slate-200 bg-white p-6 pb-[max(28px,env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl sm:pb-6"
+        className="max-h-[90dvh] w-full max-w-sm overflow-x-hidden overflow-y-auto rounded-t-3xl border border-slate-200 bg-white p-6 pb-[max(28px,env(safe-area-inset-bottom))] shadow-xl sm:rounded-2xl sm:pb-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -214,7 +214,7 @@ export function DualPdfShareModal({ payload, onClose }: DualPdfShareModalProps) 
             <button
               type="button"
               onClick={() => printPdfDocument(payload.pdfUrl!)}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#C85A32] py-2.5 text-sm font-semibold text-white transition hover:bg-[#B24D28]"
             >
               <Printer className="h-4 w-4" />
               {printing ? 'Preparing Printer...' : `Print ${docLabel}`}
@@ -246,7 +246,7 @@ export function DualPdfShareModal({ payload, onClose }: DualPdfShareModalProps) 
             <button
               type="button"
               onClick={shareGstBill}
-              className="flex w-full items-center justify-center gap-1.5 pt-1 text-xs font-medium text-slate-500 transition hover:text-indigo-600"
+              className="flex w-full items-center justify-center gap-1.5 pt-1 text-xs font-medium text-slate-500 transition hover:text-[#C85A32]"
             >
               <Share2 className="h-3.5 w-3.5" />
               Send GST Bill to buyer on WhatsApp

@@ -320,7 +320,7 @@ export function AddSkuModal({
                   setIsAddingCategory((prev) => !prev);
                   setCustomCategory('');
                 }}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 hover:text-indigo-800"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C85A32] hover:text-[#9A3F1F]"
               >
                 <Plus className="h-3 w-3" />
                 {isAddingCategory ? 'Choose existing' : 'New category'}
@@ -334,7 +334,7 @@ export function AddSkuModal({
                 value={customCategory}
                 onChange={(e) => setCustomCategory(e.target.value)}
                 placeholder="Type new category (e.g. False Ceiling, Glass, Decking)"
-                className="w-full rounded-xl border border-indigo-300 bg-indigo-50/40 px-3 py-2.5 text-sm font-medium focus:border-indigo-500 focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-[#E6B8A2] bg-[#FBF1EC] px-3 py-2.5 text-sm font-medium focus:border-[#C85A32] focus:bg-white focus:outline-none"
               />
             ) : (
               <select
@@ -346,7 +346,7 @@ export function AddSkuModal({
                     setCategory(e.target.value);
                   }
                 }}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-sm font-medium text-slate-900 focus:border-indigo-500 focus:bg-white focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 text-sm font-medium text-slate-900 focus:border-[#C85A32] focus:bg-white focus:outline-none"
               >
                 {CORE_CATEGORIES.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -369,8 +369,8 @@ export function AddSkuModal({
 
           {/* Step 2: Filtered Master Catalog Templates for Selected Category */}
           {!isEditing && !isAddingCategory && filteredMasterTemplates.length > 0 && (
-            <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-3">
-              <label className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-indigo-700">
+            <div className="rounded-2xl border border-[#F2D5C8] bg-[#FBF1EC] p-3">
+              <label className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-[#C85A32]">
                 <Sparkles className="h-3.5 w-3.5" />
                 Quick-Fill from {activeCategoryLabel} ({filteredMasterTemplates.length} templates)
               </label>
@@ -381,7 +381,7 @@ export function AddSkuModal({
                   const found = filteredMasterTemplates.find((m) => m.id === e.target.value);
                   if (found) applyTemplate(found);
                 }}
-                className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none"
+                className="w-full rounded-xl border border-[#F2D5C8] bg-white px-3 py-2 text-xs font-medium text-slate-800 focus:outline-none"
               >
                 <option value="">
                   -- Pick a {activeCategoryLabel} template (optional) --
@@ -579,13 +579,13 @@ export function AddSkuModal({
                     {slangTags.map((tag) => (
                       <span
                         key={tag}
-                        className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700"
+                        className="inline-flex items-center gap-1 rounded-full border border-[#F2D5C8] bg-[#FBF1EC] px-2.5 py-0.5 text-[11px] font-semibold text-[#C85A32]"
                       >
                         {tag}
                         <button
                           type="button"
                           onClick={() => setSlangTags((prev) => prev.filter((t) => t !== tag))}
-                          className="text-indigo-400 hover:text-indigo-800"
+                          className="text-[#C85A32] hover:text-[#9A3F1F]"
                         >
                           ×
                         </button>
@@ -608,7 +608,7 @@ export function AddSkuModal({
             <button
               type="submit"
               disabled={saving}
-              className="flex-1 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-600/25 disabled:opacity-50"
+              className="flex-1 rounded-xl bg-[#C85A32] py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C85A32]/20 disabled:opacity-50"
             >
               {saving ? 'Saving...' : isEditing ? 'Save Changes' : 'Save SKU'}
             </button>

@@ -114,7 +114,7 @@ export default function ProfileSettingsPage() {
         <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FBF1EC] text-[#C85A32]">
                 <User className="h-4 w-4" />
               </div>
               <div>
@@ -135,7 +135,7 @@ export default function ProfileSettingsPage() {
                 value={staffName}
                 onChange={(e) => setStaffName(e.target.value)}
                 placeholder="e.g. Vedant Patel"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#C85A32] focus:outline-none"
               />
             </div>
 
@@ -150,7 +150,7 @@ export default function ProfileSettingsPage() {
                 value={staffPhone}
                 onChange={(e) => setStaffPhone(e.target.value)}
                 placeholder="9198XXXXXXXX"
-                className="tabular-nums w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                className="tabular-nums w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#C85A32] focus:outline-none"
               />
               <p className="mt-1 text-[11px] text-slate-400">
                 Messages sent from this WhatsApp number automatically appear in your Inbox.
@@ -183,7 +183,7 @@ export default function ProfileSettingsPage() {
                 value={businessName}
                 onChange={(e) => setBusinessName(e.target.value)}
                 placeholder="e.g. Plyworld Trading"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#C85A32] focus:outline-none"
               />
             </div>
 
@@ -197,7 +197,7 @@ export default function ProfileSettingsPage() {
                 value={shopPhone}
                 onChange={(e) => setShopPhone(e.target.value)}
                 placeholder="e.g. 98220 XXXXX"
-                className="tabular-nums w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                className="tabular-nums w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#C85A32] focus:outline-none"
               />
             </div>
           </div>
@@ -208,7 +208,7 @@ export default function ProfileSettingsPage() {
               value={shopAddress}
               onChange={(e) => setShopAddress(e.target.value)}
               placeholder="e.g. Main Market Road, Your City"
-              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#C85A32] focus:outline-none"
             />
           </div>
 
@@ -219,7 +219,7 @@ export default function ProfileSettingsPage() {
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 placeholder="Your City"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#C85A32] focus:outline-none"
               />
             </div>
 
@@ -229,7 +229,7 @@ export default function ProfileSettingsPage() {
                 value={stateName}
                 onChange={(e) => setStateName(e.target.value)}
                 placeholder="Maharashtra"
-                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#C85A32] focus:outline-none"
               />
             </div>
 
@@ -281,7 +281,7 @@ export default function ProfileSettingsPage() {
               value={bankDetails}
               onChange={(e) => setBankDetails(e.target.value)}
               placeholder="e.g. HDFC Bank • A/C 502000... • IFSC HDFC0000123 • UPI: shop@hdfcbank"
-              className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-900 focus:border-[#C85A32] focus:outline-none"
             />
           </div>
         </section>
@@ -289,7 +289,7 @@ export default function ProfileSettingsPage() {
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
           <Link
             href="/settings"
-            className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-indigo-600"
+            className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500 transition hover:text-[#C85A32]"
           >
             <FileText className="h-3.5 w-3.5" />
             Customize A5 DC Logo, Stamp &amp; Pricing Mode
@@ -299,7 +299,7 @@ export default function ProfileSettingsPage() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C85A32] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#B24D28] disabled:opacity-50"
           >
             <Save className="h-4 w-4" />
             {saving ? 'Saving...' : 'Save Profile & Business'}

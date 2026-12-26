@@ -414,6 +414,71 @@ settingsRouter.get('/staff', requireStaffAuth, async (req: AuthedRequest, res: R
   res.json({ ok: true, staff: data || [] });
 });
 
+// POST /settings/staff — Owner adds a new staff member or CA Read-Only user
+settingsRouter.post('/staff', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  if (req.staff!.role !== 'owner') {
+    res.status(403).json({ error: 'Only Owner can add staff members' });
+    return;
+  }
+  const name = String(req.body?.name || '').trim();
+  const rawPhone = String(req.body?.phone_number || '').replace(/\D/g, '').slice(-10);
+  const role = String(req.body?.role || 'counter');
+  const pin = String(req.body?.pin || '1234').trim();
+
+  if (!name || rawPhone.length < 10) {
+    res.status(400).json({ error: 'Name and valid 10-digit mobile number are required' });
+    return;
+  }
+  if (!['owner', 'counter', 'godown', 'salesman', 'ca_readonly'].includes(role)) {
+    res.status(400).json({ error: 'Invalid role' });
+    return;
+  }
+  if (pin.length < 4) {
+    res.status(400).json({ error: 'Temporary password/PIN must be at least 4 characters' });
+    return;
+  }
+
+  const supabase = getSupabaseAdmin()!;
+  const crypto = await import('crypto');
+  const normalized = `91${rawPhone}`;
+  const salt = process.env.SUPABASE_SERVICE_ROLE_KEY || 'tradeflow-nagpur-salt';
+  const derivedPassword = crypto.createHash('sha256').update(`${normalized}:${pin}:${salt}`).digest('hex').slice(0, 24);
+  const syntheticEmail = `${normalized}@tradeflow.nagpur.local`;
+
+  const { data: createdAuth, error: authErr } = await supabase.auth.admin.createUser({
+    email: syntheticEmail,
+    password: derivedPassword,
+    email_confirm: true,
+    user_metadata: { name, phone: rawPhone, role },
+  });
+
+  if (authErr || !createdAuth?.user) {
+    res.status(409).json({
+      error: authErr?.message || 'A user with this mobile number already exists.',
+    });
+    return;
+  }
+
+  const { data: staffRow, error: insErr } = await supabase
+    .from('staff_users')
+    .insert({
+      client_id: req.staff!.clientId,
+      auth_user_id: createdAuth.user.id,
+      name,
+      phone_number: normalized,
+      role,
+      is_active: true,
+    })
+    .select('id, name, phone_number, role, is_active, created_at')
+    .single();
+
+  if (insErr) {
+    res.status(409).json({ error: insErr.message });
+    return;
+  }
+  res.status(201).json({ ok: true, staff: staffRow });
+});
+
 // PATCH /settings/staff/:id — Owner updates a staff member's role or active flag
 settingsRouter.patch('/staff/:id', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
   if (req.staff!.role !== 'owner') {

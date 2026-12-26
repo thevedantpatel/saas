@@ -29,7 +29,7 @@ type DateRange = 'all' | 'today' | 'week';
 type TypeFilter = 'all' | 'challan' | 'invoice' | 'return' | 'quotes' | 'sales_orders';
 
 export default function OrderHistoryPage() {
-  const { staff, pricingEnabled } = useStaff();
+  const { staff, client, pricingEnabled } = useStaff();
   const { showToast } = useToast();
 
   const cachedDocs = readFastCache<HistoryDoc[]>(`history:${staff.client_id}`);
@@ -222,40 +222,17 @@ export default function OrderHistoryPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search party, DC / bill number, or item..."
-            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#C85A32] focus:outline-none"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href="/returns"
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+            href="/settings"
+            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#E7E4DC] bg-white px-3.5 text-xs font-semibold text-[#111827] transition hover:bg-[#FAF9F6]"
           >
-            <RotateCcw className="h-3.5 w-3.5 text-slate-500" />
-            Returns
-          </Link>
-          <button
-            type="button"
-            onClick={() => handleExportTally('csv')}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-slate-500" />
-            Tally CSV
-          </button>
-          <button
-            type="button"
-            onClick={() => handleExportTally('xml')}
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
-          >
-            <Download className="h-3.5 w-3.5 text-indigo-600" />
-            Tally XML
-          </button>
-          <Link
-            href="/new-order"
-            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white transition hover:bg-indigo-700"
-          >
-            <Plus className="h-4 w-4" />
-            New Order
+            <Download className="h-3.5 w-3.5 text-[#C85A32]" />
+            CA Exports (Tally / GSTR-1)
           </Link>
         </div>
       </div>
@@ -276,7 +253,7 @@ export default function OrderHistoryPage() {
               onClick={() => setDateRange(d.id)}
               className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                 dateRange === d.id
-                  ? 'bg-slate-900 text-white'
+                  ? 'bg-[#111827] text-white'
                   : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50'
               }`}
             >
@@ -289,7 +266,7 @@ export default function OrderHistoryPage() {
           {(
             [
               { id: 'all', label: 'All Types' },
-              { id: 'challan', label: 'Challans (A5)' },
+              { id: 'challan', label: 'Challans (2-Copy A4)' },
               ...(pricingEnabled ? [{ id: 'invoice' as const, label: 'GST Bills' }] : []),
               { id: 'return', label: 'Returns' },
               { id: 'quotes', label: 'Quotations' },
@@ -302,7 +279,7 @@ export default function OrderHistoryPage() {
               onClick={() => setTypeFilter(t.id)}
               className={`shrink-0 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                 typeFilter === t.id
-                  ? 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-200'
+                  ? 'bg-[#FBF1EC] text-[#C85A32] ring-1 ring-inset ring-[#F2D5C8]'
                   : 'bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50'
               }`}
             >
@@ -397,7 +374,7 @@ export default function OrderHistoryPage() {
                   ? 'GST Bill'
                   : doc.doc_type === 'return'
                     ? 'Return'
-                    : 'DC (A5)';
+                    : 'DC (2-Copy A4)';
 
               return (
                 <div
@@ -432,7 +409,7 @@ export default function OrderHistoryPage() {
                           doc.doc_type === 'return'
                             ? 'bg-rose-50 text-rose-700'
                             : doc.doc_type === 'invoice'
-                              ? 'bg-indigo-50 text-indigo-700'
+                              ? 'bg-[#FBF1EC] text-[#C85A32]'
                               : 'bg-slate-100 text-slate-600'
                         }`}
                       >
@@ -445,19 +422,19 @@ export default function OrderHistoryPage() {
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center justify-between gap-3 sm:justify-end">
+                  <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 sm:justify-end">
                     {pricingEnabled && Number(doc.total_amount || 0) > 0 && (
                       <span className="tabular-nums text-sm font-semibold text-slate-900">
                         {formatINR(doc.total_amount)}
                       </span>
                     )}
 
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <button
                         type="button"
                         disabled={isBusy}
                         onClick={() => handlePrint(doc)}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-indigo-300 hover:text-indigo-600 disabled:opacity-40"
+                        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-[#C85A32] hover:text-[#C85A32] disabled:opacity-40"
                         title="Print PDF"
                       >
                         <Printer className="h-3.5 w-3.5" />
@@ -475,7 +452,7 @@ export default function OrderHistoryPage() {
                         <Download className="h-3.5 w-3.5" />
                       </button>
 
-                      {doc.doc_type !== 'return' && (
+                      {doc.doc_type !== 'return' && Number(doc.total_amount || 0) >= 50000 && (
                         <button
                           type="button"
                           onClick={async () => {
@@ -490,30 +467,30 @@ export default function OrderHistoryPage() {
                             }
                           }}
                           className="inline-flex h-8 items-center rounded-lg border border-[#E7E4DC] bg-[#FAF9F6] px-2 text-[11px] font-semibold text-[#111827] hover:bg-slate-100"
-                          title="Download Govt E-Way Bill JSON v1.03"
+                          title="Download Govt E-Way Bill JSON v1.03 (≥ ₹50,000)"
                         >
                           E-Way
                         </button>
                       )}
 
-                      {doc.doc_type === 'invoice' && (
+                      {doc.doc_type === 'invoice' && client.einvoice_required && (
                         <button
                           type="button"
                           onClick={async () => {
                             try {
-                              const res = await apiFetch<{ ok: boolean; ack_no: string; mode: string }>(
-                                `/ops/gst/einvoice/${doc.id}`,
-                                { method: 'POST' }
+                              await apiDownloadFile(
+                                `/ops/exports/einvoice-json/${doc.id}`,
+                                `einvoice-${(doc.doc_number || 'doc').replace(/[^a-z0-9]/gi, '-')}.json`
                               );
-                              showToast(`IRN generated (Ack: ${res.ack_no}, ${res.mode})`, 'success');
+                              showToast('Official NIC E-Invoice JSON downloaded — upload free on einvoice1.gst.gov.in', 'success');
                             } catch (err) {
-                              showToast(err instanceof Error ? err.message : 'IRN failed', 'warning');
+                              showToast(err instanceof Error ? err.message : 'E-Invoice JSON failed', 'warning');
                             }
                           }}
                           className="inline-flex h-8 items-center rounded-lg border border-[#F0D2C5] bg-[#FBF1EC] px-2 text-[11px] font-semibold text-[#C85A32]"
-                          title="Generate E-Invoice IRN"
+                          title="Download Free NIC E-Invoice v1.1 JSON (Upload on einvoice1.gst.gov.in)"
                         >
-                          IRN
+                          E-Inv JSON
                         </button>
                       )}
 
@@ -526,6 +503,26 @@ export default function OrderHistoryPage() {
                           aria-label="Record Return"
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+
+                      {staff.role === 'owner' && doc.doc_type !== 'return' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm(`Cancel ${doc.doc_number || 'this bill'}? Stock will be restored to inventory.`)) return;
+                            try {
+                              await apiFetch(`/orders/${doc.id}/cancel`, { method: 'POST' });
+                              showToast(`Cancelled ${doc.doc_number || 'bill'} & restored stock`, 'success');
+                              void loadHistory();
+                            } catch (err) {
+                              showToast(err instanceof Error ? err.message : 'Cancel failed', 'error');
+                            }
+                          }}
+                          className="inline-flex h-8 items-center rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
+                          title="Cancel & Restore Stock"
+                        >
+                          Cancel
                         </button>
                       )}
                     </div>

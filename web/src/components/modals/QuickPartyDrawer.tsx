@@ -147,7 +147,7 @@ export function QuickPartyDrawer({ open, onClose, onCreated }: QuickPartyDrawerP
                     onClick={() => setRoleChip(chip)}
                     className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
                       roleChip === chip
-                        ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm'
+                        ? 'border-[#C85A32] bg-[#C85A32] text-white shadow-sm'
                         : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                     }`}
                   >
@@ -164,13 +164,13 @@ export function QuickPartyDrawer({ open, onClose, onCreated }: QuickPartyDrawerP
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Party / Architect name"
-              className="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
+              className="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm focus:border-[#C85A32] focus:bg-white focus:outline-none"
             />
             <input
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="Phone (10 digits)"
-              className="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
+              className="rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm focus:border-[#C85A32] focus:bg-white focus:outline-none"
             />
           </div>
 
@@ -178,7 +178,7 @@ export function QuickPartyDrawer({ open, onClose, onCreated }: QuickPartyDrawerP
             value={gstin}
             onChange={(e) => setGstin(e.target.value.toUpperCase())}
             placeholder="GSTIN (optional)"
-            className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-sm focus:border-[#C85A32] focus:bg-white focus:outline-none"
           />
 
           {/* 3-Way Commercial Toggle */}
@@ -256,7 +256,7 @@ export function QuickPartyDrawer({ open, onClose, onCreated }: QuickPartyDrawerP
           <button
             type="submit"
             disabled={saving}
-            className="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-600/25 transition hover:from-indigo-700 hover:to-blue-700 disabled:opacity-50"
+            className="w-full rounded-xl bg-[#C85A32] py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C85A32]/20 transition hover:bg-[#B24D28] disabled:opacity-50"
           >
             {saving ? 'Saving Party...' : 'Save & Select Party'}
           </button>

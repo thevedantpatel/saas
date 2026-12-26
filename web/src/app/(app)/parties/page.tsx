@@ -31,7 +31,7 @@ type RoleFilter = 'all' | PartyRole;
 
 const ROLE_META: Record<PartyRole, { label: string; badge: string }> = {
   walk_in: { label: 'Customer / Walk-In', badge: 'bg-slate-100 text-slate-700' },
-  dealer: { label: 'Dealer', badge: 'bg-indigo-50 text-indigo-700' },
+  dealer: { label: 'Dealer', badge: 'bg-[#FBF1EC] text-[#C85A32]' },
   architect: { label: 'Architect / Interior', badge: 'bg-violet-50 text-violet-700' },
   carpenter: { label: 'Carpenter', badge: 'bg-amber-50 text-amber-800' },
   contractor: { label: 'Contractor', badge: 'bg-emerald-50 text-emerald-700' },
@@ -369,7 +369,7 @@ export default function PartiesPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search customer, architect, carpenter, phone, or GSTIN..."
-            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#C85A32] focus:outline-none"
           />
         </div>
 
@@ -434,7 +434,7 @@ export default function PartiesPage() {
           <button
             type="button"
             onClick={openAddModal}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-4 text-xs font-semibold text-white transition hover:bg-indigo-700"
+            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#C85A32] px-4 text-xs font-semibold text-white transition hover:bg-[#B24D28]"
           >
             <Plus className="h-4 w-4" />
             Add Party / Contact
@@ -505,7 +505,7 @@ export default function PartiesPage() {
               <button
                 type="button"
                 onClick={openAddModal}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#C85A32] px-4 py-2 text-xs font-semibold text-white hover:bg-[#B24D28]"
               >
                 <Plus className="h-4 w-4" /> Add First Contact
               </button>
@@ -564,7 +564,7 @@ export default function PartiesPage() {
                           <a
                             href={`tel:${p.phone}`}
                             onClick={(e) => e.stopPropagation()}
-                            className="tabular-nums inline-flex items-center gap-1 hover:text-indigo-600"
+                            className="tabular-nums inline-flex items-center gap-1 hover:text-[#C85A32]"
                           >
                             <Phone className="h-3 w-3 text-slate-400" />
                             {p.phone}
@@ -592,7 +592,7 @@ export default function PartiesPage() {
                     <button
                       type="button"
                       onClick={() => setRatesParty(p)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/60 px-3 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#F2D5C8] bg-[#FBF1EC] px-3 text-xs font-semibold text-[#C85A32] transition hover:bg-[#F6DFD5]"
                     >
                       <Percent className="h-3.5 w-3.5" />
                       Rates
@@ -600,7 +600,7 @@ export default function PartiesPage() {
                     <button
                       type="button"
                       onClick={() => openPartyHistory(p)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 transition hover:border-[#E6B8A2] hover:bg-[#FBF1EC] hover:text-[#C85A32]"
                     >
                       <FileText className="h-3.5 w-3.5" />
                       Orders
@@ -608,7 +608,7 @@ export default function PartiesPage() {
                     <button
                       type="button"
                       onClick={() => openEditModal(p)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:border-[#E6B8A2] hover:bg-[#FBF1EC] hover:text-[#C85A32]"
                     >
                       <Pencil className="h-3.5 w-3.5" />
                       Edit
@@ -665,7 +665,7 @@ export default function PartiesPage() {
                 <select
                   value={partyType}
                   onChange={(e) => setPartyType(e.target.value as PartyRole)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-[#C85A32] focus:outline-none"
                 >
                   {ROLE_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -684,7 +684,7 @@ export default function PartiesPage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Sharma Interiors, Ramesh Carpenter"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-[#C85A32] focus:outline-none"
                 />
               </div>
 
@@ -699,7 +699,7 @@ export default function PartiesPage() {
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     placeholder="98XXXXXXXX"
-                    className="tabular-nums w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    className="tabular-nums w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-[#C85A32] focus:outline-none"
                   />
                 </div>
                 {pricingEnabled && (
@@ -714,7 +714,7 @@ export default function PartiesPage() {
                       step="any"
                       value={discountPct}
                       onChange={(e) => setDiscountPct(e.target.value)}
-                      className="tabular-nums w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                      className="tabular-nums w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-[#C85A32] focus:outline-none"
                     />
                   </div>
                 )}
@@ -766,7 +766,7 @@ export default function PartiesPage() {
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     placeholder="Your City"
-                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-[#C85A32] focus:outline-none"
                   />
                 </div>
               </div>
@@ -779,7 +779,7 @@ export default function PartiesPage() {
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   placeholder="e.g. Main Market Road, Your City"
-                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-[#C85A32] focus:outline-none"
                 />
               </div>
 
@@ -802,7 +802,7 @@ export default function PartiesPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex-1 rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-50"
+                  className="flex-1 rounded-xl bg-[#C85A32] py-2.5 text-sm font-semibold text-white transition hover:bg-[#B24D28] disabled:opacity-50"
                 >
                   {saving ? 'Saving...' : editingParty ? 'Save Changes' : 'Add Contact'}
                 </button>
@@ -915,7 +915,7 @@ export default function PartiesPage() {
                         : 'DC';
                   const typeStyle =
                     doc.doc_type === 'invoice'
-                      ? 'bg-indigo-50 text-indigo-700'
+                      ? 'bg-[#FBF1EC] text-[#C85A32]'
                       : doc.doc_type === 'return'
                         ? 'bg-amber-50 text-amber-800'
                         : 'bg-slate-100 text-slate-700';
@@ -948,7 +948,7 @@ export default function PartiesPage() {
                           type="button"
                           disabled={openingPdfId === doc.id}
                           onClick={() => handleOpenPdf(doc.id)}
-                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 disabled:opacity-50"
+                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700 transition hover:border-[#E6B8A2] hover:bg-[#FBF1EC] hover:text-[#C85A32] disabled:opacity-50"
                         >
                           <ExternalLink className="h-3 w-3" />
                           {openingPdfId === doc.id ? '...' : 'PDF'}

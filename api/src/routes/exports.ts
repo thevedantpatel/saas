@@ -308,3 +308,43 @@ exportsRouter.get('/gstr1', requireStaffAuth, async (req: AuthedRequest, res: Re
   res.end();
 });
 
+// GET /exports/full-backup — Complete Shop Backup Excel workbook (Items, Parties, Documents, Vouchers)
+exportsRouter.get('/full-backup', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  if (req.staff!.role !== 'owner') {
+    res.status(403).json({ error: 'Only Owner can download the full shop backup' });
+    return;
+  }
+  const supabase = getSupabaseAdmin()!;
+  const { clientId } = req.staff!;
+
+  const [itemsRes, partiesRes, docsRes, vchRes] = await Promise.all([
+    supabase.from('client_items').select('item_name, brand, category, base_uom, hsn_code, gst_rate, mrp, min_selling_price').eq('client_id', clientId).eq('is_active', true),
+    supabase.from('parties').select('name, party_type, phone, gstin, city, state, default_discount_pct, opening_balance, credit_limit, credit_days').eq('client_id', clientId).eq('is_active', true),
+    supabase.from('documents').select('doc_number, doc_type, book_type, status, total_amount, paid_amount, payment_status, created_at').eq('client_id', clientId).order('created_at', { ascending: false }).limit(2000),
+    supabase.from('vouchers').select('voucher_number, voucher_type, book_type, payment_mode, amount, voucher_date, approval_status, narration').eq('client_id', clientId).order('voucher_date', { ascending: false }).limit(2000),
+  ]);
+
+  const wb = new ExcelJS.Workbook();
+  const addSheet = (name: string, rows: Array<Record<string, unknown>>) => {
+    const ws = wb.addWorksheet(name);
+    if (rows.length === 0) {
+      ws.addRow(['No records yet']);
+      return;
+    }
+    const headers = Object.keys(rows[0]);
+    ws.addRow(headers);
+    ws.getRow(1).font = { bold: true };
+    for (const r of rows) ws.addRow(headers.map((h) => r[h] ?? ''));
+  };
+
+  addSheet('Items', (itemsRes.data || []) as Array<Record<string, unknown>>);
+  addSheet('Parties', (partiesRes.data || []) as Array<Record<string, unknown>>);
+  addSheet('Documents', (docsRes.data || []) as Array<Record<string, unknown>>);
+  addSheet('Vouchers', (vchRes.data || []) as Array<Record<string, unknown>>);
+
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', 'attachment; filename="counterslate-full-backup.xlsx"');
+  await wb.xlsx.write(res);
+  res.end();
+});
+

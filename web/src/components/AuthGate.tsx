@@ -473,7 +473,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                   className="flex min-h-[48px] items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-sm font-semibold text-slate-900"
                 >
                   <span className="flex items-center gap-3">
-                    <Plus className="h-4 w-4 shrink-0 text-indigo-600" />
+                    <Plus className="h-4 w-4 shrink-0 text-[#C85A32]" />
                     Parties &amp; Contacts
                   </span>
                   <span className="shrink-0 whitespace-nowrap text-xs text-slate-400">
@@ -499,7 +499,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                   className="flex min-h-[48px] items-center justify-between rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-sm font-semibold text-slate-900"
                 >
                   <span className="flex items-center gap-3">
-                    <FileSpreadsheet className="h-4 w-4 text-indigo-600" />
+                    <FileSpreadsheet className="h-4 w-4 text-[#C85A32]" />
                     Settings &amp; Templates
                   </span>
                   <span className="text-xs text-slate-400">Logo, Pricing &amp; Series →</span>
@@ -525,7 +525,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                     <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                       <IndianRupee
                         className={`h-4 w-4 shrink-0 ${
-                          pricingEnabled ? 'text-indigo-600' : 'text-slate-400'
+                          pricingEnabled ? 'text-[#C85A32]' : 'text-slate-400'
                         }`}
                       />
                       Inventory Pricing
@@ -542,7 +542,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
                     aria-checked={pricingEnabled}
                     onClick={togglePricingEnabled}
                     className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-                      pricingEnabled ? 'bg-indigo-600' : 'bg-slate-300'
+                      pricingEnabled ? 'bg-[#C85A32]' : 'bg-slate-300'
                     }`}
                   >
                     <span

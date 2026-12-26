@@ -276,14 +276,14 @@ export function ReturnItemsModal({
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder='Type reason (e.g. "Damaged in tempo")'
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2.5 text-sm focus:border-[#C85A32] focus:bg-white focus:outline-none"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting || !selectedDoc || !note.trim()}
-            className="w-full rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 py-2.5 text-sm font-semibold text-white shadow-md shadow-indigo-600/25 disabled:opacity-40"
+            className="w-full rounded-xl bg-[#C85A32] py-2.5 text-sm font-semibold text-white shadow-md shadow-[#C85A32]/20 disabled:opacity-40"
           >
             {submitting ? 'Processing Return...' : 'Confirm Return'}
           </button>

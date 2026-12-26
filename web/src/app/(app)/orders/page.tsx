@@ -245,10 +245,19 @@ export default function OrdersPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs">
-          <span className="inline-flex items-center gap-1.5 font-medium text-[#5C6470]">
+          <button
+            type="button"
+            onClick={() => {
+              const waNum = process.env.NEXT_PUBLIC_WA_BOT_NUMBER || '+1 (555) 644-9736';
+              navigator.clipboard?.writeText(waNum.replace(/\s/g, ''));
+              showToast(`Copied WhatsApp Bot number: ${waNum}`, 'success');
+            }}
+            className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-medium text-emerald-800 transition hover:bg-emerald-100"
+            title="Click to copy WhatsApp Bot number"
+          >
             <span className="h-2 w-2 rounded-full bg-emerald-600" />
-            WhatsApp Bot Live
-          </span>
+            WA Bot: {process.env.NEXT_PUBLIC_WA_BOT_NUMBER || '+1 (555) 644-9736'}
+          </button>
           {pricingEnabled && missingMrpCount > 0 && (
             <Link
               href="/stock?filter=missing_mrp"
@@ -355,7 +364,7 @@ export default function OrdersPage() {
                       type="button"
                       disabled={approvingDocId === doc.id}
                       onClick={() => handleApproveSavedDraft(doc)}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#C85A32] px-4 py-2 text-xs font-semibold text-white shadow-sm disabled:opacity-50"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       {approvingDocId === doc.id ? 'Approving...' : 'Approve & Deduct'}

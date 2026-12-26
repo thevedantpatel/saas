@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { ClientRecord, StaffProfile } from '@/lib/types';
 import { CounterSlateLogo } from '@/components/ui/CounterSlateLogo';
+import { useI18n } from '@/lib/i18n';
 
 interface MidnightSidebarProps {
   client: ClientRecord;
@@ -39,19 +40,20 @@ export function MidnightSidebar({
   onSignOut,
 }: MidnightSidebarProps) {
   const pathname = usePathname();
+  const { t } = useI18n();
 
   const isGodown = staff.role === 'godown';
   const navItems = isGodown
     ? [
         {
           href: '/orders',
-          label: 'To Dispatch',
+          label: t('to_dispatch', 'To Dispatch'),
           icon: MessageSquare,
           badge: null,
         },
         {
           href: '/stock',
-          label: 'Stock & Breakage',
+          label: t('stock_breakage', 'Stock & Breakage'),
           icon: Boxes,
           badge: null,
         },
@@ -59,7 +61,7 @@ export function MidnightSidebar({
     : [
     {
       href: '/orders',
-      label: 'WhatsApp Inbox',
+      label: t('inbox', 'WhatsApp Inbox'),
       icon: MessageSquare,
       badge:
         pendingDraftCount > 0 ? (
@@ -70,31 +72,31 @@ export function MidnightSidebar({
     },
     {
       href: '/new-order',
-      label: 'New Order',
+      label: t('new_order', 'New Order'),
       icon: PlusCircle,
       badge: null,
     },
     {
       href: '/money',
-      label: 'Money & Galla',
+      label: t('money', 'Money & Galla'),
       icon: Wallet,
       badge: null,
     },
     {
       href: '/history',
-      label: 'Order History',
+      label: t('history', 'Order History'),
       icon: History,
       badge: null,
     },
     {
       href: '/parties',
-      label: 'Parties & Contacts',
+      label: t('parties', 'Parties'),
       icon: Users,
       badge: null,
     },
     {
       href: '/stock',
-      label: 'Stock',
+      label: t('stock', 'Stock'),
       icon: Boxes,
       badge:
         missingMrpCount > 0 ? (
@@ -105,13 +107,13 @@ export function MidnightSidebar({
     },
     {
       href: '/returns',
-      label: 'Returns',
+      label: t('returns', 'Returns'),
       icon: RotateCcw,
       badge: null,
     },
     {
       href: '/settings',
-      label: 'Settings',
+      label: t('settings', 'Settings'),
       icon: Settings,
       badge: null,
     },

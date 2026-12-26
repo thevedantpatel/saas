@@ -84,6 +84,7 @@ export default function SettingsTemplatePage() {
   const [previewType, setPreviewType] = useState<'challan' | 'invoice'>('challan');
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<'logo' | 'signature' | null>(null);
+  const [settingsTab, setSettingsTab] = useState<'design' | 'staff' | 'ca' | 'backup'>('design');
 
   const fy = useMemo(() => getCurrentFyLabel(), []);
 
@@ -190,11 +191,35 @@ export default function SettingsTemplatePage() {
 
   return (
     <div className="space-y-6">
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-[#E7E4DC] bg-white p-1.5">
+        {(
+          [
+            ['design', 'Bill & DC Look'],
+            ['staff', 'Shop & Staff'],
+            ['ca', 'CA & GST'],
+            ['backup', 'Language & Backup'],
+          ] as const
+        ).map(([k, label]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setSettingsTab(k)}
+            className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+              settingsTab === k
+                ? 'bg-[#111827] text-white'
+                : 'text-[#5C6470] hover:bg-[#FAF9F6] hover:text-[#111827]'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div className={settingsTab === 'design' ? 'grid grid-cols-1 gap-6 lg:grid-cols-12' : 'hidden'}>
       {/* Left: Template & Series Editor */}
       <form onSubmit={handleSave} className="space-y-4 lg:col-span-7">
         {/* Pricing & Challan Mode */}
-        <section className="space-y-3 rounded-3xl border border-indigo-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+        <section className="space-y-3 rounded-3xl border border-[#F2D5C8] bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
           <div>
             <h2 className="text-sm font-bold text-slate-900">
               Inventory Pricing &amp; Challan Mode
@@ -205,7 +230,7 @@ export default function SettingsTemplatePage() {
             </p>
           </div>
 
-          <div className="flex items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition hover:border-indigo-300">
+          <div className="flex items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition hover:border-[#E6B8A2]">
             <div>
               <p className="text-xs font-bold text-slate-900">
                 Enable Inventory Pricing &amp; GST Billing
@@ -227,7 +252,7 @@ export default function SettingsTemplatePage() {
                 await togglePricingEnabled();
               }}
               className={`relative mt-0.5 inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition ${
-                settings.pricing_enabled ? 'bg-indigo-600' : 'bg-slate-300'
+                settings.pricing_enabled ? 'bg-[#C85A32]' : 'bg-slate-300'
               }`}
             >
               <span
@@ -238,7 +263,7 @@ export default function SettingsTemplatePage() {
             </button>
           </div>
 
-          <div className="flex items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition hover:border-indigo-300">
+          <div className="flex items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition hover:border-[#E6B8A2]">
             <div>
               <p className="text-xs font-bold text-slate-900">
                 Turnover &gt; ₹5 Crore (B2B e-Invoice Guard)
@@ -267,7 +292,7 @@ export default function SettingsTemplatePage() {
           </div>
 
           {settings.pricing_enabled && (
-            <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition hover:border-indigo-300">
+            <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition hover:border-[#E6B8A2]">
               <div>
                 <p className="text-xs font-bold text-slate-900">
                   Show Rates &amp; Totals on A5 Delivery Challan PDF
@@ -283,12 +308,12 @@ export default function SettingsTemplatePage() {
                 onChange={(e) =>
                   setSettings({ ...settings, show_prices_on_dc: e.target.checked })
                 }
-                className="mt-0.5 h-4 w-4 shrink-0 rounded accent-indigo-600"
+                className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#C85A32]"
               />
             </label>
           )}
 
-          <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition hover:border-indigo-300">
+          <label className="flex cursor-pointer items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition hover:border-[#E6B8A2]">
             <div>
               <p className="text-xs font-bold text-slate-900">
                 Auto-Print DC / GST Bill Immediately on Order Approval
@@ -304,7 +329,7 @@ export default function SettingsTemplatePage() {
               onChange={(e) =>
                 setSettings({ ...settings, auto_print_on_approve: e.target.checked })
               }
-              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-indigo-600"
+              className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#C85A32]"
             />
           </label>
         </section>
@@ -314,7 +339,7 @@ export default function SettingsTemplatePage() {
           <div className="flex items-start justify-between gap-2">
             <div>
               <h2 className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
-                <Hash className="h-4 w-4 text-indigo-600" />
+                <Hash className="h-4 w-4 text-[#C85A32]" />
                 1. Document Series &amp; Tally Continuity
               </h2>
               <p className="mt-0.5 text-xs text-slate-500">
@@ -357,15 +382,15 @@ export default function SettingsTemplatePage() {
                   />
                 </div>
               </div>
-              <p className="tabular-nums mt-2 text-[11px] font-semibold text-indigo-700">
+              <p className="tabular-nums mt-2 text-[11px] font-semibold text-[#C85A32]">
                 Next: {previewDcNumber}
               </p>
             </div>
 
             {/* GST Invoice Series */}
             {settings.pricing_enabled && (
-              <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/40 p-3">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-indigo-700">
+              <div className="rounded-2xl border border-[#F2D5C8] bg-[#FBF1EC] p-3">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-[#C85A32]">
                   GST Bill / Invoice
                 </p>
                 <div className="mt-2 grid grid-cols-2 gap-1.5">
@@ -377,7 +402,7 @@ export default function SettingsTemplatePage() {
                       onChange={(e) =>
                         setSettings({ ...settings, inv_prefix: e.target.value.toUpperCase() })
                       }
-                      className="mt-0.5 w-full rounded-lg border border-indigo-200 bg-white px-2 py-1.5 text-xs font-bold uppercase"
+                      className="mt-0.5 w-full rounded-lg border border-[#F2D5C8] bg-white px-2 py-1.5 text-xs font-bold uppercase"
                     />
                   </div>
                   <div>
@@ -387,11 +412,11 @@ export default function SettingsTemplatePage() {
                       min={1}
                       value={nextInvNumber}
                       onChange={(e) => setNextInvNumber(Math.max(1, Number(e.target.value) || 1))}
-                      className="tabular-nums mt-0.5 w-full rounded-lg border border-indigo-200 bg-white px-2 py-1.5 text-xs font-bold"
+                      className="tabular-nums mt-0.5 w-full rounded-lg border border-[#F2D5C8] bg-white px-2 py-1.5 text-xs font-bold"
                     />
                   </div>
                 </div>
-                <p className="tabular-nums mt-2 text-[11px] font-semibold text-indigo-700">
+                <p className="tabular-nums mt-2 text-[11px] font-semibold text-[#C85A32]">
                   Next: {previewInvNumber}{' '}
                   <span className="text-[10px] text-slate-400">({previewInvNumber.length}/16)</span>
                 </p>
@@ -426,7 +451,7 @@ export default function SettingsTemplatePage() {
                   />
                 </div>
               </div>
-              <p className="tabular-nums mt-2 text-[11px] font-semibold text-indigo-700">
+              <p className="tabular-nums mt-2 text-[11px] font-semibold text-[#C85A32]">
                 Next: {previewRetNumber}
               </p>
             </div>
@@ -441,7 +466,7 @@ export default function SettingsTemplatePage() {
           </p>
 
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4 text-center transition hover:border-indigo-400 hover:bg-indigo-50/40">
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4 text-center transition hover:border-[#C85A32] hover:bg-[#FBF1EC]">
               {logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={logoUrl} alt="Logo" className="mb-2 h-12 object-contain" />
@@ -460,7 +485,7 @@ export default function SettingsTemplatePage() {
               />
             </label>
 
-            <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4 text-center transition hover:border-indigo-400 hover:bg-indigo-50/40">
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 p-4 text-center transition hover:border-[#C85A32] hover:bg-[#FBF1EC]">
               {signatureUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={signatureUrl} alt="Signature" className="mb-2 h-12 object-contain" />
@@ -665,7 +690,7 @@ export default function SettingsTemplatePage() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-600 to-blue-600 py-3 text-sm font-bold text-white shadow-md shadow-indigo-600/25 disabled:opacity-50"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-[#C85A32] py-3 text-sm font-bold text-white shadow-md shadow-[#C85A32]/20 disabled:opacity-50"
           >
             <Save className="h-4 w-4" />
             {saving ? 'Saving Template & Series...' : 'Save Bill & DC Template'}
@@ -677,7 +702,7 @@ export default function SettingsTemplatePage() {
       <div className="space-y-3 lg:col-span-5">
         <div className="flex items-center justify-between">
           <span className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700">
-            <FileCheck2 className="h-4 w-4 text-indigo-600" /> Live Branded PDF Preview
+            <FileCheck2 className="h-4 w-4 text-[#C85A32]" /> Live Branded PDF Preview
           </span>
           <div className="inline-flex shrink-0 rounded-full border border-slate-200 bg-white p-0.5 text-[11px] font-semibold">
             <button
@@ -1049,11 +1074,45 @@ export default function SettingsTemplatePage() {
       </div>
       </div>
 
-      <div className="space-y-6">
-        <TallyExportV2Card />
-        <StaffAndLangCard />
-        <Gstr2bCard />
-      </div>
+      {settingsTab === 'staff' && (
+        <div className="space-y-4">
+          <StaffAndLangCard />
+        </div>
+      )}
+
+      {settingsTab === 'ca' && (
+        <div className="space-y-4">
+          <TallyExportV2Card />
+          <Gstr2bCard />
+        </div>
+      )}
+
+      {settingsTab === 'backup' && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-[#E7E4DC] bg-white p-5 space-y-3">
+            <h3 className="text-sm font-bold text-[#111827]">Full Shop Excel Backup</h3>
+            <p className="text-xs text-slate-500">
+              Download all your Items, Parties, Approved Documents, and Cash/Bank Vouchers into one Excel workbook anytime.
+            </p>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const { apiDownloadFile } = await import('@/lib/api');
+                  await apiDownloadFile('/exports/full-backup', `counterslate-backup-${new Date().toISOString().slice(0, 10)}.xlsx`);
+                  showToast('Full shop Excel backup downloaded!', 'success');
+                } catch (err) {
+                  showToast(err instanceof Error ? err.message : 'Backup failed', 'error');
+                }
+              }}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#111827] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#C85A32]"
+            >
+              Download Full Shop Backup (Excel)
+            </button>
+          </div>
+          <StaffAndLangCard />
+        </div>
+      )}
     </div>
   );
 }

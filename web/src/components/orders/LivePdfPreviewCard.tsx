@@ -45,13 +45,13 @@ export function LivePdfPreviewCard({
 
   return (
     <div className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-[0_4px_20px_rgba(15,23,42,0.06)]">
-      {/* Top 6px indigo-blue-emerald gradient accent bar */}
-      <div className="h-1.5 w-full bg-gradient-to-r from-indigo-600 via-blue-500 to-emerald-500" />
+      {/* Top accent bar */}
+      <div className="h-1.5 w-full bg-gradient-to-r from-[#111827] via-[#C85A32] to-emerald-600" />
 
       <div className="p-5">
         <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3.5">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-indigo-600">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-[#C85A32]">
               Live Customer PDF Preview
             </p>
             <h3 className="mt-0.5 text-sm font-extrabold text-slate-900">{docTitle}</h3>

@@ -698,32 +698,59 @@ export default function MoneyPage() {
         </div>
       </div>
 
-      {/* Sub-Tabs */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-        {(
-          [
-            ['activity', `Activity (${recentVouchers.length})`],
-            ['outstandings', 'Outstandings & Aging'],
-            ['daybook', 'Daybook'],
-            ['bank_match', 'AI Bank Matcher'],
-            ['pdc', 'PDC Cheques'],
-            ['galla', `Galla & Expenses (${todayExpenses.length})`],
-            ['banks', `Banks & Cash (${accounts.length})`],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setSubTab(key)}
-            className={`whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
-              subTab === key
-                ? 'border-[#F0D2C5] bg-[#FBF1EC] text-[#C85A32]'
-                : 'border-[#E7E4DC] bg-white text-[#5C6470] hover:text-[#151921]'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
+      {/* 3 Simple Tabs (Zero-Training Owner UX) */}
+      <div className="space-y-2.5">
+        <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[#E7E4DC] bg-white p-1.5">
+          {[
+            { id: 'today' as const, label: 'Today & Galla', active: subTab === 'activity' || subTab === 'galla' || subTab === 'daybook', target: 'activity' as SubTab },
+            { id: 'dues' as const, label: 'Pending Dues', active: subTab === 'outstandings' || subTab === 'pdc', target: 'outstandings' as SubTab },
+            { id: 'banks' as const, label: 'Banks & More', active: subTab === 'banks' || subTab === 'bank_match', target: 'banks' as SubTab },
+          ].map((grp) => (
+            <button
+              key={grp.id}
+              type="button"
+              onClick={() => setSubTab(grp.target)}
+              className={`rounded-xl px-2 py-2 text-xs font-bold transition ${
+                grp.active ? 'bg-[#111827] text-white' : 'text-[#5C6470] hover:bg-[#FAF9F6] hover:text-[#111827]'
+              }`}
+            >
+              {grp.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Contextual sub-pills inside the active group */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          {(subTab === 'activity' || subTab === 'galla' || subTab === 'daybook'
+            ? ([
+                ['activity', `Entries (${recentVouchers.length})`],
+                ['galla', `Galla & Expenses (${todayExpenses.length})`],
+                ['daybook', 'Daybook'],
+              ] as const)
+            : subTab === 'outstandings' || subTab === 'pdc'
+              ? ([
+                  ['outstandings', 'Bill-Wise Dues'],
+                  ['pdc', 'PDC Cheques'],
+                ] as const)
+              : ([
+                  ['banks', `Banks & Cash (${accounts.length})`],
+                  ['bank_match', 'Match Bank Statement'],
+                ] as const)
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setSubTab(key)}
+              className={`whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                subTab === key
+                  ? 'border-[#F0D2C5] bg-[#FBF1EC] text-[#C85A32]'
+                  : 'border-[#E7E4DC] bg-white text-[#5C6470] hover:text-[#151921]'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {subTab === 'outstandings' && <OutstandingsPanel book={book} />}
@@ -772,7 +799,7 @@ export default function MoneyPage() {
                           : v.voucher_type === 'expense'
                             ? 'Expense'
                             : v.voucher_type === 'contra'
-                              ? 'Transfer'
+                              ? 'Cash ↔ Bank'
                               : 'Payout'}
                       </span>
                       <span className="rounded-full bg-[#FAF9F6] px-2 py-0.5 text-[11px] font-medium text-[#5C6470] border border-[#E7E4DC]">
@@ -790,13 +817,33 @@ export default function MoneyPage() {
                       {v.reference_no ? ` · Ref: ${v.reference_no}` : ''}
                     </p>
                   </div>
-                  <div
-                    className={`tabular-nums text-base font-bold ${
-                      isIn ? 'text-[#0D7A52]' : isContra ? 'text-[#111827]' : 'text-[#B91C1C]'
-                    }`}
-                  >
-                    {isIn ? '+ ' : isContra ? '' : '− '}
-                    {formatINR(Number(v.amount))}
+                  <div className="flex items-center gap-3 shrink-0">
+                    <div
+                      className={`tabular-nums text-base font-bold ${
+                        isIn ? 'text-[#0D7A52]' : isContra ? 'text-[#111827]' : 'text-[#B91C1C]'
+                      }`}
+                    >
+                      {isIn ? '+ ' : isContra ? '' : '− '}
+                      {formatINR(Number(v.amount))}
+                    </div>
+                    {staff.role === 'owner' && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          if (!window.confirm(`Void ${v.voucher_number}? This reverses the bank/cash balance.`)) return;
+                          try {
+                            await apiFetch(`/accounts/vouchers/${v.id}/void`, { method: 'POST' });
+                            showToast(`Voided ${v.voucher_number}`, 'success');
+                            void loadSummary(book);
+                          } catch (err) {
+                            showToast(err instanceof Error ? err.message : 'Void failed', 'error');
+                          }
+                        }}
+                        className="rounded-lg border border-slate-200 px-2 py-1 text-[10px] font-semibold text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
+                      >
+                        Void
+                      </button>
+                    )}
                   </div>
                 </div>
               );

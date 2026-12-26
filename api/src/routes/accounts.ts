@@ -555,6 +555,109 @@ accountsRouter.post('/vouchers/:id/confirm-handover', requireStaffAuth, async (r
   res.json({ ok: true, result: data });
 });
 
+// POST /accounts/vouchers/:id/void — Owner voids a voucher and reverses account + document balances
+accountsRouter.post('/vouchers/:id/void', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
+  if (req.staff!.role !== 'owner') {
+    res.status(403).json({ error: 'Only Owner can void money entries' });
+    return;
+  }
+  const supabase = getSupabaseAdmin()!;
+  const { clientId } = req.staff!;
+  const voucherId = String(req.params.id);
+
+  const { data: vch, error: fetchErr } = await supabase
+    .from('vouchers')
+    .select('*')
+    .eq('id', voucherId)
+    .eq('client_id', clientId)
+    .maybeSingle();
+
+  if (fetchErr || !vch) {
+    res.status(404).json({ error: 'Voucher not found' });
+    return;
+  }
+  if (vch.approval_status === 'voided' || vch.approval_status === 'rejected') {
+    res.status(400).json({ error: 'Voucher is already voided' });
+    return;
+  }
+
+  const amt = Number(vch.amount || 0);
+  if (vch.approval_status === 'approved' && vch.bank_account_id) {
+    const { data: acc } = await supabase
+      .from('bank_accounts')
+      .select('id, current_balance')
+      .eq('id', vch.bank_account_id)
+      .eq('client_id', clientId)
+      .maybeSingle();
+
+    if (acc) {
+      let delta = 0;
+      if (vch.voucher_type === 'receipt') delta = -amt;
+      else if (vch.voucher_type === 'payment' || vch.voucher_type === 'expense') delta = amt;
+      else if (vch.voucher_type === 'contra') delta = amt;
+
+      if (delta !== 0) {
+        await supabase
+          .from('bank_accounts')
+          .update({ current_balance: Math.round((Number(acc.current_balance || 0) + delta) * 100) / 100 })
+          .eq('id', acc.id);
+      }
+    }
+
+    if (vch.voucher_type === 'contra' && vch.contra_to_account_id) {
+      const { data: toAcc } = await supabase
+        .from('bank_accounts')
+        .select('id, current_balance')
+        .eq('id', vch.contra_to_account_id)
+        .eq('client_id', clientId)
+        .maybeSingle();
+      if (toAcc) {
+        await supabase
+          .from('bank_accounts')
+          .update({ current_balance: Math.round((Number(toAcc.current_balance || 0) - amt) * 100) / 100 })
+          .eq('id', toAcc.id);
+      }
+    }
+
+    // Reverse any linked bill allocations
+    const { data: allocs } = await supabase
+      .from('voucher_allocations')
+      .select('document_id, allocated_amount')
+      .eq('voucher_id', voucherId)
+      .eq('client_id', clientId);
+
+    for (const a of allocs || []) {
+      const { data: d } = await supabase
+        .from('documents')
+        .select('id, paid_amount, total_amount')
+        .eq('id', a.document_id)
+        .eq('client_id', clientId)
+        .maybeSingle();
+      if (d) {
+        const nextPaid = Math.max(0, Number(d.paid_amount || 0) - Number(a.allocated_amount || 0));
+        await supabase
+          .from('documents')
+          .update({
+            paid_amount: Math.round(nextPaid * 100) / 100,
+            payment_status: nextPaid <= 0.01 ? 'unpaid' : nextPaid >= Number(d.total_amount || 0) - 0.01 ? 'paid' : 'partial',
+          })
+          .eq('id', d.id);
+      }
+    }
+  }
+
+  await supabase
+    .from('vouchers')
+    .update({
+      approval_status: 'rejected',
+      narration: `${vch.narration ? `${vch.narration} · ` : ''}[VOIDED]`,
+    })
+    .eq('id', voucherId)
+    .eq('client_id', clientId);
+
+  res.json({ ok: true, voidedId: voucherId });
+});
+
 // POST /accounts/galla/close — Save evening cash drawer closing snapshot
 accountsRouter.post('/galla/close', requireStaffAuth, async (req: AuthedRequest, res: Response) => {
   const parsed = closeGallaSchema.safeParse(req.body);
